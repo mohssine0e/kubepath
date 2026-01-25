@@ -79,3 +79,58 @@ concepts:
       - "kubectl is your primary tool for managing Kubernetes"
       - "Most operations follow the pattern: kubectl <verb> <resource>"
       - "Use -n flag to specify namespace"
+
+command_practice:
+  - id: "cmd-01"
+    title: "Check Cluster Info"
+    instructions: |
+      Let's verify your Kubernetes cluster is running by checking cluster information.
+
+      Run the following command in your terminal:
+    command_hint: "kubectl cluster-info"
+    validation:
+      type: "command_output"
+      command: "kubectl cluster-info"
+      expected_contains: "Kubernetes"
+    points: 10
+
+  - id: "cmd-02"
+    title: "List Nodes"
+    instructions: |
+      List all nodes in your cluster to see the machines that make up your cluster.
+
+      Run this command:
+    command_hint: "kubectl get nodes"
+    validation:
+      type: "command_output"
+      command: "kubectl get nodes"
+      expected_contains: "Ready"
+    points: 10
+
+  - id: "cmd-03"
+    title: "View All Namespaces"
+    instructions: |
+      Namespaces provide isolation within a cluster. List all namespaces to see
+      the default ones that come with Kubernetes.
+
+      Run this command:
+    command_hint: "kubectl get namespaces"
+    validation:
+      type: "command_output"
+      command: "kubectl get namespaces"
+      expected_contains: "default"
+    points: 10
+
+  - id: "cmd-04"
+    title: "Check System Pods"
+    instructions: |
+      Kubernetes runs essential system components as pods in the `kube-system` namespace.
+      Let's view these system pods.
+
+      Run this command:
+    command_hint: "kubectl get pods -n kube-system"
+    validation:
+      type: "command_output"
+      command: "kubectl get pods -n kube-system"
+      expected_contains: "Running"
+    points: 10

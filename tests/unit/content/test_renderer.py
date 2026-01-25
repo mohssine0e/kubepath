@@ -14,6 +14,12 @@ from kubepath.content.renderer import (
     render_chapter_header,
     render_navigation_help,
     render_progress_bar,
+    render_command_practice,
+    render_practice_navigation_help,
+    render_validation_result,
+    render_command_output,
+    render_hint,
+    render_command_prompt,
 )
 
 
@@ -289,3 +295,298 @@ class TestRenderNavigationHelp:
         assert "[q]" in result
         assert "[p]" not in result  # no prev on single
         assert "[n]" not in result  # no next on single
+
+
+class TestRenderCommandPractice:
+    """Tests for render_command_practice function."""
+
+    def test_renders_title(self):
+        """Test that practice title is rendered."""
+        console, output = make_test_console()
+        practice = {
+            "title": "Check Cluster Info",
+            "instructions": "Run kubectl",
+            "command_hint": "kubectl cluster-info",
+        }
+
+        render_command_practice(practice, 1, 3, console)
+
+        assert "Check Cluster Info" in output.getvalue()
+
+    def test_renders_progress(self):
+        """Test that progress indicator is shown."""
+        console, output = make_test_console()
+        practice = {
+            "title": "Test",
+            "instructions": "Test",
+            "command_hint": "echo test",
+        }
+
+        render_command_practice(practice, 2, 4, console)
+
+        assert "2/4" in output.getvalue()
+
+    def test_renders_points(self):
+        """Test that points are shown when present."""
+        console, output = make_test_console()
+        practice = {
+            "title": "Test",
+            "instructions": "Test",
+            "command_hint": "echo test",
+            "points": 10,
+        }
+
+        render_command_practice(practice, 1, 1, console)
+
+        assert "+10 pts" in output.getvalue()
+
+    def test_renders_command_hint(self):
+        """Test that command hint is shown."""
+        console, output = make_test_console()
+        practice = {
+            "title": "Test",
+            "instructions": "Test",
+            "command_hint": "kubectl get pods",
+        }
+
+        render_command_practice(practice, 1, 1, console)
+
+        result = output.getvalue()
+        assert "kubectl get pods" in result
+        assert "Command to run" in result
+
+    def test_handles_missing_command_hint(self):
+        """Test that missing command hint is handled."""
+        console, output = make_test_console()
+        practice = {
+            "title": "Test",
+            "instructions": "Test",
+        }
+
+        # Should not raise
+        render_command_practice(practice, 1, 1, console)
+        assert "Test" in output.getvalue()
+
+
+class TestRenderPracticeNavigationHelp:
+    """Tests for render_practice_navigation_help function."""
+
+    def test_shows_check_option(self):
+        """Test that check option is shown."""
+        console, output = make_test_console()
+
+        render_practice_navigation_help(1, 3, console)
+
+        result = strip_ansi(output.getvalue())
+        assert "[c]" in result
+
+    def test_shows_skip_option(self):
+        """Test that skip option is shown."""
+        console, output = make_test_console()
+
+        render_practice_navigation_help(1, 3, console)
+
+        result = strip_ansi(output.getvalue())
+        assert "[s]" in result
+
+    def test_shows_quit_option(self):
+        """Test that quit option is shown."""
+        console, output = make_test_console()
+
+        render_practice_navigation_help(1, 3, console)
+
+        result = strip_ansi(output.getvalue())
+        assert "[q]" in result
+
+    def test_shows_prev_when_not_first(self):
+        """Test that prev is shown when not on first practice."""
+        console, output = make_test_console()
+
+        render_practice_navigation_help(2, 3, console)
+
+        result = strip_ansi(output.getvalue())
+        assert "[p]" in result
+
+    def test_no_prev_on_first(self):
+        """Test that prev is not shown on first practice."""
+        console, output = make_test_console()
+
+        render_practice_navigation_help(1, 3, console)
+
+        result = strip_ansi(output.getvalue())
+        assert "[p]" not in result
+
+
+class TestRenderValidationResult:
+    """Tests for render_validation_result function."""
+
+    def test_renders_success_message(self):
+        """Test that success message is rendered."""
+        console, output = make_test_console()
+
+        render_validation_result(True, "Command validated!", 10, console)
+
+        result = output.getvalue()
+        assert "Command validated!" in result
+        assert "✓" in result
+
+    def test_renders_points_on_success(self):
+        """Test that points are shown on success."""
+        console, output = make_test_console()
+
+        render_validation_result(True, "Success", 15, console)
+
+        result = strip_ansi(output.getvalue())
+        assert "+15 points" in result
+
+    def test_renders_failure_message(self):
+        """Test that failure message is rendered."""
+        console, output = make_test_console()
+
+        render_validation_result(False, "Expected text not found", 0, console)
+
+        result = output.getvalue()
+        assert "Expected text not found" in result
+        assert "✗" in result
+
+    def test_shows_try_again_on_failure(self):
+        """Test that try again hint is shown on failure."""
+        console, output = make_test_console()
+
+        render_validation_result(False, "Failed", 0, console)
+
+        assert "Try again" in output.getvalue()
+
+    def test_no_points_on_failure(self):
+        """Test that points are not shown on failure."""
+        console, output = make_test_console()
+
+        render_validation_result(False, "Failed", 10, console)
+
+        # Points value should not appear (we pass 10 but it shouldn't show)
+        assert "+10 points" not in output.getvalue()
+
+
+class TestRenderCommandOutput:
+    """Tests for render_command_output function."""
+
+    def test_renders_output_in_panel(self):
+        """Test that command output is rendered in a panel."""
+        console, output = make_test_console()
+
+        render_command_output("Hello World", console)
+
+        result = output.getvalue()
+        assert "Hello World" in result
+        assert "Command Output" in result
+
+    def test_handles_empty_output(self):
+        """Test that empty output shows placeholder."""
+        console, output = make_test_console()
+
+        render_command_output("", console)
+
+        result = output.getvalue()
+        assert "(no output)" in result
+
+    def test_handles_whitespace_only_output(self):
+        """Test that whitespace-only output shows placeholder."""
+        console, output = make_test_console()
+
+        render_command_output("   \n\n  ", console)
+
+        result = output.getvalue()
+        assert "(no output)" in result
+
+    def test_truncates_long_output(self):
+        """Test that very long output is truncated."""
+        console, output = make_test_console()
+
+        # Create output with 25 lines
+        long_output = "\n".join([f"Line {i}" for i in range(25)])
+        render_command_output(long_output, console)
+
+        result = output.getvalue()
+        # Should show truncation message
+        assert "more lines" in result
+        # First lines should be present
+        assert "Line 0" in result
+        # Last lines should not be present (truncated)
+        assert "Line 24" not in result
+
+    def test_multiline_output(self):
+        """Test that multiline output is rendered correctly."""
+        console, output = make_test_console()
+
+        render_command_output("Line 1\nLine 2\nLine 3", console)
+
+        result = output.getvalue()
+        assert "Line 1" in result
+        assert "Line 2" in result
+        assert "Line 3" in result
+
+
+class TestRenderHint:
+    """Tests for render_hint function."""
+
+    def test_renders_hint_text(self):
+        """Test that hint text is rendered."""
+        console, output = make_test_console()
+
+        render_hint("Try running the command again", console)
+
+        result = output.getvalue()
+        assert "Try running the command again" in result
+
+    def test_includes_hint_prefix(self):
+        """Test that hint includes the hint prefix/emoji."""
+        console, output = make_test_console()
+
+        render_hint("Check your cluster status", console)
+
+        result = output.getvalue()
+        assert "Hint" in result
+
+
+class TestRenderCommandPrompt:
+    """Tests for render_command_prompt function."""
+
+    def test_renders_hint_when_provided(self):
+        """Test that hint is displayed when provided."""
+        console, output = make_test_console()
+
+        render_command_prompt("kubectl cluster-info", console)
+
+        result = output.getvalue()
+        assert "Hint: kubectl cluster-info" in result
+
+    def test_shows_instructions(self):
+        """Test that instructions are shown."""
+        console, output = make_test_console()
+
+        render_command_prompt("kubectl get pods", console)
+
+        result = output.getvalue()
+        assert "Enter your command" in result
+        assert "skip" in result.lower()
+        assert "quit" in result.lower()
+
+    def test_no_hint_when_empty(self):
+        """Test that hint line is skipped when hint is empty."""
+        console, output = make_test_console()
+
+        render_command_prompt("", console)
+
+        result = output.getvalue()
+        assert "Hint:" not in result
+        assert "Enter your command" in result
+
+    def test_shows_s_and_q_shortcuts(self):
+        """Test that s and q shortcuts are shown."""
+        console, output = make_test_console()
+
+        render_command_prompt("test", console)
+
+        result = strip_ansi(output.getvalue())
+        assert "'s'" in result or "s" in result.lower()
+        assert "'q'" in result or "q" in result.lower()

@@ -32,10 +32,10 @@ class TestCLICommands:
     def test_kubepath_start_navigation(self):
         """Test navigating through concepts."""
         result = subprocess.run(
-            [sys.executable, "-m", "kubepath.cli", "start", "1"],
+            [sys.executable, "-m", "kubepath.cli", "start", "1", "--reset"],
             capture_output=True,
             text=True,
-            input="n\nq\n",  # Next, then quit
+            input="n\nq\n",  # Next (from concept 1), then quit
         )
         assert result.returncode == 0
 
@@ -58,7 +58,7 @@ class TestCLICommands:
             input="q\n",  # Quit the interactive selection
         )
         assert result.returncode == 0
-        assert "Available chapters" in result.stdout
+        assert "Available Chapters" in result.stdout
 
     def test_kubepath_invalid_chapter(self):
         """Test that invalid chapter type returns error."""

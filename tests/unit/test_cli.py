@@ -80,7 +80,7 @@ class TestListCommand:
         """Test that list command runs without error."""
         result = runner.invoke(app, ["list"], input="q\n")
         assert result.exit_code == 0
-        assert "Available chapters" in result.stdout
+        assert "Available Chapters" in result.stdout
 
 
 class TestResetCommand:
@@ -182,8 +182,8 @@ class TestInteractiveConcepts:
                     mock_console.return_value = MagicMock()
                     interactive_concepts(1, concepts, chapter_meta)
 
-    def test_returns_none_on_quit(self):
-        """Test that quitting returns None."""
+    def test_returns_quit_on_quit(self):
+        """Test that quitting returns 'quit'."""
         concepts = [{"title": "Test", "content": "Content"}]
         chapter_meta = {"number": 1, "title": "Test Chapter"}
 
@@ -191,37 +191,35 @@ class TestInteractiveConcepts:
             with patch("kubepath.cli.get_console") as mock_console:
                 mock_console.return_value = MagicMock()
                 result = interactive_concepts(1, concepts, chapter_meta)
-                assert result is None
+                assert result == "quit"
 
-    def test_returns_next_chapter_on_completion(self):
-        """Test that completing chapter returns next chapter number."""
+    def test_returns_completed_on_completion(self):
+        """Test that completing chapter returns 'completed'."""
         concepts = [{"title": "Test", "content": "Content"}]
         chapter_meta = {"number": 1, "title": "Test Chapter"}
 
         # Press 'n' at the last (and only) concept
         with patch("kubepath.cli.get_user_input", return_value="n"):
             with patch("kubepath.cli.get_console") as mock_console:
-                with patch("kubepath.cli.get_next_chapter", return_value=2):
-                    with patch("kubepath.cli.clear_progress"):
-                        mock_console.return_value = MagicMock()
-                        result = interactive_concepts(1, concepts, chapter_meta)
-                        assert result == 2
+                with patch("kubepath.cli.clear_progress"):
+                    mock_console.return_value = MagicMock()
+                    result = interactive_concepts(1, concepts, chapter_meta)
+                    assert result == "completed"
 
-    def test_returns_none_when_no_next_chapter(self):
-        """Test that completing last chapter returns None."""
+    def test_returns_completed_when_no_next_chapter(self):
+        """Test that completing last chapter returns 'completed'."""
         concepts = [{"title": "Test", "content": "Content"}]
         chapter_meta = {"number": 1, "title": "Test Chapter"}
 
         with patch("kubepath.cli.get_user_input", return_value="n"):
             with patch("kubepath.cli.get_console") as mock_console:
-                with patch("kubepath.cli.get_next_chapter", return_value=None):
-                    with patch("kubepath.cli.clear_progress"):
-                        mock_console.return_value = MagicMock()
-                        result = interactive_concepts(1, concepts, chapter_meta)
-                        assert result is None
+                with patch("kubepath.cli.clear_progress"):
+                    mock_console.return_value = MagicMock()
+                    result = interactive_concepts(1, concepts, chapter_meta)
+                    assert result == "completed"
 
-    def test_returns_negative_previous_chapter_on_p_at_start(self):
-        """Test that pressing 'p' at first concept returns negative previous chapter."""
+    def test_returns_previous_on_p_at_start(self):
+        """Test that pressing 'p' at first concept returns 'previous'."""
         concepts = [{"title": "Test", "content": "Content"}]
         chapter_meta = {"number": 2, "title": "Test Chapter"}
 
@@ -230,7 +228,7 @@ class TestInteractiveConcepts:
                 with patch("kubepath.cli.get_previous_chapter", return_value=1):
                     mock_console.return_value = MagicMock()
                     result = interactive_concepts(2, concepts, chapter_meta)
-                    assert result == -1  # Negative indicates go to last concept
+                    assert result == "previous"  # Indicates go to previous chapter
 
     def test_start_from_last_parameter(self):
         """Test that start_from_last starts from the last concept."""
@@ -315,7 +313,7 @@ class TestListChaptersCommand:
         """Test list shows available chapters."""
         result = runner.invoke(app, ["list"], input="q\n")
         assert result.exit_code == 0
-        assert "Available chapters" in result.stdout
+        assert "Available Chapters" in result.stdout
 
     def test_list_allows_quit(self):
         """Test list allows quitting with 'q'."""
@@ -326,3 +324,265 @@ class TestListChaptersCommand:
         """Test list allows empty input to quit."""
         result = runner.invoke(app, ["list"], input="\n")
         assert result.exit_code == 0
+
+
+class TestDoctorCommand:
+    """Tests for the doctor command."""
+
+    def test_doctor_command_exists(self):
+        """Test that doctor command is registered."""
+        result = runner.invoke(app, ["--help"])
+        assert "doctor" in result.stdout
+
+    def test_doctor_shows_environment_check(self):
+        """Test doctor shows environment check header."""
+        with patch("kubepath.cli.detect_os") as mock_detect:
+            with patch("kubepath.cli.check_kubectl_installed", return_value=False):
+                mock_detect.return_value = MagicMock(
+                    system="Darwin", name="macos", is_wsl=False
+                )
+                # Doctor now waits for Enter to return
+                result = runner.invoke(app, ["doctor"], input="\n")
+                assert result.exit_code == 0
+                assert "Environment Check" in result.stdout
+
+    def test_doctor_shows_os_info(self):
+        """Test doctor displays OS information."""
+        with patch("kubepath.cli.detect_os") as mock_detect:
+            with patch("kubepath.cli.check_kubectl_installed", return_value=False):
+                with patch("kubepath.cli.show_kubectl_install"):
+                    mock_detect.return_value = MagicMock(
+                        system="Darwin", name="macos", is_wsl=False
+                    )
+                    result = runner.invoke(app, ["doctor"])
+                    assert "OS" in result.stdout
+                    assert "Darwin" in result.stdout
+
+    def test_doctor_shows_kubectl_not_found(self):
+        """Test doctor shows kubectl not found."""
+        with patch("kubepath.cli.detect_os") as mock_detect:
+            with patch("kubepath.cli.check_kubectl_installed", return_value=False):
+                with patch("kubepath.cli.show_kubectl_install"):
+                    mock_detect.return_value = MagicMock(
+                        system="Darwin", name="macos", is_wsl=False
+                    )
+                    result = runner.invoke(app, ["doctor"])
+                    assert "kubectl" in result.stdout.lower()
+
+    def test_doctor_shows_cluster_running(self):
+        """Test doctor shows cluster is running."""
+        with patch("kubepath.cli.detect_os") as mock_detect:
+            with patch("kubepath.cli.check_kubectl_installed", return_value=True):
+                with patch("kubepath.cli.detect_k8s_environment") as mock_env:
+                    mock_detect.return_value = MagicMock(
+                        system="Darwin", name="macos", is_wsl=False
+                    )
+                    mock_env.return_value = MagicMock(
+                        context="minikube",
+                        provider="minikube",
+                        is_running=True,
+                    )
+                    result = runner.invoke(app, ["doctor"])
+                    assert "ready" in result.stdout.lower()
+
+    def test_doctor_shows_cluster_not_responding(self):
+        """Test doctor shows cluster not responding."""
+        with patch("kubepath.cli.detect_os") as mock_detect:
+            with patch("kubepath.cli.check_kubectl_installed", return_value=True):
+                with patch("kubepath.cli.detect_k8s_environment") as mock_env:
+                    mock_detect.return_value = MagicMock(
+                        system="Darwin", name="macos", is_wsl=False
+                    )
+                    mock_env.return_value = MagicMock(
+                        context="minikube",
+                        provider="minikube",
+                        is_running=False,
+                    )
+                    result = runner.invoke(app, ["doctor"])
+                    assert "not responding" in result.stdout.lower()
+
+    def test_doctor_shows_no_context(self):
+        """Test doctor shows no context configured."""
+        with patch("kubepath.cli.detect_os") as mock_detect:
+            with patch("kubepath.cli.check_kubectl_installed", return_value=True):
+                with patch("kubepath.cli.detect_k8s_environment", return_value=None):
+                    with patch("kubepath.cli.show_setup_guide"):
+                        mock_detect.return_value = MagicMock(
+                            system="Darwin", name="macos", is_wsl=False
+                        )
+                        result = runner.invoke(app, ["doctor"])
+                        assert "Context" in result.stdout
+
+
+class TestPracticeCommand:
+    """Tests for the practice command."""
+
+    def test_practice_command_exists(self):
+        """Test that practice command is registered."""
+        result = runner.invoke(app, ["--help"])
+        assert "practice" in result.stdout
+
+    def test_practice_requires_chapter_argument(self):
+        """Test that practice command requires chapter argument."""
+        result = runner.invoke(app, ["practice"])
+        assert result.exit_code != 0
+        assert "Missing argument" in result.output
+
+    def test_practice_shows_kubectl_not_found(self):
+        """Test practice shows kubectl not found and allows skip."""
+        with patch("kubepath.cli.check_kubectl_installed", return_value=False):
+            # User skips (s) then quits chapter complete (q)
+            result = runner.invoke(app, ["practice", "1"], input="s\nq\n")
+            assert result.exit_code == 0
+            # Should show kubectl check in environment check
+            assert "kubectl" in result.stdout.lower()
+
+    def test_practice_shows_cluster_not_running(self):
+        """Test practice shows cluster not running and allows skip."""
+        with patch("kubepath.cli.check_kubectl_installed", return_value=True):
+            with patch("kubepath.cli.detect_k8s_environment", return_value=None):
+                # User skips (s) then quits chapter complete (q)
+                result = runner.invoke(app, ["practice", "1"], input="s\nq\n")
+                assert result.exit_code == 0
+                # Should show context not configured
+                assert "context" in result.stdout.lower()
+
+    def test_practice_fails_for_nonexistent_chapter(self):
+        """Test practice fails for nonexistent chapter."""
+        with patch("kubepath.cli.check_kubectl_installed", return_value=True):
+            with patch("kubepath.cli.detect_k8s_environment") as mock_env:
+                mock_env.return_value = MagicMock(is_running=True)
+                result = runner.invoke(app, ["practice", "999"])
+                assert result.exit_code != 0
+                assert "not found" in result.stdout.lower()
+
+    def test_practice_skips_to_complete_when_no_practices(self):
+        """Test practice skips to chapter complete when no practices defined."""
+        with patch("kubepath.cli.load_chapter") as mock_load:
+            mock_load.return_value = {
+                "chapter": {"number": 1, "title": "Test"},
+                "concepts": [{"title": "Test", "content": "Test"}],
+                # No command_practice key
+            }
+            # Should go straight to chapter complete, then quit
+            result = runner.invoke(app, ["practice", "1"], input="q\n")
+            assert result.exit_code == 0
+            # Should show chapter complete screen
+            assert "complete" in result.stdout.lower()
+
+    def test_practice_with_valid_chapter_quit_immediately(self):
+        """Test practice with valid chapter, quit immediately."""
+        with patch("kubepath.cli.check_kubectl_installed", return_value=True):
+            with patch("kubepath.cli.detect_k8s_environment") as mock_env:
+                with patch("kubepath.cli.load_chapter") as mock_load:
+                    mock_env.return_value = MagicMock(is_running=True)
+                    mock_load.return_value = {
+                        "chapter": {"number": 1, "title": "Test Chapter"},
+                        "concepts": [{"title": "Test", "content": "Test"}],
+                        "command_practice": [
+                            {
+                                "id": "cmd-01",
+                                "title": "Test Practice",
+                                "instructions": "Run a command",
+                                "command_hint": "echo test",
+                                "validation": {
+                                    "type": "command_output",
+                                    "command": "echo test",
+                                    "expected_contains": "test",
+                                },
+                                "points": 10,
+                            }
+                        ],
+                    }
+                    result = runner.invoke(app, ["practice", "1"], input="q\n")
+                    assert result.exit_code == 0
+
+
+class TestInteractivePractice:
+    """Tests for interactive_practice function."""
+
+    def test_quits_on_q(self):
+        """Test that 'q' quits the practice loop."""
+        from kubepath.cli import interactive_practice
+
+        practices = [{
+            "title": "Test",
+            "instructions": "Test",
+            "command_hint": "echo test",
+            "validation": {"type": "command_output", "command": "echo test"},
+            "points": 10,
+        }]
+        chapter_meta = {"number": 1, "title": "Test Chapter"}
+
+        with patch("kubepath.cli.get_command_input", return_value="q"):
+            with patch("kubepath.cli.get_console") as mock_console:
+                mock_console.return_value = MagicMock()
+                result = interactive_practice(1, practices, chapter_meta)
+                assert result == "quit"
+
+    def test_skip_advances_to_next(self):
+        """Test that 's' advances to next practice."""
+        from kubepath.cli import interactive_practice
+
+        practices = [
+            {"title": "Practice 1", "instructions": "Test", "command_hint": "echo 1", "points": 10},
+            {"title": "Practice 2", "instructions": "Test", "command_hint": "echo 2", "points": 10},
+        ]
+        chapter_meta = {"number": 1, "title": "Test Chapter"}
+
+        # Skip first, then quit
+        inputs = iter(["s", "q"])
+
+        with patch("kubepath.cli.get_command_input", side_effect=lambda: next(inputs)):
+            with patch("kubepath.cli.get_console") as mock_console:
+                mock_console.return_value = MagicMock()
+                result = interactive_practice(1, practices, chapter_meta)
+                assert result == "quit"
+
+    def test_typing_command_executes_it(self):
+        """Test that typing a command executes it and validates output."""
+        from kubepath.cli import interactive_practice
+
+        practices = [{
+            "title": "Test",
+            "instructions": "Test",
+            "command_hint": "echo test",
+            "validation": {"type": "command_output", "command": "echo test", "expected_contains": "hello"},
+            "points": 10,
+        }]
+        chapter_meta = {"number": 1, "title": "Test Chapter"}
+
+        # Type a command, then quit
+        inputs = iter(["echo hello", "q"])
+        mock_result = MagicMock()
+        mock_result.success = True
+        mock_result.output = "hello world"
+        mock_result.message = "OK"
+
+        with patch("kubepath.cli.get_command_input", side_effect=lambda: next(inputs)):
+            with patch("kubepath.cli.execute_command", return_value=mock_result):
+                with patch("kubepath.cli.get_console") as mock_console:
+                    mock_console.return_value = MagicMock()
+                    with patch("builtins.input", return_value=""):
+                        result = interactive_practice(1, practices, chapter_meta)
+                        # Returns "completed" because output contains "hello"
+                        assert result == "completed"
+
+    def test_previous_goes_back(self):
+        """Test that 'p' goes to previous practice."""
+        from kubepath.cli import interactive_practice
+
+        practices = [
+            {"title": "Practice 1", "instructions": "Test", "command_hint": "echo 1", "points": 10},
+            {"title": "Practice 2", "instructions": "Test", "command_hint": "echo 2", "points": 10},
+        ]
+        chapter_meta = {"number": 1, "title": "Test Chapter"}
+
+        # Skip to second, go back, then quit
+        inputs = iter(["s", "p", "q"])
+
+        with patch("kubepath.cli.get_command_input", side_effect=lambda: next(inputs)):
+            with patch("kubepath.cli.get_console") as mock_console:
+                mock_console.return_value = MagicMock()
+                result = interactive_practice(1, practices, chapter_meta)
+                assert result == "quit"

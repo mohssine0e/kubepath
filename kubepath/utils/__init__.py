@@ -6,6 +6,12 @@ from kubepath.utils.progress import (
     get_current_concept,
     clear_progress,
     get_progress_dir,
+    get_active_session,
+    set_active_session,
+    clear_active_session,
+    get_chapter_section,
+    mark_section_completed,
+    is_section_completed,
 )
 
 __all__ = [
@@ -14,4 +20,10 @@ __all__ = [
     "get_current_concept",
     "clear_progress",
     "get_progress_dir",
+    "get_active_session",
+    "set_active_session",
+    "clear_active_session",
+    "get_chapter_section",
+    "mark_section_completed",
+    "is_section_completed",
 ]
