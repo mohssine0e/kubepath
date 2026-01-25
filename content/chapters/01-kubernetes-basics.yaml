@@ -1,0 +1,81 @@
+chapter:
+  number: 1
+  title: "Kubernetes Basics"
+  description: "Introduction to Kubernetes concepts and architecture"
+
+concepts:
+  - title: "What is Kubernetes?"
+    content: |
+      **Kubernetes** (K8s) is an open-source container orchestration platform that automates deploying, scaling, and managing containerized applications.
+
+      Originally developed by Google, Kubernetes is now maintained by the Cloud Native Computing Foundation (CNCF).
+
+      It helps you:
+      - Deploy containerized applications reliably
+      - Scale applications up or down automatically
+      - Manage the full application lifecycle
+      - Self-heal by restarting failed containers
+    key_points:
+      - "Kubernetes orchestrates containers across multiple hosts"
+      - "Automates deployment, scaling, and operations"
+      - "Provides self-healing capabilities"
+
+  - title: "Core Components"
+    content: |
+      Kubernetes has a **control plane** and **worker nodes**.
+
+      **Control Plane Components:**
+      - **API Server** - The front door to Kubernetes, handles all API requests
+      - **Scheduler** - Assigns pods to nodes based on resource requirements
+      - **Controller Manager** - Runs controllers that regulate cluster state
+      - **etcd** - Key-value store for all cluster data
+
+      **Worker Node Components:**
+      - **kubelet** - Agent that ensures containers are running in pods
+      - **Container Runtime** - Software that runs containers (Docker, containerd)
+      - **kube-proxy** - Maintains network rules for pod communication
+    key_points:
+      - "Control plane makes global decisions about the cluster"
+      - "Worker nodes run your application workloads"
+      - "etcd stores all cluster state and configuration"
+
+  - title: "Pods - The Basic Unit"
+    content: |
+      A **Pod** is the smallest deployable unit in Kubernetes.
+
+      Key characteristics:
+      - Contains one or more containers
+      - Shares storage and network resources
+      - Has a unique IP address within the cluster
+      - Is ephemeral (can be created and destroyed)
+
+      ```yaml
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: my-pod
+      spec:
+        containers:
+        - name: nginx
+          image: nginx:latest
+      ```
+    key_points:
+      - "Pods are the smallest unit in Kubernetes"
+      - "Containers in a pod share the same network namespace"
+      - "Pods are ephemeral and can be replaced at any time"
+
+  - title: "kubectl - The Command Line Tool"
+    content: |
+      **kubectl** is the command-line tool for interacting with Kubernetes clusters.
+
+      Common commands you'll use:
+      - `kubectl get pods` - List all pods
+      - `kubectl get nodes` - List all nodes
+      - `kubectl describe pod <name>` - Show detailed pod info
+      - `kubectl logs <pod>` - View container logs
+      - `kubectl apply -f <file>` - Apply configuration
+      - `kubectl delete pod <name>` - Delete a pod
+    key_points:
+      - "kubectl is your primary tool for managing Kubernetes"
+      - "Most operations follow the pattern: kubectl <verb> <resource>"
+      - "Use -n flag to specify namespace"

@@ -1,0 +1,89 @@
+"""Integration tests for kubepath CLI commands."""
+
+import subprocess
+import sys
+
+
+class TestCLICommands:
+    """Integration tests that run actual CLI commands."""
+
+    def test_kubepath_help(self):
+        """Test that kubepath --help runs successfully."""
+        result = subprocess.run(
+            [sys.executable, "-m", "kubepath.cli", "--help"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert "kubepath" in result.stdout.lower()
+
+    def test_kubepath_start_chapter_1_quit(self):
+        """Test that kubepath start 1 runs and accepts quit command."""
+        result = subprocess.run(
+            [sys.executable, "-m", "kubepath.cli", "start", "1"],
+            capture_output=True,
+            text=True,
+            input="q\n",  # Quit immediately
+        )
+        assert result.returncode == 0
+        # Check for chapter content being displayed
+        assert "Chapter 1" in result.stdout or "Kubernetes" in result.stdout
+
+    def test_kubepath_start_navigation(self):
+        """Test navigating through concepts."""
+        result = subprocess.run(
+            [sys.executable, "-m", "kubepath.cli", "start", "1"],
+            capture_output=True,
+            text=True,
+            input="n\nq\n",  # Next, then quit
+        )
+        assert result.returncode == 0
+
+    def test_kubepath_start_nonexistent_chapter(self):
+        """Test that starting nonexistent chapter shows error."""
+        result = subprocess.run(
+            [sys.executable, "-m", "kubepath.cli", "start", "999"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode != 0
+        assert "not found" in result.stdout.lower()
+
+    def test_kubepath_list(self):
+        """Test that kubepath list runs without error."""
+        result = subprocess.run(
+            [sys.executable, "-m", "kubepath.cli", "list"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert "Available chapters" in result.stdout
+
+    def test_kubepath_invalid_chapter(self):
+        """Test that invalid chapter type returns error."""
+        result = subprocess.run(
+            [sys.executable, "-m", "kubepath.cli", "start", "invalid"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode != 0
+
+    def test_kubepath_reset(self):
+        """Test that reset command works."""
+        result = subprocess.run(
+            [sys.executable, "-m", "kubepath.cli", "reset", "1"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert "Progress reset" in result.stdout
+
+    def test_kubepath_start_with_reset_flag(self):
+        """Test that start with --reset flag works."""
+        result = subprocess.run(
+            [sys.executable, "-m", "kubepath.cli", "start", "1", "--reset"],
+            capture_output=True,
+            text=True,
+            input="q\n",
+        )
+        assert result.returncode == 0
