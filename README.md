@@ -157,12 +157,22 @@ This may take a few minutes the first time as it downloads the Kubernetes compon
 #### Option 1: Install from PyPI (Recommended)
 
 ```bash
+# Create a virtual environment
+python3.12 -m venv ~/kubepath-env
+
+# Activate it
+source ~/kubepath-env/bin/activate
+
+# Install kubepath
 pip install kubepath
+
+# Start learning!
+kubepath
 ```
 
-That's it! Start learning:
-
+**Note:** Each time you want to use kubepath, activate the environment first:
 ```bash
+source ~/kubepath-env/bin/activate
 kubepath
 ```
 
@@ -339,7 +349,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 **Ready to master Kubernetes?** Start your journey today:
 
 ```bash
-pip install kubepath && kubepath
+python3.12 -m venv ~/kubepath-env && source ~/kubepath-env/bin/activate && pip install kubepath && kubepath
 ```
 
 Happy learning!
