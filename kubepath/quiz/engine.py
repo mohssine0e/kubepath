@@ -312,7 +312,7 @@ class QuizEngine:
     def get_ai_hint(self, question: Optional[dict[str, Any]] = None) -> Optional[str]:
         """Get an AI-generated hint for the current question.
 
-        Costs ai_hint_penalty points.
+        Costs ai_hint_penalty points (only deducted on success).
 
         Args:
             question: Optional question to get hint for (uses current if not provided).
@@ -329,57 +329,45 @@ class QuizEngine:
         if not question:
             return None
 
-        # Deduct points for hint
-        self.total_points = max(0, self.total_points - self.ai_hint_penalty)
-        self.hints_used += 1
-
-        # Build hint request
+        # Build context for the AI
         q_type = question.get("type", "multiple_choice")
         q_text = question.get("question", "")
 
-        prompt = f"""You are a Kubernetes learning assistant helping with a quiz.
-
-QUESTION TYPE: {q_type}
-QUESTION: {q_text}
-"""
+        context = f"Question type: {q_type}\nQuestion: {q_text}"
 
         if q_type == "multiple_choice":
             options = question.get("options", [])
-            prompt += "\nOPTIONS:\n"
+            context += "\n\nOptions:"
             for i, opt in enumerate(options):
-                prompt += f"  [{chr(65 + i)}] {opt}\n"
+                context += f"\n  [{chr(65 + i)}] {opt}"
 
         elif q_type == "true_false":
-            prompt += "\nOPTIONS: [A] True  [B] False\n"
+            context += "\n\nOptions: [A] True  [B] False"
 
         elif q_type == "command_challenge":
             hint = question.get("hint", "")
             if hint:
-                prompt += f"\nHINT FROM QUESTION: {hint}\n"
+                context += f"\n\nQuestion hint: {hint}"
 
         elif q_type == "fill_yaml":
             template = question.get("yaml_template", "")
-            prompt += f"\nYAML TEMPLATE:\n{template}\n"
+            if template:
+                context += f"\n\nYAML template:\n{template}"
 
-        prompt += """
-RULES:
-1. Give a HINT that guides toward the answer - DO NOT reveal the answer directly
-2. For multiple choice, explain concepts to help eliminate wrong options
-3. For command_challenge, remind them of kubectl syntax patterns
-4. For fill_yaml, explain what the field does without saying the exact value
-5. Keep hint to 2-3 sentences maximum
-6. Be encouraging and educational
+        # Use the GeminiClient's answer_question method which handles
+        # configuration and rate limits properly
+        hint_text = self.gemini.answer_question(
+            context_title="Quiz Question",
+            context_content=context,
+            learner_question="Give me a hint to guide me toward the answer without revealing it directly. Keep it to 2-3 sentences.",
+            section_type="quiz",
+        )
 
-Provide a helpful learning hint:"""
-
-        try:
-            # Use the gemini client's generate method
-            if hasattr(self.gemini, "_model") and self.gemini._model:
-                response = self.gemini._model.generate_content(prompt)
-                if response and response.text:
-                    return response.text.strip()[:400]
-        except Exception:
-            pass
+        if hint_text:
+            # Only deduct points and count hint if we got a successful response
+            self.total_points = max(0, self.total_points - self.ai_hint_penalty)
+            self.hints_used += 1
+            return hint_text[:400]
 
         return None
 

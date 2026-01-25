@@ -371,21 +371,15 @@ class TestAIHints:
         hint = engine.get_ai_hint()
 
         assert hint is None
-        # Points should not be deducted
+        # Points should not be deducted when no gemini client
         assert engine.total_points == 0
-        # But hints_used should NOT increment since no hint was given
-        # Actually in current implementation it deducts before getting hint
-        # Let's check the actual behavior
+        # hints_used should NOT increment since no hint was given
+        assert engine.hints_used == 0
 
     def test_hint_deducts_points(self, sample_quiz_data):
-        """Test AI hint deducts points."""
-        mock_model = MagicMock()
-        mock_response = MagicMock()
-        mock_response.text = "Try thinking about what kubectl get does."
-        mock_model.generate_content.return_value = mock_response
-
+        """Test AI hint deducts points only on success."""
         mock_gemini = MagicMock()
-        mock_gemini._model = mock_model
+        mock_gemini.answer_question.return_value = "Try thinking about what kubectl get does."
 
         engine = QuizEngine(chapter=1, quiz_data=sample_quiz_data, gemini_client=mock_gemini)
         engine.prepare_questions(error_bank_percent=0)
@@ -396,6 +390,25 @@ class TestAIHints:
         assert hint is not None
         assert engine.total_points == 8  # 10 - 2 penalty
         assert engine.hints_used == 1
+        # Verify answer_question was called with correct params
+        mock_gemini.answer_question.assert_called_once()
+
+    def test_hint_failure_no_point_deduction(self, sample_quiz_data):
+        """Test that points are NOT deducted when AI hint fails."""
+        mock_gemini = MagicMock()
+        mock_gemini.answer_question.return_value = None  # AI fails to respond
+
+        engine = QuizEngine(chapter=1, quiz_data=sample_quiz_data, gemini_client=mock_gemini)
+        engine.prepare_questions(error_bank_percent=0)
+        engine.total_points = 10  # Start with some points
+
+        hint = engine.get_ai_hint()
+
+        assert hint is None
+        # Points should NOT be deducted on failure
+        assert engine.total_points == 10
+        # hints_used should NOT increment on failure
+        assert engine.hints_used == 0
 
 
 class TestStatePersistence:

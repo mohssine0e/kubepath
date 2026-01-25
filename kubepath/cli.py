@@ -625,6 +625,12 @@ def interactive_practice(
 
             # Build context including command history
             context = practice.get("instructions", "")
+
+            # Include the command hint so AI knows what command is being taught
+            cmd_hint = practice.get("command_hint", "")
+            if cmd_hint:
+                context += f"\n\nCommand being taught: {cmd_hint}"
+
             if command_history:
                 context += "\n\nCommand history (most recent last):"
                 # Show last 5 commands to keep context manageable
@@ -1299,7 +1305,15 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
         input("\nPress Enter...")
         return
 
-    section = start_section or get_chapter_section(chapter_num)
+    # Determine starting section - check active session first
+    if not start_section:
+        # Check active session (tracks where user actually is, e.g., mid-quiz)
+        session = get_active_session()
+        if session and session.get("chapter") == chapter_num:
+            start_section = session.get("section")
+        else:
+            start_section = get_chapter_section(chapter_num)
+    section = start_section
     start_from_last = False
     chapter_meta = chapter_data["chapter"]
     env_check_passed = False  # Track if environment check has already passed
