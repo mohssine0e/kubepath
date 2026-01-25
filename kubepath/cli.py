@@ -2,7 +2,7 @@
 
 import typer
 
-from kubepath.console import get_console, print_banner
+from kubepath.console import get_console, print_banner, clear_screen
 from kubepath.content import (
     load_chapter,
     get_available_chapters,
@@ -175,7 +175,7 @@ def show_main_menu() -> tuple[str, int | None]:
     console = get_console()
 
     while True:
-        console.clear()
+        clear_screen()
         print_banner()
 
         chapters = get_available_chapters()
@@ -225,7 +225,7 @@ def prompt_continue_session(session: dict) -> bool:
         True if user wants to continue, False for menu.
     """
     console = get_console()
-    console.clear()
+    clear_screen()
     print_banner()
 
     chapter_titles = get_chapter_titles()
@@ -247,7 +247,7 @@ def check_k8s_environment_interactive() -> bool:
     console = get_console()
 
     while True:
-        console.clear()
+        clear_screen()
         print_banner()
 
         os_info = detect_os()
@@ -281,7 +281,7 @@ def check_k8s_environment_interactive() -> bool:
                     return False
                 elif choice == "m":
                     # Show minikube setup instructions
-                    console.clear()
+                    clear_screen()
                     print_banner()
                     show_setup_guide(os_info)
                     console.print("[hint]Press Enter to retry after starting minikube...[/hint]")
@@ -365,7 +365,7 @@ def interactive_concepts(
 
     while True:
         # Clear screen for clean display
-        console.clear()
+        clear_screen()
         print_banner()
         render_chapter_header(chapter_meta, console)
 
@@ -538,7 +538,7 @@ def interactive_practice(
     content_counts = get_chapter_content_counts(chapter_num)
 
     while True:
-        console.clear()
+        clear_screen()
         print_banner()
         render_chapter_header(chapter_meta, console)
 
@@ -824,7 +824,7 @@ def interactive_scenarios(
     content_counts = get_chapter_content_counts(chapter_num)
 
     while current_index < total:
-        console.clear()
+        clear_screen()
         print_banner()
         render_chapter_header(chapter_meta, console)
 
@@ -1110,7 +1110,7 @@ def interactive_quiz(
     passing_score = engine.passing_score
 
     while not engine.is_complete():
-        console.clear()
+        clear_screen()
         print_banner()
         render_chapter_header(chapter_meta, console)
 
@@ -1252,7 +1252,7 @@ def interactive_quiz(
         )
 
     # Quiz complete
-    console.clear()
+    clear_screen()
     print_banner()
     render_chapter_header(chapter_meta, console)
 
@@ -1293,13 +1293,13 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
     try:
         chapter_data = load_chapter(chapter_num)
     except ChapterNotFoundError as e:
-        console.clear()
+        clear_screen()
         print_banner()
         console.print(f"[error]Error: {e}[/error]")
         input("\nPress Enter...")
         return
     except ChapterValidationError as e:
-        console.clear()
+        clear_screen()
         print_banner()
         console.print(f"[error]Invalid chapter: {e}[/error]")
         input("\nPress Enter...")
@@ -1340,7 +1340,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                     continue
             elif result == "completed":
                 # Transition to practice - first check environment
-                console.clear()
+                clear_screen()
                 print_banner()
                 render_section_transition("concepts", "practice", chapter_meta, console)
                 console.print()
@@ -1396,7 +1396,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 continue
 
             # Transition to scenarios
-            console.clear()
+            clear_screen()
             print_banner()
             render_section_transition("practice", "scenarios", chapter_meta, console)
             console.print()
@@ -1429,7 +1429,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 continue
 
             # Transition to quiz
-            console.clear()
+            clear_screen()
             print_banner()
             render_section_transition("scenarios", "quiz", chapter_meta, console)
             console.print()
@@ -1450,7 +1450,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
 
         elif section == "completed":
             # Show chapter completion
-            console.clear()
+            clear_screen()
             print_banner()
             render_chapter_complete(chapter_meta, console=console)
 
@@ -1498,7 +1498,7 @@ def interactive_reset():
     """Interactive reset progress flow."""
     console = get_console()
 
-    console.clear()
+    clear_screen()
     print_banner()
 
     chapters = get_available_chapters()
@@ -1570,7 +1570,7 @@ def interactive_configure_ai():
     """Interactive AI configuration flow."""
     console = get_console()
 
-    console.clear()
+    clear_screen()
     print_banner()
 
     console.print()
@@ -1631,7 +1631,7 @@ def browse_chapters():
     console = get_console()
 
     while True:
-        console.clear()
+        clear_screen()
         print_banner()
 
         chapters = get_available_chapters()
@@ -1717,7 +1717,7 @@ def browse_chapters():
 def run_doctor():
     """Run environment check."""
     console = get_console()
-    console.clear()
+    clear_screen()
     print_banner()
 
     console.print("[info]Environment Check[/info]\n")
@@ -1890,7 +1890,7 @@ def config(
 ):
     """Manage kubepath configuration (Gemini API key)."""
     console = get_console()
-    console.clear()
+    clear_screen()
     print_banner()
 
     if set_key:

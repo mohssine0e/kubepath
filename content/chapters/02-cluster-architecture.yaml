@@ -34,6 +34,8 @@ concepts:
              │  [Pod]    │   │  [Pod]    │   │  [Pod]    │
              └───────────┘   └───────────┘   └───────────┘
                            (The Factories)
+
+      (Pods are containers running your apps - we'll cover them in detail in Chapter 4)
       ```
 
       **The Control Plane** makes all the decisions:
@@ -75,14 +77,15 @@ concepts:
                         └──► Assigns Pod to Node 2
       ```
 
-      It considers: available resources, constraints, and policies.
+      It considers: available resources (CPU, memory), constraints (like "needs 2GB RAM"),
+      and policies (like "don't run on node-1").
 
       **3. Controller Manager - The Operations Team**
 
       Controllers watch the cluster and make sure reality matches what you asked for.
 
       ```
-      You said: "I want 3 replicas"
+      You said: "I want 3 replicas" (copies of your app)
       Reality:   Only 2 running
       Controller: "Let me create 1 more!"
       ```
@@ -136,18 +139,17 @@ concepts:
       **2. Container Runtime - The Machines**
 
       The software that actually runs containers. Common ones:
-      - **containerd** (most popular)
-      - **CRI-O**
-      - Docker (deprecated but still works)
+      - **containerd** (most common, used by Docker under the hood)
+      - **CRI-O** (used by OpenShift)
 
       kubelet tells the runtime: "Start this container"
 
-      **3. kube-proxy - The Mail System**
+      **3. kube-proxy - The Network Switchboard**
 
-      Handles networking for pods:
+      Handles networking for pods - like a switchboard operator routing calls:
       - Makes sure pods can talk to each other
       - Routes traffic to the right containers
-      - Implements Services (we'll cover later)
+      - Load balances requests across multiple pods
 
       ```
       ┌────────────────────────────────────────┐

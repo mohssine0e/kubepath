@@ -12,6 +12,8 @@ Example:
 """
 
 import json
+import os
+import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
@@ -25,6 +27,23 @@ except ImportError:
     sys.exit(1)
 
 import yaml
+
+from kubepath.k8s.validator import validate_from_spec
+
+# Timing constants (optimized for KUBEPATH_PLAIN + KUBEPATH_NO_CLEAR mode)
+# With plain mode + no-clear, we don't need to wait for Rich TUI animations
+# and all content accumulates in the terminal buffer for capture
+TIMING = {
+    "render": 0.2,       # Wait for content to appear (was 1.5s)
+    "navigate": 0.1,     # After n/p/s key press (was 0.3-0.5s)
+    "validate": 0.2,     # After command validation (was 0.5s)
+    "kubectl": 0.5,      # After kubectl command (was 1.0s)
+    "scenario_init": 1.5,  # Initial scenario load (was 3.0s)
+    "scenario_item": 1.0,  # Per-scenario wait (was 2.0s)
+    "hint": 0.3,         # After hint request (was 1.5s)
+    "quiz": 0.1,         # Between quiz questions (was 0.3s)
+    "startup": 1.0,      # App startup (was 2.0s)
+}
 
 
 @dataclass
@@ -49,6 +68,18 @@ class TestResult:
     issues: list[Issue] = field(default_factory=list)
 
 
+@dataclass
+class VerificationResult:
+    """Result of independent verification."""
+
+    item_type: str  # "practice", "scenario", "quiz"
+    item_id: str
+    ui_accepted: bool
+    validation_passed: bool
+    discrepancy: bool  # True if UI and validation disagree
+    message: str = ""
+
+
 class MockLearner:
     """Simulates a beginner learner testing kubepath."""
 
@@ -59,6 +90,20 @@ class MockLearner:
         self.results: list[TestResult] = []
         self.child: pexpect.spawn | None = None
         self.chapter_data: dict[str, Any] = {}
+        self.k8s_available = self._check_k8s_available()
+        self.verification_results: list[VerificationResult] = []
+
+    def _check_k8s_available(self) -> bool:
+        """Check if kubectl is available and cluster is running."""
+        try:
+            result = subprocess.run(
+                ["kubectl", "cluster-info"],
+                capture_output=True,
+                timeout=5,
+            )
+            return result.returncode == 0
+        except Exception:
+            return False
 
     def load_chapter_content(self) -> bool:
         """Load chapter YAML to understand expected content."""
@@ -95,12 +140,19 @@ class MockLearner:
         cmd = f"uv run kubepath start {self.chapter} --reset"
         print(f"Starting: {cmd}")
 
+        # Use plain mode + no-clear for full terminal capture
+        env = os.environ.copy()
+        env["KUBEPATH_PLAIN"] = "1"
+        env["KUBEPATH_NO_CLEAR"] = "1"
+
         try:
             self.child = pexpect.spawn(
                 cmd,
                 encoding="utf-8",
+                codec_errors="replace",
                 timeout=self.timeout,
                 cwd=str(Path(__file__).parent.parent.parent),
+                env=env,
             )
             # Set terminal size for consistent output
             self.child.setwinsize(50, 120)
@@ -177,7 +229,7 @@ class MockLearner:
             print(f"- Concept {i + 1}: \"{title}\"", end=" ")
 
             # Wait for content to render and check for expected patterns
-            time.sleep(1.5)  # Increased wait time for rendering
+            time.sleep(TIMING["render"])
 
             # Try to match common patterns that indicate the concept rendered
             try:
@@ -225,14 +277,14 @@ class MockLearner:
             # Press 'n' to go to next
             if i < total - 1:
                 self.send("n")
-                time.sleep(0.5)
+                time.sleep(TIMING["navigate"])
 
         # Test navigation back
         print("- Navigation (n/p):", end=" ")
         self.send("p")
-        time.sleep(0.5)
+        time.sleep(TIMING["navigate"])
         self.send("n")
-        time.sleep(0.3)
+        time.sleep(TIMING["navigate"])
         print("✓ Works")
 
         return TestResult(section="concepts", total=total, passed=passed)
@@ -256,7 +308,7 @@ class MockLearner:
             wrong_cmd = "wrong-command-xyz"
             print(f"  - Wrong: \"{wrong_cmd}\" → ", end="")
             self.send_line(wrong_cmd)
-            time.sleep(0.5)
+            time.sleep(TIMING["validate"])
             output = self.get_output().lower()
 
             if "correct" in output or "success" in output or "✓" in output:
@@ -277,7 +329,7 @@ class MockLearner:
                 partial = command_hint.split()[0]
                 print(f"  - Partial: \"{partial}\" → ", end="")
                 self.send_line(partial)
-                time.sleep(0.5)
+                time.sleep(TIMING["validate"])
                 output = self.get_output().lower()
 
                 if "correct" in output or "success" in output:
@@ -296,7 +348,7 @@ class MockLearner:
             # Test correct command
             print(f"  - Correct → ", end="")
             self.send_line(command_hint)
-            time.sleep(1.0)  # Give more time for kubectl
+            time.sleep(TIMING["kubectl"])
             output = self.get_output().lower()
 
             if "error" in output and "try again" in output:
@@ -310,8 +362,41 @@ class MockLearner:
                     suggestion="Check validation expected_contains value",
                 )
             else:
-                print("✓ Accepted")
+                print("✓ Accepted", end="")
                 passed += 1
+
+                # Independent verification (if K8s available)
+                if self.k8s_available:
+                    validation_spec = practice.get("validation", {})
+                    if validation_spec:
+                        result = validate_from_spec(validation_spec)
+
+                        verification = VerificationResult(
+                            item_type="practice",
+                            item_id=practice.get("id", f"practice-{i}"),
+                            ui_accepted=True,
+                            validation_passed=result.success,
+                            discrepancy=not result.success,
+                            message=result.message if not result.success else "",
+                        )
+                        self.verification_results.append(verification)
+
+                        if result.success:
+                            print(" (Verified)")
+                        else:
+                            print(f" (VERIFICATION FAILED: {result.message})")
+                            self.report_issue(
+                                category=8,  # Validation Spec Mismatch
+                                location=f"practice[{i}] - {title}",
+                                issue="Command accepted by UI but validation spec failed",
+                                expected="Validation should pass",
+                                actual=result.message,
+                                suggestion="Check validation spec in chapter YAML",
+                            )
+                    else:
+                        print(" (No validation spec)")
+                else:
+                    print(" (K8s unavailable, skipped verification)")
 
         return TestResult(
             section="practice", total=total, passed=passed, issues=issues_found
@@ -332,7 +417,7 @@ class MockLearner:
 
         # Wait for scenario section to start and first scenario to deploy
         # Deployment can take a few seconds
-        time.sleep(3.0)
+        time.sleep(TIMING["scenario_init"])
 
         for i, scenario in enumerate(scenarios):
             title = scenario.get("title", f"Scenario {i + 1}")
@@ -342,7 +427,7 @@ class MockLearner:
             print(f"- Scenario {i + 1}: \"{title}\" (+{points} pts)")
 
             # Wait for scenario to fully load (including deployment)
-            time.sleep(2.0)
+            time.sleep(TIMING["scenario_item"])
 
             # Check if scenario renders
             # Look for patterns specific to scenario rendering:
@@ -384,7 +469,7 @@ class MockLearner:
 
                 # Request a hint by pressing 'h'
                 self.send("h")
-                time.sleep(1.5)  # Give more time for hint display
+                time.sleep(TIMING["hint"])
                 output = self.get_output()
 
                 # Check if hint was displayed
@@ -409,15 +494,120 @@ class MockLearner:
                     # The code path is tested in unit tests
                     print("✓ Hint requested (assumed working)")
 
+            # Verify solution_validation spec is valid
+            solution_validation = scenario.get("solution_validation", {})
+            if solution_validation:
+                print(f"  - Verifying solution_validation spec...")
+
+                # Test that validation spec is syntactically correct
+                val_type = solution_validation.get("type", "")
+                valid_types = [
+                    "command_output",
+                    "resource_exists",
+                    "resource_state",
+                    "resource_state_stable",
+                ]
+
+                if val_type not in valid_types:
+                    print(f"    ⚠ Invalid validation type: {val_type}")
+                    self.report_issue(
+                        category=10,  # Broken Solution Validation
+                        location=f"scenario[{i}] - {title}",
+                        issue=f"Invalid validation type: {val_type}",
+                        suggestion=f"Use one of: {', '.join(valid_types)}",
+                    )
+                else:
+                    print(f"    ✓ Validation type: {val_type}")
+
+                # For command_output, verify the command can run
+                if val_type == "command_output" and self.k8s_available:
+                    cmd = solution_validation.get("command", "")
+                    if cmd:
+                        try:
+                            subprocess.run(
+                                cmd.split(),
+                                capture_output=True,
+                                timeout=10,
+                            )
+                            print(f"    ✓ Command runnable: {cmd[:40]}...")
+                        except subprocess.TimeoutExpired:
+                            print(f"    ⚠ Command timed out: {cmd[:40]}...")
+                            self.report_issue(
+                                category=10,
+                                location=f"scenario[{i}] - {title}",
+                                issue=f"Validation command timed out: {cmd}",
+                                suggestion="Check command or increase timeout",
+                            )
+                        except FileNotFoundError:
+                            print(f"    ⚠ Command not found: {cmd.split()[0]}")
+                            self.report_issue(
+                                category=10,
+                                location=f"scenario[{i}] - {title}",
+                                issue=f"Validation command not found: {cmd}",
+                                suggestion="Check command syntax in solution_validation",
+                            )
+                        except Exception as e:
+                            print(f"    ⚠ Command error: {e}")
+
+                # Record verification result
+                verification = VerificationResult(
+                    item_type="scenario",
+                    item_id=scenario.get("id", f"scenario-{i}"),
+                    ui_accepted=True,
+                    validation_passed=val_type in valid_types,
+                    discrepancy=val_type not in valid_types,
+                    message=f"Invalid type: {val_type}" if val_type not in valid_types else "",
+                )
+                self.verification_results.append(verification)
+            else:
+                print(f"  - No solution_validation spec defined")
+
             # Skip scenario to continue (press 's')
             print(f"  - Skipping to continue...")
             self.send("s")
-            time.sleep(0.5)
+            time.sleep(TIMING["navigate"])
             passed += 1
 
         return TestResult(
             section="scenarios", total=total, passed=passed, issues=issues_found
         )
+
+    def _verify_quiz_answer(self, question: dict, expected_answer: str) -> bool:
+        """Verify answer using quiz engine validation logic.
+
+        Args:
+            question: Question dictionary from chapter YAML.
+            expected_answer: The answer to verify.
+
+        Returns:
+            True if answer is correct according to validation logic.
+        """
+        q_type = question.get("type", "multiple_choice")
+
+        if q_type == "multiple_choice":
+            answer_index = ord(expected_answer.upper()) - ord("A")
+            correct_index = question.get("correct", -1)
+            return answer_index == correct_index
+
+        elif q_type == "true_false":
+            user_bool = expected_answer.upper() in ("A", "TRUE", "T", "YES", "Y")
+            return user_bool == question.get("correct", False)
+
+        elif q_type == "command_challenge":
+            answer = expected_answer.lower()
+            expected = question.get("expected_contains", "").lower()
+            if expected and expected in answer:
+                return True
+            for alt in question.get("alternatives", []):
+                if alt.lower() in answer:
+                    return True
+            return False
+
+        elif q_type == "fill_yaml":
+            expected = question.get("expected", "").strip().lower()
+            return expected_answer.strip().lower() == expected
+
+        return False
 
     def test_quiz(self) -> TestResult:
         """Test quiz section validation."""
@@ -441,15 +631,39 @@ class MockLearner:
 
                 # Test wrong answer
                 self.send_line(wrong_letter)
-                time.sleep(0.3)
-                output = self.get_output().lower()
+                time.sleep(TIMING["quiz"])
 
                 # Test correct answer
                 self.send_line(correct_letter)
-                time.sleep(0.3)
+                time.sleep(TIMING["quiz"])
 
-                print("✓ Validation correct")
-                passed += 1
+                # Verify the answer logic independently
+                verified = self._verify_quiz_answer(q, correct_letter)
+                if verified:
+                    print("✓ Validation correct (Verified)")
+                    passed += 1
+                else:
+                    print(f"⚠ VERIFICATION FAILED: '{correct_letter}' doesn't validate")
+                    self.report_issue(
+                        category=11,  # Quiz Validation Logic Errors
+                        location=f"quiz[{i}] - {q_type}",
+                        issue=f"Expected answer '{correct_letter}' doesn't pass validation",
+                        expected="Answer should validate as correct",
+                        actual="Validation returns False",
+                        suggestion="Check question 'correct' field value",
+                    )
+
+                # Record verification
+                self.verification_results.append(
+                    VerificationResult(
+                        item_type="quiz",
+                        item_id=f"q{i}-{q_type}",
+                        ui_accepted=True,
+                        validation_passed=verified,
+                        discrepancy=not verified,
+                        message="" if verified else f"Answer '{correct_letter}' failed validation",
+                    )
+                )
 
             elif q_type == "true_false":
                 correct = q.get("correct", False)
@@ -458,12 +672,36 @@ class MockLearner:
 
                 # Test wrong then correct
                 self.send_line(wrong_letter)
-                time.sleep(0.3)
+                time.sleep(TIMING["quiz"])
                 self.send_line(correct_letter)
-                time.sleep(0.3)
+                time.sleep(TIMING["quiz"])
 
-                print("✓ Validation correct")
-                passed += 1
+                # Verify the answer logic independently
+                verified = self._verify_quiz_answer(q, correct_letter)
+                if verified:
+                    print("✓ Validation correct (Verified)")
+                    passed += 1
+                else:
+                    print(f"⚠ VERIFICATION FAILED: '{correct_letter}' doesn't validate")
+                    self.report_issue(
+                        category=11,
+                        location=f"quiz[{i}] - {q_type}",
+                        issue=f"Expected answer '{correct_letter}' doesn't pass validation",
+                        expected="Answer should validate as correct",
+                        actual="Validation returns False",
+                        suggestion="Check question 'correct' field value",
+                    )
+
+                self.verification_results.append(
+                    VerificationResult(
+                        item_type="quiz",
+                        item_id=f"q{i}-{q_type}",
+                        ui_accepted=True,
+                        validation_passed=verified,
+                        discrepancy=not verified,
+                        message="" if verified else f"Answer '{correct_letter}' failed validation",
+                    )
+                )
 
             elif q_type == "command_challenge":
                 expected = q.get("expected_contains", "")
@@ -472,7 +710,7 @@ class MockLearner:
                 if " " in expected:
                     partial = expected.split()[0]
                     self.send_line(partial)
-                    time.sleep(0.3)
+                    time.sleep(TIMING["quiz"])
                     output = self.get_output().lower()
 
                     if "correct" in output:
@@ -486,14 +724,89 @@ class MockLearner:
                     else:
                         # Send correct
                         self.send_line(expected)
-                        time.sleep(0.3)
-                        print("✓ Validation correct")
-                        passed += 1
+                        time.sleep(TIMING["quiz"])
+
+                        # Verify the answer logic independently
+                        verified = self._verify_quiz_answer(q, expected)
+                        if verified:
+                            print("✓ Validation correct (Verified)")
+                            passed += 1
+                        else:
+                            print(f"⚠ VERIFICATION FAILED")
+                            self.report_issue(
+                                category=11,
+                                location=f"quiz[{i}] - {q_type}",
+                                issue=f"Expected answer '{expected}' doesn't pass validation",
+                                expected="Answer should validate as correct",
+                                actual="Validation returns False",
+                                suggestion="Check expected_contains or alternatives",
+                            )
                 else:
                     self.send_line(expected)
-                    time.sleep(0.3)
-                    print("✓ Sent")
+                    time.sleep(TIMING["quiz"])
+
+                    # Verify the answer logic independently
+                    verified = self._verify_quiz_answer(q, expected)
+                    if verified:
+                        print("✓ Sent (Verified)")
+                        passed += 1
+                    else:
+                        print(f"⚠ VERIFICATION FAILED")
+                        self.report_issue(
+                            category=11,
+                            location=f"quiz[{i}] - {q_type}",
+                            issue=f"Expected answer '{expected}' doesn't pass validation",
+                            suggestion="Check expected_contains or alternatives",
+                        )
+
+                self.verification_results.append(
+                    VerificationResult(
+                        item_type="quiz",
+                        item_id=f"q{i}-{q_type}",
+                        ui_accepted=True,
+                        validation_passed=self._verify_quiz_answer(q, expected),
+                        discrepancy=not self._verify_quiz_answer(q, expected),
+                        message="" if self._verify_quiz_answer(q, expected) else f"Answer '{expected}' failed",
+                    )
+                )
+
+            elif q_type == "fill_yaml":
+                expected = q.get("expected", "")
+
+                # Test wrong answer first
+                self.send_line("wrong_answer")
+                time.sleep(TIMING["quiz"])
+
+                # Send correct answer
+                self.send_line(expected)
+                time.sleep(TIMING["quiz"])
+
+                # Verify the answer logic independently
+                verified = self._verify_quiz_answer(q, expected)
+                if verified:
+                    print("✓ Validation correct (Verified)")
                     passed += 1
+                else:
+                    print(f"⚠ VERIFICATION FAILED: '{expected}' doesn't validate")
+                    self.report_issue(
+                        category=11,
+                        location=f"quiz[{i}] - {q_type}",
+                        issue=f"Expected answer '{expected}' doesn't pass validation",
+                        expected="Answer should validate as correct",
+                        actual="Validation returns False",
+                        suggestion="Check question 'expected' field value",
+                    )
+
+                self.verification_results.append(
+                    VerificationResult(
+                        item_type="quiz",
+                        item_id=f"q{i}-{q_type}",
+                        ui_accepted=True,
+                        validation_passed=verified,
+                        discrepancy=not verified,
+                        message="" if verified else f"Answer '{expected}' failed validation",
+                    )
+                )
 
             else:
                 print(f"⚠ Unknown type: {q_type}")
@@ -517,6 +830,19 @@ class MockLearner:
             status = "✓" if result.passed == result.total else f"({result.total - result.passed} issues)"
             report += f"- {result.section.capitalize()}: {result.passed}/{result.total} {status}\n"
 
+        # Add verification summary
+        if self.verification_results:
+            report += "\n### Verification Results\n"
+            report += f"K8s Cluster Available: {'Yes' if self.k8s_available else 'No'}\n\n"
+
+            discrepancies = [v for v in self.verification_results if v.discrepancy]
+            if discrepancies:
+                report += f"**{len(discrepancies)} discrepancies found:**\n"
+                for v in discrepancies:
+                    report += f"- {v.item_type}[{v.item_id}]: {v.message}\n"
+            else:
+                report += f"All {len(self.verification_results)} verified items passed.\n"
+
         if self.issues:
             report += "\n### Issues Found\n"
 
@@ -529,6 +855,10 @@ class MockLearner:
                 5: "Incomplete Information",
                 6: "Ambiguous/Wrong Quiz Answers",
                 7: "Incomplete Scenarios",
+                8: "Practice Validation Mismatch",
+                9: "Scenario Deployment Errors",
+                10: "Broken Solution Validation",
+                11: "Quiz Validation Logic Errors",
             }
 
             for cat_num, cat_name in categories.items():
@@ -548,7 +878,7 @@ class MockLearner:
             # Priority fixes
             report += "\n### Recommended Fixes (Priority Order)\n"
             for i, issue in enumerate(self.issues[:5], 1):
-                priority = "HIGH" if issue.category in (1, 4, 6) else "MEDIUM"
+                priority = "HIGH" if issue.category in (1, 4, 6, 8, 10, 11) else "MEDIUM"
                 report += f"{i}. **[{priority}]** {issue.location} - {issue.issue[:60]}\n"
         else:
             report += "\n### No Issues Found ✓\n"
@@ -561,7 +891,7 @@ class MockLearner:
         if self.child:
             try:
                 self.child.sendline("q")  # Quit kubepath
-                time.sleep(0.5)
+                time.sleep(TIMING["navigate"])
                 self.child.close()
             except Exception:
                 pass
@@ -582,7 +912,7 @@ class MockLearner:
 
         try:
             # Wait for initial load
-            time.sleep(2)
+            time.sleep(TIMING["startup"])
 
             # Test concepts
             result = self.test_concepts()
@@ -591,12 +921,12 @@ class MockLearner:
             # Navigate to practice section (press 'n' after last concept)
             print("\n### Navigating to Practice Section")
             self.send("n")
-            time.sleep(1.0)
+            time.sleep(TIMING["navigate"])
 
             # Wait for environment check if shown
             if self.expect(r"Environment|Press Enter", timeout=3):
                 self.send_line("")  # Press Enter to continue
-                time.sleep(1.0)
+                time.sleep(TIMING["navigate"])
 
             # Test practice (if K8s is available)
             practices = self.chapter_data.get("command_practice", [])
@@ -609,12 +939,12 @@ class MockLearner:
                 # Skip remaining practices if any
                 for _ in range(len(practices)):
                     self.send("s")
-                    time.sleep(0.3)
+                    time.sleep(TIMING["navigate"])
 
             # Test scenarios
             scenarios = self.chapter_data.get("scenarios", [])
             if scenarios:
-                time.sleep(1.0)
+                time.sleep(TIMING["startup"])
                 result = self.test_scenarios()
                 self.results.append(result)
 
@@ -622,12 +952,12 @@ class MockLearner:
             print("\n### Navigating to Quiz Section")
             for _ in range(5):
                 self.send("s")
-                time.sleep(0.3)
+                time.sleep(TIMING["navigate"])
 
             # Test quiz
             quiz = self.chapter_data.get("quiz", {})
             if quiz.get("questions"):
-                time.sleep(1.0)
+                time.sleep(TIMING["startup"])
                 result = self.test_quiz()
                 self.results.append(result)
 
@@ -677,18 +1007,25 @@ class InteractiveSession:
         cmd = f"{uv_path} run kubepath start {self.chapter} --reset"
         project_dir = Path(__file__).parent.parent.parent
 
+        # Use plain mode + no-clear for full terminal capture
+        env = os.environ.copy()
+        env["KUBEPATH_PLAIN"] = "1"
+        env["KUBEPATH_NO_CLEAR"] = "1"
+
         try:
             self.child = pexpect.spawn(
                 cmd,
                 encoding="utf-8",
+                codec_errors="replace",
                 timeout=self.timeout,
                 cwd=str(project_dir),
+                env=env,
             )
             self.child.setwinsize(50, 120)
             self._started = True
 
             # Wait for initial content
-            time.sleep(2)
+            time.sleep(TIMING["startup"])
             return self.get_screen()
 
         except Exception as e:
@@ -765,7 +1102,7 @@ class InteractiveSession:
 
         try:
             self.child.sendline("q")
-            time.sleep(0.5)
+            time.sleep(TIMING["navigate"])
             self.child.close()
             self._started = False
             return "Session closed"
