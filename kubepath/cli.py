@@ -1302,6 +1302,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
     section = start_section or get_chapter_section(chapter_num)
     start_from_last = False
     chapter_meta = chapter_data["chapter"]
+    env_check_passed = False  # Track if environment check has already passed
 
     while True:
         if section == "concepts":
@@ -1338,6 +1339,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                         # User chose to skip - go to completed
                         section = "completed"
                         continue
+                    env_check_passed = True  # Mark that env check passed
 
                 # Mark concepts completed ONLY after user commits to proceeding
                 mark_section_completed(chapter_num, "concepts")
@@ -1351,11 +1353,13 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 section = "scenarios"
                 continue
 
-            # Check K8s environment (for direct `practice` command)
-            if not check_k8s_environment_interactive():
-                # User skipped practice - go to scenarios
-                section = "scenarios"
-                continue
+            # Check K8s environment (for direct `practice` command, skip if already checked)
+            if not env_check_passed:
+                if not check_k8s_environment_interactive():
+                    # User skipped practice - go to scenarios
+                    section = "scenarios"
+                    continue
+                env_check_passed = True
 
             result = interactive_practice(
                 chapter_num=chapter_num,
