@@ -49,7 +49,7 @@ class TestGeminiClient:
     def test_is_available_with_key(self):
         """Test is_available when API key is set."""
         if not GEMINI_AVAILABLE:
-            pytest.skip("google-generativeai not installed")
+            pytest.skip("google-genai not installed")
 
         client = GeminiClient(api_key="test-key")
         assert client.is_available is True
@@ -71,20 +71,21 @@ class TestGeminiClient:
     @patch("kubepath.ai.gemini.genai")
     def test_configure_success(self, mock_genai):
         """Test successful configuration."""
-        mock_genai.GenerativeModel.return_value = MagicMock()
+        mock_client = MagicMock()
+        mock_genai.Client.return_value = mock_client
 
         client = GeminiClient(api_key="test-key")
         result = client.configure()
 
         assert result is True
         assert client._configured is True
-        mock_genai.configure.assert_called_once_with(api_key="test-key")
+        mock_genai.Client.assert_called_once_with(api_key="test-key")
 
     @patch("kubepath.ai.gemini.GEMINI_AVAILABLE", True)
     @patch("kubepath.ai.gemini.genai")
     def test_configure_failure(self, mock_genai):
         """Test configuration failure."""
-        mock_genai.configure.side_effect = Exception("API Error")
+        mock_genai.Client.side_effect = Exception("API Error")
 
         client = GeminiClient(api_key="test-key")
         result = client.configure()
@@ -113,9 +114,9 @@ class TestGeminiClient:
         """Test successful API key validation."""
         mock_response = MagicMock()
         mock_response.text = "OK"
-        mock_model = MagicMock()
-        mock_model.generate_content.return_value = mock_response
-        mock_genai.GenerativeModel.return_value = mock_model
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = mock_response
+        mock_genai.Client.return_value = mock_client
 
         client = GeminiClient(api_key="valid-key")
         success, msg = client.validate_api_key()
@@ -127,7 +128,7 @@ class TestGeminiClient:
     @patch("kubepath.ai.gemini.genai")
     def test_validate_api_key_invalid(self, mock_genai):
         """Test invalid API key."""
-        mock_genai.GenerativeModel.side_effect = Exception("API_KEY_INVALID")
+        mock_genai.Client.side_effect = Exception("API_KEY_INVALID")
 
         client = GeminiClient(api_key="bad-key")
         success, msg = client.validate_api_key()
@@ -139,7 +140,7 @@ class TestGeminiClient:
     @patch("kubepath.ai.gemini.genai")
     def test_validate_api_key_quota_exceeded(self, mock_genai):
         """Test quota exceeded error."""
-        mock_genai.GenerativeModel.side_effect = Exception("QUOTA exceeded")
+        mock_genai.Client.side_effect = Exception("QUOTA exceeded")
 
         client = GeminiClient(api_key="key")
         success, msg = client.validate_api_key()
@@ -165,9 +166,9 @@ class TestGeminiClient:
         """Test successful debugging hint."""
         mock_response = MagicMock()
         mock_response.text = "HINT: Check the image name carefully.\nCOMMANDS: kubectl describe pod test, kubectl get events"
-        mock_model = MagicMock()
-        mock_model.generate_content.return_value = mock_response
-        mock_genai.GenerativeModel.return_value = mock_model
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = mock_response
+        mock_genai.Client.return_value = mock_client
 
         client = GeminiClient(api_key="key")
         result = client.get_debugging_hint(
@@ -185,13 +186,13 @@ class TestGeminiClient:
     @patch("kubepath.ai.gemini.genai")
     def test_get_debugging_hint_api_error(self, mock_genai):
         """Test debugging hint when API fails."""
-        mock_model = MagicMock()
-        mock_model.generate_content.side_effect = Exception("API Error")
-        mock_genai.GenerativeModel.return_value = mock_model
+        mock_client = MagicMock()
+        mock_client.models.generate_content.side_effect = Exception("API Error")
+        mock_genai.Client.return_value = mock_client
 
         client = GeminiClient(api_key="key")
         client._configured = True
-        client._model = mock_model
+        client._client = mock_client
 
         result = client.get_debugging_hint(
             scenario_description="Test",
@@ -254,9 +255,9 @@ class TestAnalyzeError:
         """Test successful error analysis."""
         mock_response = MagicMock()
         mock_response.text = "The pod can't pull the image due to invalid name."
-        mock_model = MagicMock()
-        mock_model.generate_content.return_value = mock_response
-        mock_genai.GenerativeModel.return_value = mock_model
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = mock_response
+        mock_genai.Client.return_value = mock_client
 
         client = GeminiClient(api_key="key")
         result = client.analyze_error("ImagePullBackOff", "pod")
@@ -342,9 +343,9 @@ class TestAnswerQuestion:
         """Test successful question answering."""
         mock_response = MagicMock()
         mock_response.text = "A Pod can hold multiple containers that share resources."
-        mock_model = MagicMock()
-        mock_model.generate_content.return_value = mock_response
-        mock_genai.GenerativeModel.return_value = mock_model
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = mock_response
+        mock_genai.Client.return_value = mock_client
 
         client = GeminiClient(api_key="key")
         result = client.answer_question(
@@ -363,9 +364,9 @@ class TestAnswerQuestion:
         """Test answer_question with practice section type."""
         mock_response = MagicMock()
         mock_response.text = "Use kubectl get pods to list all pods."
-        mock_model = MagicMock()
-        mock_model.generate_content.return_value = mock_response
-        mock_genai.GenerativeModel.return_value = mock_model
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = mock_response
+        mock_genai.Client.return_value = mock_client
 
         client = GeminiClient(api_key="key")
         result = client.answer_question(
@@ -382,13 +383,13 @@ class TestAnswerQuestion:
     @patch("kubepath.ai.gemini.genai")
     def test_answer_api_error(self, mock_genai):
         """Test answer_question when API fails."""
-        mock_model = MagicMock()
-        mock_model.generate_content.side_effect = Exception("API Error")
-        mock_genai.GenerativeModel.return_value = mock_model
+        mock_client = MagicMock()
+        mock_client.models.generate_content.side_effect = Exception("API Error")
+        mock_genai.Client.return_value = mock_client
 
         client = GeminiClient(api_key="key")
         client._configured = True
-        client._model = mock_model
+        client._client = mock_client
 
         result = client.answer_question(
             context_title="Test",
@@ -404,9 +405,9 @@ class TestAnswerQuestion:
         """Test that long answers are truncated."""
         mock_response = MagicMock()
         mock_response.text = "x" * 1000  # Long response
-        mock_model = MagicMock()
-        mock_model.generate_content.return_value = mock_response
-        mock_genai.GenerativeModel.return_value = mock_model
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = mock_response
+        mock_genai.Client.return_value = mock_client
 
         client = GeminiClient(api_key="key")
         result = client.answer_question(
@@ -558,10 +559,9 @@ class TestFallbackIntegration:
     ):
         """Test that answer_question falls back on rate limit."""
         # Setup: First call raises rate limit, second succeeds
-        mock_model = MagicMock()
         call_count = [0]
 
-        def generate_side_effect(prompt):
+        def generate_side_effect(**kwargs):
             call_count[0] += 1
             if call_count[0] == 1:
                 raise Exception("Error 429: Rate limited")
@@ -569,8 +569,9 @@ class TestFallbackIntegration:
             response.text = "This is the answer from fallback model."
             return response
 
-        mock_model.generate_content.side_effect = generate_side_effect
-        mock_genai.GenerativeModel.return_value = mock_model
+        mock_client = MagicMock()
+        mock_client.models.generate_content.side_effect = generate_side_effect
+        mock_genai.Client.return_value = mock_client
 
         # Initial model available
         mock_get_available.return_value = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
@@ -600,10 +601,9 @@ class TestFallbackIntegration:
         self, mock_get_available, mock_mark, mock_genai
     ):
         """Test that get_debugging_hint falls back on rate limit."""
-        mock_model = MagicMock()
         call_count = [0]
 
-        def generate_side_effect(prompt):
+        def generate_side_effect(**kwargs):
             call_count[0] += 1
             if call_count[0] == 1:
                 raise Exception("RESOURCE_EXHAUSTED")
@@ -611,8 +611,9 @@ class TestFallbackIntegration:
             response.text = "HINT: Check the logs.\nCOMMANDS: kubectl logs pod-1"
             return response
 
-        mock_model.generate_content.side_effect = generate_side_effect
-        mock_genai.GenerativeModel.return_value = mock_model
+        mock_client = MagicMock()
+        mock_client.models.generate_content.side_effect = generate_side_effect
+        mock_genai.Client.return_value = mock_client
 
         mock_get_available.return_value = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
         client = GeminiClient(api_key="key")
@@ -640,9 +641,9 @@ class TestFallbackIntegration:
         self, mock_get_available, mock_mark, mock_genai
     ):
         """Test returns None when all models are rate limited."""
-        mock_model = MagicMock()
-        mock_model.generate_content.side_effect = Exception("429: Rate limited")
-        mock_genai.GenerativeModel.return_value = mock_model
+        mock_client = MagicMock()
+        mock_client.models.generate_content.side_effect = Exception("429: Rate limited")
+        mock_genai.Client.return_value = mock_client
 
         mock_get_available.return_value = ["gemini-2.5-flash"]
         client = GeminiClient(api_key="key")

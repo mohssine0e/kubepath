@@ -1,20 +1,18 @@
 """Google Gemini API integration for AI-powered debugging assistance."""
 
-import os
 from dataclasses import dataclass
 from typing import List, Optional
 
 from kubepath.config import (
     get_gemini_api_key,
-    get_gemini_model,
     get_available_models,
     mark_model_rate_limited,
     FALLBACK_MODELS,
 )
 
-# Conditional import for when google-generativeai is not installed
+# Conditional import for when google-genai is not installed
 try:
-    import google.generativeai as genai
+    from google import genai
 
     GEMINI_AVAILABLE = True
 except ImportError:
@@ -59,7 +57,7 @@ class GeminiClient:
         """
         self.api_key = api_key or get_gemini_api_key()
         self._configured = False
-        self._model = None
+        self._client: Optional["genai.Client"] = None
         self._model_name = self._get_available_model()
         self._fallback_message: Optional[str] = None  # Message to show user
 
@@ -140,7 +138,7 @@ class GeminiClient:
         """Check if Gemini is available and configured.
 
         Returns:
-            True if google-generativeai is installed and API key is set.
+            True if google-genai is installed and API key is set.
         """
         return GEMINI_AVAILABLE and bool(self.api_key)
 
@@ -154,8 +152,7 @@ class GeminiClient:
             return False
 
         try:
-            genai.configure(api_key=self.api_key)
-            self._model = genai.GenerativeModel(self._model_name)
+            self._client = genai.Client(api_key=self.api_key)
             self._configured = True
             return True
         except Exception:
@@ -168,16 +165,18 @@ class GeminiClient:
             Tuple of (success, message).
         """
         if not GEMINI_AVAILABLE:
-            return False, "google-generativeai package not installed"
+            return False, "google-genai package not installed"
 
         if not self.api_key:
             return False, "No API key configured"
 
         try:
-            genai.configure(api_key=self.api_key)
-            model = genai.GenerativeModel(self._model_name)
+            client = genai.Client(api_key=self.api_key)
             # Simple test request
-            response = model.generate_content("Say 'OK' if you can hear me.")
+            response = client.models.generate_content(
+                model=self._model_name,
+                contents="Say 'OK' if you can hear me.",
+            )
             if response and response.text:
                 return True, "API key is valid"
             return False, "Empty response from API"
@@ -219,7 +218,10 @@ class GeminiClient:
         )
 
         try:
-            response = self._model.generate_content(prompt)
+            response = self._client.models.generate_content(
+                model=self._model_name,
+                contents=prompt,
+            )
             if response and response.text:
                 return self._parse_hint_response(response.text)
             return None
@@ -343,7 +345,10 @@ Provide a 1-2 sentence explanation of what's wrong and what the learner should c
 Be educational and encouraging. Don't give the exact fix, just explain the problem."""
 
         try:
-            response = self._model.generate_content(prompt)
+            response = self._client.models.generate_content(
+                model=self._model_name,
+                contents=prompt,
+            )
             if response and response.text:
                 return response.text.strip()[:500]
             return None
@@ -397,7 +402,10 @@ RULES:
 Provide your answer directly without any prefix or formatting."""
 
         try:
-            response = self._model.generate_content(prompt)
+            response = self._client.models.generate_content(
+                model=self._model_name,
+                contents=prompt,
+            )
             if response and response.text:
                 return response.text.strip()[:500]
             return None
