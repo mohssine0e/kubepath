@@ -5,6 +5,8 @@ from typing import Any
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
+from rich.progress_bar import ProgressBar
+from rich.table import Table
 from rich.text import Text
 
 from kubepath.console import get_console
@@ -106,6 +108,48 @@ def render_chapter_header(
     console.print()
 
 
+def render_progress_bar(
+    index: int,
+    total: int,
+    console: Console | None = None,
+) -> None:
+    """Render a progress bar showing concept completion.
+
+    Args:
+        index: Current concept index (1-based).
+        total: Total number of concepts.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    percentage = int((index / total) * 100)
+
+    # Create progress bar with styling
+    progress_bar = ProgressBar(
+        total=total,
+        completed=index,
+        width=16,
+        complete_style="cyan",
+        finished_style="bold green",
+    )
+
+    # Use Table.grid for inline layout
+    table = Table.grid(padding=(0, 1))
+    table.add_column()  # Label
+    table.add_column()  # Progress bar
+    table.add_column()  # Status text
+
+    table.add_row(
+        Text("Progress:", style="cyan"),
+        progress_bar,
+        Text(f"{index}/{total} ({percentage}%)", style="dim italic"),
+    )
+
+    console.print()
+    console.print(table)
+
+
 def render_navigation_help(
     index: int,
     total: int,
@@ -133,4 +177,4 @@ def render_navigation_help(
     nav_parts.append("[info]\\[q][/info]uit")
 
     nav_text = "  ".join(nav_parts)
-    console.print(f"{nav_text}  [hint]({index}/{total})[/hint]")
+    console.print(nav_text)

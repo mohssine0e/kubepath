@@ -13,6 +13,7 @@ from kubepath.content.renderer import (
     render_key_points,
     render_chapter_header,
     render_navigation_help,
+    render_progress_bar,
 )
 
 
@@ -195,6 +196,52 @@ class TestRenderChapterHeader:
         assert "Basics" in output.getvalue()
 
 
+class TestRenderProgressBar:
+    """Tests for render_progress_bar function."""
+
+    def test_shows_progress_label(self):
+        """Test that Progress: label is shown."""
+        console, output = make_test_console()
+        render_progress_bar(2, 4, console)
+        assert "Progress" in output.getvalue()
+
+    def test_shows_fraction(self):
+        """Test that index/total fraction is shown."""
+        console, output = make_test_console()
+        render_progress_bar(2, 4, console)
+        assert "2/4" in output.getvalue()
+
+    def test_shows_percentage(self):
+        """Test that percentage is shown."""
+        console, output = make_test_console()
+        render_progress_bar(2, 4, console)
+        assert "50%" in output.getvalue()
+
+    def test_progress_at_start(self):
+        """Test progress bar at first concept."""
+        console, output = make_test_console()
+        render_progress_bar(1, 4, console)
+        result = output.getvalue()
+        assert "1/4" in result
+        assert "25%" in result
+
+    def test_progress_at_end(self):
+        """Test progress bar at last concept."""
+        console, output = make_test_console()
+        render_progress_bar(4, 4, console)
+        result = output.getvalue()
+        assert "4/4" in result
+        assert "100%" in result
+
+    def test_single_concept(self):
+        """Test progress bar with single concept."""
+        console, output = make_test_console()
+        render_progress_bar(1, 1, console)
+        result = output.getvalue()
+        assert "1/1" in result
+        assert "100%" in result
+
+
 class TestRenderNavigationHelp:
     """Tests for render_navigation_help function."""
 
@@ -208,7 +255,6 @@ class TestRenderNavigationHelp:
         assert "[p]" in result  # prev
         assert "[n]" in result  # next
         assert "[q]" in result  # quit
-        assert "2/4" in result
 
     def test_no_prev_on_first_concept(self):
         """Test that prev is not shown on first concept."""
@@ -221,7 +267,6 @@ class TestRenderNavigationHelp:
         assert "[n]" in result
         assert "[q]" in result
         assert "[p]" not in result
-        assert "1/4" in result
 
     def test_no_next_on_last_concept(self):
         """Test that next is not shown on last concept."""
@@ -233,7 +278,6 @@ class TestRenderNavigationHelp:
         assert "[p]" in result  # prev
         assert "[q]" in result  # quit
         assert "[n]" not in result  # no next on last
-        assert "4/4" in result
 
     def test_single_concept_only_quit(self):
         """Test that only quit shown for single concept."""
@@ -245,4 +289,3 @@ class TestRenderNavigationHelp:
         assert "[q]" in result
         assert "[p]" not in result  # no prev on single
         assert "[n]" not in result  # no next on single
-        assert "1/1" in result

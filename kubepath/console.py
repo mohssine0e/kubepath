@@ -12,6 +12,8 @@ KUBEPATH_THEME = Theme({
     "hint": "dim italic",
     "chapter": "bold magenta",
     "points": "bold yellow",
+    "progress.complete": "cyan",
+    "progress.remaining": "dim",
 })
 
 # Singleton console instance

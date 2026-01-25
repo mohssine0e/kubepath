@@ -10,6 +10,7 @@ from kubepath.content import (
     render_concept,
     render_chapter_header,
     render_navigation_help,
+    render_progress_bar,
 )
 from kubepath.utils import get_current_concept, save_progress, clear_progress
 
@@ -60,6 +61,9 @@ def interactive_concepts(
 
         # Render current concept (1-based for display)
         render_concept(concepts[current_index], current_index + 1, total, console)
+
+        # Render progress bar
+        render_progress_bar(current_index + 1, total, console)
 
         # Render navigation help
         render_navigation_help(current_index + 1, total, console)

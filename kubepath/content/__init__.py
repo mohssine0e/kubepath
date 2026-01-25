@@ -6,6 +6,7 @@ from kubepath.content.renderer import (
     render_concept,
     render_chapter_header,
     render_navigation_help,
+    render_progress_bar,
 )
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "render_concept",
     "render_chapter_header",
     "render_navigation_help",
+    "render_progress_bar",
 ]
