@@ -154,7 +154,21 @@ This may take a few minutes the first time as it downloads the Kubernetes compon
 
 ### Installation
 
-Once you have the prerequisites, installing Kubepath is simple:
+#### Option 1: Install from PyPI (Recommended)
+
+```bash
+pip install kubepath
+```
+
+That's it! Start learning:
+
+```bash
+kubepath
+```
+
+#### Option 2: Install from Source
+
+If you prefer to install from source or want to contribute:
 
 ```bash
 # Clone the repository
@@ -163,23 +177,11 @@ git clone https://github.com/nithin-nk/kubepath.git
 # Navigate to the folder
 cd kubepath
 
-# Install uv (Python package manager) if you don't have it
-pip install uv
-# or on macOS: brew install uv
-
-# Install dependencies and the kubepath package
-uv sync
-uv pip install -e .
+# Install the package
+pip install -e .
 
 # Start learning!
-uv run kubepath
-```
-
-That's it! You should see the Kubepath main menu.
-
-**Troubleshooting:** If you see `ModuleNotFoundError: No module named 'kubepath'`, run:
-```bash
-uv pip install -e .
+kubepath
 ```
 
 ---
@@ -188,19 +190,19 @@ uv pip install -e .
 
 ```bash
 # Start the interactive learning experience
-uv run kubepath
+kubepath
 
 # List all available chapters
-uv run kubepath list
+kubepath list
 
 # Jump to a specific chapter
-uv run kubepath start 5
+kubepath start 5
 
 # Reset progress for a chapter
-uv run kubepath start 3 --reset
+kubepath start 3 --reset
 
 # Get help
-uv run kubepath --help
+kubepath --help
 ```
 
 ---
@@ -337,7 +339,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 **Ready to master Kubernetes?** Start your journey today:
 
 ```bash
-git clone https://github.com/nithin-nk/kubepath.git && cd kubepath && uv sync && uv pip install -e . && uv run kubepath
+pip install kubepath && kubepath
 ```
 
 Happy learning!

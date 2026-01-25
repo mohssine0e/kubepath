@@ -24,10 +24,10 @@ class TestGetContentDir:
         result = get_content_dir()
         assert isinstance(result, Path)
 
-    def test_path_ends_with_content(self):
-        """Test that the path ends with 'content'."""
+    def test_path_ends_with_data(self):
+        """Test that the path ends with 'data'."""
         result = get_content_dir()
-        assert result.name == "content"
+        assert result.name == "data"
 
 
 class TestLoadChapter:

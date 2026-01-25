@@ -449,15 +449,14 @@ class TestPracticeCommand:
             # Should show kubectl check in environment check
             assert "kubectl" in result.stdout.lower()
 
-    def test_practice_shows_cluster_not_running(self):
-        """Test practice shows cluster not running and allows skip."""
+    def test_practice_shows_theory_mode_skip(self):
+        """Test practice shows theory mode skip message when hands-on mode is disabled."""
         with patch("kubepath.cli.check_kubectl_installed", return_value=True):
             with patch("kubepath.cli.detect_k8s_environment", return_value=None):
-                # User skips (s) - this now goes to scenarios, then quiz, then completed
-                # Quit (q) at scenarios section
-                result = runner.invoke(app, ["practice", "1"], input="s\nq\n")
-                # Should show context not configured
-                assert "context" in result.stdout.lower()
+                # With hands-on mode disabled (default in tests), practice is skipped
+                result = runner.invoke(app, ["practice", "1"], input="\n\nq\n")
+                # Should show theory mode message
+                assert "theory mode" in result.stdout.lower() or "skipping" in result.stdout.lower()
 
     def test_practice_fails_for_nonexistent_chapter(self):
         """Test practice fails for nonexistent chapter."""

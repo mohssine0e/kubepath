@@ -22,8 +22,8 @@ class ChapterValidationError(Exception):
 
 def get_content_dir() -> Path:
     """Get the content directory path."""
-    # Go up from kubepath/content/loader.py to project root
-    return Path(__file__).parent.parent.parent / "content"
+    # Content is now inside the package at kubepath/data/
+    return Path(__file__).parent.parent / "data"
 
 
 def load_chapter(chapter_number: int) -> dict[str, Any]:

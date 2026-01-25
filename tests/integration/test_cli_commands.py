@@ -23,11 +23,13 @@ class TestCLICommands:
             [sys.executable, "-m", "kubepath.cli", "start", "1"],
             capture_output=True,
             text=True,
-            input="q\n",  # Quit immediately
+            # With theory mode: Enter to skip practice, Enter to skip scenarios,
+            # Enter to start quiz, then q to quit at quiz prompt
+            input="\n\n\nq\n",
         )
         assert result.returncode == 0
-        # Check for chapter content being displayed
-        assert "Chapter 1" in result.stdout or "Kubernetes" in result.stdout
+        # Check for chapter content being displayed or theory mode skip messages
+        assert "Kubernetes" in result.stdout or "Theory mode" in result.stdout
 
     def test_kubepath_start_navigation(self):
         """Test navigating through concepts."""
