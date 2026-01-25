@@ -167,14 +167,20 @@ cd kubepath
 pip install uv
 # or on macOS: brew install uv
 
-# Install dependencies
+# Install dependencies and the kubepath package
 uv sync
+uv pip install -e .
 
 # Start learning!
 uv run kubepath
 ```
 
 That's it! You should see the Kubepath main menu.
+
+**Troubleshooting:** If you see `ModuleNotFoundError: No module named 'kubepath'`, run:
+```bash
+uv pip install -e .
+```
 
 ---
 
@@ -331,7 +337,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 **Ready to master Kubernetes?** Start your journey today:
 
 ```bash
-git clone https://github.com/nithin-nk/kubepath.git && cd kubepath && uv sync && uv run kubepath
+git clone https://github.com/nithin-nk/kubepath.git && cd kubepath && uv sync && uv pip install -e . && uv run kubepath
 ```
 
 Happy learning!
