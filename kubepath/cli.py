@@ -68,6 +68,9 @@ from kubepath.utils import (
     get_gamification_status,
     update_gamification_data,
     record_activity,
+    # Auto-update
+    check_and_update,
+    should_check_for_updates,
 )
 from kubepath.k8s import (
     detect_os,
@@ -244,6 +247,33 @@ def _handle_streak_share_prompt(streak_days: int, console) -> None:
         elif user_input == "" or user_input == "\n":
             # Enter pressed, continue without sharing
             break
+
+
+def _perform_silent_update() -> None:
+    """Perform silent update check and display brief message if updated."""
+    console = get_console()
+
+    try:
+        result = check_and_update()
+
+        if result.updated:
+            console.print(
+                f"[success]Updated to v{result.remote_version}[/success]",
+                highlight=False,
+            )
+        elif result.update_available and not result.updated:
+            # Update available but failed
+            console.print(
+                f"[warning]Update available (v{result.remote_version}) "
+                f"but failed: {result.error}[/warning]",
+                highlight=False,
+            )
+        # If no update or check failed, remain silent
+
+    except Exception:
+        # Silently ignore any unexpected errors during update
+        # The app should still work even if update check fails
+        pass
 
 
 def show_main_menu() -> tuple[str, int | None]:
@@ -1921,6 +1951,10 @@ def main(ctx: typer.Context):
     """
     if ctx.invoked_subcommand is not None:
         return  # Subcommand specified, let it run
+
+    # Auto-update check (silent, non-blocking)
+    if should_check_for_updates():
+        _perform_silent_update()
 
     # Record activity for streak tracking
     console = get_console()

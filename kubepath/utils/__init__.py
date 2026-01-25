@@ -34,6 +34,11 @@ from kubepath.utils.progress import (
     update_gamification_data,
     record_activity,
 )
+from kubepath.utils.updater import (
+    check_and_update,
+    should_check_for_updates,
+    UpdateResult,
+)
 
 __all__ = [
     "load_progress",
@@ -68,4 +73,8 @@ __all__ = [
     "add_points_to_total",
     "update_gamification_data",
     "record_activity",
+    # Auto-update
+    "check_and_update",
+    "should_check_for_updates",
+    "UpdateResult",
 ]
