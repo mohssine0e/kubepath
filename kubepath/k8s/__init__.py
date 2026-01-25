@@ -7,8 +7,13 @@ from kubepath.k8s.detector import (
     check_kubectl_installed,
     detect_k8s_environment,
     get_current_context,
+    is_minikube_provider,
 )
-from kubepath.k8s.setup_guide import show_setup_guide, show_kubectl_install
+from kubepath.k8s.setup_guide import (
+    show_setup_guide,
+    show_kubectl_install,
+    show_minikube_required_warning,
+)
 from kubepath.k8s.validator import (
     ValidationResult,
     validate_command_output,
@@ -24,8 +29,10 @@ __all__ = [
     "check_kubectl_installed",
     "detect_k8s_environment",
     "get_current_context",
+    "is_minikube_provider",
     "show_setup_guide",
     "show_kubectl_install",
+    "show_minikube_required_warning",
     "ValidationResult",
     "validate_command_output",
     "validate_from_spec",

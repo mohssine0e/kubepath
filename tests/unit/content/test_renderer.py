@@ -274,8 +274,8 @@ class TestRenderNavigationHelp:
         assert "[q]" in result
         assert "[p]" not in result
 
-    def test_no_next_on_last_concept(self):
-        """Test that next is not shown on last concept."""
+    def test_continue_on_last_concept(self):
+        """Test that continue is shown instead of next on last concept."""
         console, output = make_test_console()
 
         render_navigation_help(4, 4, console)
@@ -284,15 +284,17 @@ class TestRenderNavigationHelp:
         assert "[p]" in result  # prev
         assert "[q]" in result  # quit
         assert "[n]" not in result  # no next on last
+        assert "[c]" in result  # continue to practice
 
-    def test_single_concept_only_quit(self):
-        """Test that only quit shown for single concept."""
+    def test_single_concept_shows_continue(self):
+        """Test that continue and quit shown for single concept."""
         console, output = make_test_console()
 
         render_navigation_help(1, 1, console)
 
         result = strip_ansi(output.getvalue())
         assert "[q]" in result
+        assert "[c]" in result  # continue to practice
         assert "[p]" not in result  # no prev on single
         assert "[n]" not in result  # no next on single
 

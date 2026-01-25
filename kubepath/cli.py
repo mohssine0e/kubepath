@@ -41,6 +41,7 @@ from kubepath.k8s import (
     detect_k8s_environment,
     show_setup_guide,
     show_kubectl_install,
+    show_minikube_required_warning,
     validate_from_spec,
     execute_command,
     validate_output,
@@ -187,12 +188,41 @@ def check_k8s_environment_interactive() -> bool:
 
         # Check if all good
         if kubectl_installed and cluster_env and cluster_env.is_running:
-            console.print()
-            console.print("[success]Environment ready![/success]")
-            console.print()
-            console.print("[hint]Press Enter to continue...[/hint]")
-            input()
-            return True
+            # Check if it's minikube
+            if cluster_env.provider == "minikube":
+                console.print()
+                console.print("[success]Environment ready![/success]")
+                console.print()
+                console.print("[hint]Press Enter to continue...[/hint]")
+                input()
+                return True
+            else:
+                # Non-minikube provider detected - warn the user
+                show_minikube_required_warning(cluster_env.provider)
+                console.print()
+                console.print("[hint]\\[Enter] Continue anyway  \\[m] Setup minikube  \\[s] Skip[/hint]")
+
+                try:
+                    choice = input("> ").strip().lower()
+                except (EOFError, KeyboardInterrupt):
+                    return False
+
+                if choice == "s":
+                    return False
+                elif choice == "m":
+                    # Show minikube setup instructions
+                    console.clear()
+                    print_banner()
+                    show_setup_guide(os_info)
+                    console.print("[hint]Press Enter to retry after starting minikube...[/hint]")
+                    input()
+                    continue
+                else:
+                    # Continue with non-minikube cluster
+                    console.print()
+                    console.print("[warning]Proceeding with non-minikube cluster.[/warning]")
+                    input("\nPress Enter to continue...")
+                    return True
 
         # Show install instructions
         console.print()
@@ -200,20 +230,20 @@ def check_k8s_environment_interactive() -> bool:
             show_kubectl_install(os_info)
         elif not cluster_env or not cluster_env.is_running:
             if cluster_env:
-                console.print(f"[hint]Try starting your cluster:[/hint]")
+                # Cluster configured but not running
                 if cluster_env.provider == "minikube":
-                    console.print("  minikube start")
-                elif cluster_env.provider == "docker-desktop":
-                    console.print("  Start Docker Desktop and enable Kubernetes")
-                elif cluster_env.provider == "kind":
-                    console.print("  kind create cluster")
+                    console.print("[hint]Start your minikube cluster:[/hint]")
+                    console.print("  [success]$ minikube start[/success]")
                 else:
-                    console.print(f"  Start your {cluster_env.provider} cluster")
+                    # Non-minikube cluster not running - show minikube setup guide
+                    console.print(f"[hint]Your {cluster_env.provider} cluster is not running.[/hint]")
+                    console.print()
+                    show_setup_guide(os_info)
             else:
                 show_setup_guide(os_info)
 
         console.print()
-        console.print("[hint][Enter] Retry  [s] Skip practice[/hint]")
+        console.print("[hint]\\[Enter] Retry  \\[s] Skip practice[/hint]")
 
         try:
             choice = input("> ").strip().lower()
@@ -284,6 +314,11 @@ def interactive_concepts(
                 save_progress(chapter_num, current_index)
             else:
                 # Completed all concepts
+                return "completed"
+
+        elif user_input == "c":
+            # Continue to practice (from last concept)
+            if current_index == total - 1:
                 return "completed"
 
         elif user_input == "p":
@@ -530,13 +565,21 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
             elif result == "completed":
                 mark_section_completed(chapter_num, "concepts")
 
-                # Transition to practice
+                # Transition to practice - first check environment
                 console.clear()
                 print_banner()
                 render_section_transition("concepts", "practice", chapter_meta, console)
                 console.print()
-                console.print("[hint]Press Enter to continue...[/hint]")
-                input()
+
+                # Check K8s environment before proceeding to practice
+                practices = chapter_data.get("command_practice", [])
+                if practices:
+                    # Only check environment if there are practices
+                    if not check_k8s_environment_interactive():
+                        # User chose to skip - go to completed
+                        section = "completed"
+                        continue
+
                 section = "practice"
 
         elif section == "practice":
@@ -547,7 +590,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 section = "completed"
                 continue
 
-            # Check K8s environment
+            # Check K8s environment (for direct `practice` command)
             if not check_k8s_environment_interactive():
                 # User skipped practice
                 section = "completed"
@@ -703,12 +746,24 @@ def run_doctor():
         console.print(f"  [success]Context:[/success] {env.context}")
         console.print(f"  [success]Provider:[/success] {env.provider}")
 
+        # Check if it's minikube
+        if env.provider != "minikube":
+            console.print(f"  [warning]Recommended:[/warning] minikube")
+
         if env.is_running:
             console.print("  [success]Cluster:[/success] Running")
-            console.print("\n[success]Your environment is ready for kubepath![/success]")
+            if env.provider == "minikube":
+                console.print("\n[success]Your environment is ready for kubepath![/success]")
+            else:
+                console.print("\n[warning]kubepath is designed for minikube.[/warning]")
+                console.print("[hint]Consider switching to minikube for the best experience.[/hint]")
         else:
             console.print("  [warning]Cluster:[/warning] Not responding")
-            console.print("\n[hint]Try starting your cluster.[/hint]")
+            if env.provider == "minikube":
+                console.print("\n[hint]Try: minikube start[/hint]")
+            else:
+                console.print("\n[hint]Consider using minikube instead.[/hint]")
+                console.print("[hint]Install: https://minikube.sigs.k8s.io/docs/start/[/hint]")
     else:
         console.print("  [warning]Context:[/warning] Not configured")
         show_setup_guide(os_info)

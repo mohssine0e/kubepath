@@ -14,6 +14,7 @@ from kubepath.k8s.detector import (
     _detect_provider_from_context,
     detect_k8s_environment,
     _check_cluster_running,
+    is_minikube_provider,
 )
 
 
@@ -291,3 +292,47 @@ class TestCheckClusterRunning:
         """Test returns False when kubectl not found."""
         with patch("subprocess.run", side_effect=FileNotFoundError):
             assert _check_cluster_running() is False
+
+
+class TestIsMinikubeProvider:
+    """Tests for is_minikube_provider function."""
+
+    def test_returns_true_for_minikube(self):
+        """Test returns True when provider is minikube."""
+        env = K8sEnvironment(provider="minikube", context="minikube", is_running=True)
+        assert is_minikube_provider(env) is True
+
+    def test_returns_true_for_minikube_not_running(self):
+        """Test returns True for minikube even when not running."""
+        env = K8sEnvironment(provider="minikube", context="minikube", is_running=False)
+        assert is_minikube_provider(env) is True
+
+    def test_returns_false_for_docker_desktop(self):
+        """Test returns False for docker-desktop provider."""
+        env = K8sEnvironment(provider="docker-desktop", context="docker-desktop", is_running=True)
+        assert is_minikube_provider(env) is False
+
+    def test_returns_false_for_kind(self):
+        """Test returns False for kind provider."""
+        env = K8sEnvironment(provider="kind", context="kind-cluster", is_running=True)
+        assert is_minikube_provider(env) is False
+
+    def test_returns_false_for_k3s(self):
+        """Test returns False for k3s provider."""
+        env = K8sEnvironment(provider="k3s", context="k3s-default", is_running=True)
+        assert is_minikube_provider(env) is False
+
+    def test_returns_false_for_unknown(self):
+        """Test returns False for unknown provider."""
+        env = K8sEnvironment(provider="unknown", context="custom", is_running=True)
+        assert is_minikube_provider(env) is False
+
+    def test_returns_false_for_none(self):
+        """Test returns False when env is None."""
+        assert is_minikube_provider(None) is False
+
+    def test_returns_false_for_cloud_providers(self):
+        """Test returns False for cloud providers."""
+        for provider in ["gke", "eks", "aks"]:
+            env = K8sEnvironment(provider=provider, context=f"{provider}-cluster", is_running=True)
+            assert is_minikube_provider(env) is False

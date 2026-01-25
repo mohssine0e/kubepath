@@ -167,3 +167,17 @@ def _check_cluster_running() -> bool:
         return result.returncode == 0 and "Kubernetes" in result.stdout
     except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
         return False
+
+
+def is_minikube_provider(env: K8sEnvironment | None) -> bool:
+    """Check if the detected environment is minikube.
+
+    Args:
+        env: The detected K8s environment, or None.
+
+    Returns:
+        True if the provider is minikube, False otherwise.
+    """
+    if env is None:
+        return False
+    return env.provider == "minikube"

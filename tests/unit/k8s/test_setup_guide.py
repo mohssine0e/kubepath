@@ -12,6 +12,7 @@ from kubepath.k8s.setup_guide import (
     KUBECTL_INSTALL,
     show_setup_guide,
     show_kubectl_install,
+    show_minikube_required_warning,
 )
 
 
@@ -28,37 +29,45 @@ class TestSetupInstructions:
     def test_has_macos_instructions(self):
         """Test macOS instructions are defined."""
         assert "macos" in SETUP_INSTRUCTIONS
-        assert len(SETUP_INSTRUCTIONS["macos"]) > 0
+        assert "minikube" in SETUP_INSTRUCTIONS["macos"]
 
     def test_has_linux_instructions(self):
         """Test Linux instructions are defined."""
         assert "linux" in SETUP_INSTRUCTIONS
-        assert len(SETUP_INSTRUCTIONS["linux"]) > 0
+        assert "minikube" in SETUP_INSTRUCTIONS["linux"]
 
     def test_has_windows_instructions(self):
         """Test Windows instructions are defined."""
         assert "windows" in SETUP_INSTRUCTIONS
-        assert len(SETUP_INSTRUCTIONS["windows"]) > 0
+        assert "minikube" in SETUP_INSTRUCTIONS["windows"]
 
     def test_has_wsl_instructions(self):
         """Test WSL-specific instructions are defined."""
         assert "wsl" in SETUP_INSTRUCTIONS
-        assert len(SETUP_INSTRUCTIONS["wsl"]) > 0
+        assert "minikube" in SETUP_INSTRUCTIONS["wsl"]
 
-    def test_macos_has_docker_desktop(self):
-        """Test macOS has Docker Desktop option."""
-        assert "docker-desktop" in SETUP_INSTRUCTIONS["macos"]
-        info = SETUP_INSTRUCTIONS["macos"]["docker-desktop"]
+    def test_macos_has_only_minikube(self):
+        """Test macOS has only minikube option."""
+        assert len(SETUP_INSTRUCTIONS["macos"]) == 1
+        assert "minikube" in SETUP_INSTRUCTIONS["macos"]
+        info = SETUP_INSTRUCTIONS["macos"]["minikube"]
         assert "name" in info
         assert "install" in info
 
-    def test_linux_has_minikube(self):
-        """Test Linux has minikube option."""
+    def test_linux_has_only_minikube(self):
+        """Test Linux has only minikube option."""
+        assert len(SETUP_INSTRUCTIONS["linux"]) == 1
         assert "minikube" in SETUP_INSTRUCTIONS["linux"]
 
-    def test_linux_has_k3s(self):
-        """Test Linux has k3s option."""
-        assert "k3s" in SETUP_INSTRUCTIONS["linux"]
+    def test_windows_has_only_minikube(self):
+        """Test Windows has only minikube option."""
+        assert len(SETUP_INSTRUCTIONS["windows"]) == 1
+        assert "minikube" in SETUP_INSTRUCTIONS["windows"]
+
+    def test_wsl_has_only_minikube(self):
+        """Test WSL has only minikube option."""
+        assert len(SETUP_INSTRUCTIONS["wsl"]) == 1
+        assert "minikube" in SETUP_INSTRUCTIONS["wsl"]
 
 
 class TestKubectlInstall:
@@ -84,7 +93,7 @@ class TestShowSetupGuide:
     """Tests for show_setup_guide function."""
 
     def test_shows_macos_guide(self):
-        """Test shows macOS setup guide."""
+        """Test shows macOS setup guide with minikube."""
         console, output = make_test_console()
         os_info = OSInfo(system="Darwin", name="macos")
 
@@ -92,12 +101,11 @@ class TestShowSetupGuide:
             show_setup_guide(os_info)
 
         result = output.getvalue()
-        assert "Setup options" in result
+        assert "minikube" in result.lower()
         assert "Macos" in result or "macos" in result.lower()
-        assert "Docker Desktop" in result
 
     def test_shows_linux_guide(self):
-        """Test shows Linux setup guide."""
+        """Test shows Linux setup guide with minikube."""
         console, output = make_test_console()
         os_info = OSInfo(system="Linux", name="linux")
 
@@ -105,11 +113,11 @@ class TestShowSetupGuide:
             show_setup_guide(os_info)
 
         result = output.getvalue()
-        assert "Setup options" in result
-        assert "Minikube" in result
+        assert "minikube" in result.lower()
+        assert "Linux" in result or "linux" in result.lower()
 
     def test_shows_windows_guide(self):
-        """Test shows Windows setup guide."""
+        """Test shows Windows setup guide with minikube."""
         console, output = make_test_console()
         os_info = OSInfo(system="Windows", name="windows")
 
@@ -117,11 +125,11 @@ class TestShowSetupGuide:
             show_setup_guide(os_info)
 
         result = output.getvalue()
-        assert "Setup options" in result
-        assert "Windows" in result
+        assert "minikube" in result.lower()
+        assert "Windows" in result or "windows" in result.lower()
 
     def test_shows_wsl_guide(self):
-        """Test shows WSL-specific guide."""
+        """Test shows WSL-specific guide with minikube."""
         console, output = make_test_console()
         os_info = OSInfo(system="Linux", name="linux", is_wsl=True)
 
@@ -130,6 +138,7 @@ class TestShowSetupGuide:
 
         result = output.getvalue()
         assert "WSL" in result
+        assert "minikube" in result.lower()
 
     def test_handles_unknown_os(self):
         """Test handles unknown OS gracefully."""
@@ -140,8 +149,8 @@ class TestShowSetupGuide:
             show_setup_guide(os_info)
 
         result = output.getvalue()
-        # Should show some message, not crash
-        assert "kubernetes.io" in result.lower() or "unknown" in result.lower()
+        # Should show minikube docs link
+        assert "minikube.sigs.k8s.io" in result
 
     def test_shows_not_detected_message(self):
         """Test shows cluster not detected message."""
@@ -153,6 +162,28 @@ class TestShowSetupGuide:
 
         result = output.getvalue()
         assert "not detected" in result.lower()
+
+    def test_shows_requires_minikube_message(self):
+        """Test shows that kubepath requires minikube."""
+        console, output = make_test_console()
+        os_info = OSInfo(system="Darwin", name="macos")
+
+        with patch("kubepath.k8s.setup_guide.get_console", return_value=console):
+            show_setup_guide(os_info)
+
+        result = output.getvalue()
+        assert "requires minikube" in result.lower()
+
+    def test_shows_prerequisites(self):
+        """Test shows prerequisites section."""
+        console, output = make_test_console()
+        os_info = OSInfo(system="Darwin", name="macos")
+
+        with patch("kubepath.k8s.setup_guide.get_console", return_value=console):
+            show_setup_guide(os_info)
+
+        result = output.getvalue()
+        assert "Prerequisites" in result
 
 
 class TestShowKubectlInstall:
@@ -216,3 +247,50 @@ class TestShowKubectlInstall:
         result = output.getvalue()
         # Should show generic message
         assert "kubernetes.io" in result.lower()
+
+
+class TestShowMinikubeRequiredWarning:
+    """Tests for show_minikube_required_warning function."""
+
+    def test_shows_warning_for_docker_desktop(self):
+        """Test shows warning for docker-desktop provider."""
+        console, output = make_test_console()
+
+        with patch("kubepath.k8s.setup_guide.get_console", return_value=console):
+            show_minikube_required_warning("docker-desktop")
+
+        result = output.getvalue()
+        assert "non-minikube" in result.lower()
+        assert "docker-desktop" in result.lower()
+
+    def test_shows_warning_for_kind(self):
+        """Test shows warning for kind provider."""
+        console, output = make_test_console()
+
+        with patch("kubepath.k8s.setup_guide.get_console", return_value=console):
+            show_minikube_required_warning("kind")
+
+        result = output.getvalue()
+        assert "kind" in result.lower()
+        assert "minikube" in result.lower()
+
+    def test_shows_switch_instructions(self):
+        """Test shows instructions to switch to minikube."""
+        console, output = make_test_console()
+
+        with patch("kubepath.k8s.setup_guide.get_console", return_value=console):
+            show_minikube_required_warning("k3s")
+
+        result = output.getvalue()
+        assert "minikube start" in result
+        assert "kubectl config use-context minikube" in result
+
+    def test_shows_designed_for_minikube(self):
+        """Test shows that kubepath is designed for minikube."""
+        console, output = make_test_console()
+
+        with patch("kubepath.k8s.setup_guide.get_console", return_value=console):
+            show_minikube_required_warning("gke")
+
+        result = output.getvalue()
+        assert "designed for minikube" in result.lower()

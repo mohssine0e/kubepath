@@ -174,6 +174,9 @@ def render_navigation_help(
         nav_parts.append("[info]\\[p][/info]rev")
     if index < total:
         nav_parts.append("[info]\\[n][/info]ext")
+    else:
+        # Last concept - show continue to practice
+        nav_parts.append("[info]\\[c][/info]ontinue")
     nav_parts.append("[info]\\[q][/info]uit")
 
     nav_text = "  ".join(nav_parts)

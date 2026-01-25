@@ -475,7 +475,7 @@ class TestPracticeCommand:
         with patch("kubepath.cli.check_kubectl_installed", return_value=True):
             with patch("kubepath.cli.detect_k8s_environment") as mock_env:
                 with patch("kubepath.cli.load_chapter") as mock_load:
-                    mock_env.return_value = MagicMock(is_running=True)
+                    mock_env.return_value = MagicMock(is_running=True, provider="minikube")
                     mock_load.return_value = {
                         "chapter": {"number": 1, "title": "Test Chapter"},
                         "concepts": [{"title": "Test", "content": "Test"}],

@@ -14,7 +14,7 @@ class TestContentLoading:
 
         # Check chapter metadata
         assert chapter["chapter"]["number"] == 1
-        assert chapter["chapter"]["title"] == "Kubernetes Basics"
+        assert chapter["chapter"]["title"] == "What is Kubernetes?"
         assert "description" in chapter["chapter"]
 
         # Check concepts exist

@@ -34,7 +34,7 @@ class TestContentRendering:
         result = output.getvalue()
 
         # Should contain chapter info
-        assert "Kubernetes Basics" in result
+        assert "What is Kubernetes?" in result
 
         # Should contain at least some concept content
         assert "Kubernetes" in result
