@@ -258,9 +258,12 @@ class QuizEngine:
             return True
 
         # Check alternatives
+        # Only check if the alternative is contained in the user's answer
+        # (allowing extra flags/arguments), NOT the reverse (which would
+        # accept incomplete commands like "kubectl cluster" for "kubectl cluster-info")
         alternatives = question.get("alternatives", [])
         for alt in alternatives:
-            if alt.lower() in answer or answer in alt.lower():
+            if alt.lower() in answer:
                 return True
 
         return False

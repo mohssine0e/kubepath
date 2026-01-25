@@ -289,7 +289,7 @@ def render_validation_result(
             console.print(f"[points]+{points} points earned![/points]")
     else:
         console.print(f"[error]✗ {message}[/error]")
-        console.print("[hint]Try again or press 's' to skip.[/hint]")
+        console.print("[hint]Try again, press \\[?] for AI hint, or \\[s] to skip[/hint]")
 
 
 def render_main_menu(
@@ -362,7 +362,13 @@ def render_continue_prompt(
     if console is None:
         console = get_console()
 
-    section_label = "Concepts" if section == "concepts" else "Command Practice"
+    section_labels = {
+        "concepts": "Concepts",
+        "practice": "Command Practice",
+        "scenarios": "Debugging Scenarios",
+        "quiz": "Quiz",
+    }
+    section_label = section_labels.get(section, section.capitalize())
 
     console.print()
     console.print(f"[info]You have an active session:[/info]")

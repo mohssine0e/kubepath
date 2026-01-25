@@ -1234,7 +1234,7 @@ def interactive_quiz(
                 engine.record_wrong_answer(answer)
 
             console.print()
-            console.print("[hint]Try again, press [?] for AI hint, or [s] to skip[/hint]")
+            console.print("[hint]Try again, press \\[?] for AI hint, or \\[s] to skip[/hint]")
             input("\nPress Enter to try again...")
         else:
             # Correct - move to next question
@@ -1823,7 +1823,10 @@ def start(
     """Start learning a specific chapter (power user command)."""
     if reset:
         clear_progress(chapter)
-    run_chapter(chapter, "concepts")
+        run_chapter(chapter, "concepts")  # Explicit fresh start
+    else:
+        # Resume from saved progress if available
+        run_chapter(chapter)  # Let run_chapter determine section from active session
 
 
 @app.command()
