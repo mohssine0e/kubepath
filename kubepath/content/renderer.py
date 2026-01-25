@@ -558,3 +558,359 @@ def render_command_prompt(
         console.print(f"[hint]Hint: {hint}[/hint]")
         console.print()
     console.print("[info]Enter your command (or 's' to skip, 'q' to quit):[/info]")
+
+
+# =============================================================================
+# Scenario Rendering Functions
+# =============================================================================
+
+
+def render_scenario(
+    scenario: dict[str, Any],
+    index: int,
+    total: int,
+    console: Console | None = None,
+) -> None:
+    """Render a debugging scenario challenge.
+
+    Args:
+        scenario: Scenario dictionary with 'title', 'description', 'points'.
+        index: The scenario number (1-based).
+        total: Total number of scenarios.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    title = scenario.get("title", "Untitled Scenario")
+    description = scenario.get("description", "")
+    points = scenario.get("points", 0)
+
+    # Create panel title with progress and points
+    panel_title = f"[chapter]{index}/{total}[/chapter] 🔧 {title}"
+    if points > 0:
+        panel_title += f"  [points]+{points} pts[/points]"
+
+    # Render description as markdown
+    content = Markdown(description.strip()) if description else ""
+
+    panel = Panel(
+        content,
+        title=panel_title,
+        title_align="left",
+        border_style="yellow",
+        padding=(1, 2),
+    )
+    console.print(panel)
+
+
+def render_scenario_deployed(
+    scenario: dict[str, Any],
+    console: Console | None = None,
+) -> None:
+    """Render message that scenario has been deployed.
+
+    Args:
+        scenario: Scenario dictionary.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    console.print()
+    console.print("[warning]⚠️  A broken deployment has been applied to your cluster.[/warning]")
+    console.print("[hint]Use kubectl to diagnose and fix the issue.[/hint]")
+
+
+def render_scenario_hint(
+    hint: str,
+    hint_number: int,
+    total_hints: int,
+    penalty: int = 0,
+    console: Console | None = None,
+) -> None:
+    """Render a scenario hint.
+
+    Args:
+        hint: The hint text.
+        hint_number: Which hint this is (1-based).
+        total_hints: Total number of hints available.
+        penalty: Points deducted for using this hint.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    console.print()
+    console.print(f"[hint]💡 Hint {hint_number}/{total_hints}:[/hint]")
+    console.print(f"   {hint}")
+    if penalty > 0:
+        console.print(f"   [warning](-{penalty} points)[/warning]")
+
+
+def render_scenario_navigation_help(
+    index: int,
+    total: int,
+    hints_used: int,
+    total_hints: int,
+    console: Console | None = None,
+) -> None:
+    """Render navigation help for scenario mode.
+
+    Args:
+        index: Current scenario index (1-based).
+        total: Total number of scenarios.
+        hints_used: Number of hints already used.
+        total_hints: Total hints available.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    console.print()
+
+    # Build navigation options
+    nav_parts = []
+    nav_parts.append("[info]\\[v][/info]erify solution")
+
+    if hints_used < total_hints:
+        nav_parts.append(f"[info]\\[h][/info]int ({hints_used}/{total_hints})")
+
+    nav_parts.append("[info]\\[s][/info]kip")
+    nav_parts.append("[info]\\[q][/info]uit")
+
+    nav_text = "  ".join(nav_parts)
+    console.print(nav_text)
+
+
+def render_scenario_result(
+    success: bool,
+    message: str,
+    points: int = 0,
+    hints_used: int = 0,
+    hint_penalty: int = 0,
+    console: Console | None = None,
+) -> None:
+    """Render the result of a scenario validation.
+
+    Args:
+        success: Whether the scenario was solved.
+        message: Result message.
+        points: Base points for the scenario.
+        hints_used: Number of hints used.
+        hint_penalty: Points lost per hint.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    console.print()
+    if success:
+        console.print(f"[success]✓ {message}[/success]")
+        final_points = max(0, points - (hints_used * hint_penalty))
+        if final_points > 0:
+            if hints_used > 0:
+                console.print(
+                    f"[points]+{final_points} points earned! "
+                    f"(base {points} - {hints_used * hint_penalty} hint penalty)[/points]"
+                )
+            else:
+                console.print(f"[points]+{final_points} points earned![/points]")
+    else:
+        console.print(f"[error]✗ {message}[/error]")
+        console.print("[hint]Keep trying! Use 'h' for a hint if you're stuck.[/hint]")
+
+
+# =============================================================================
+# Quiz Rendering Functions
+# =============================================================================
+
+
+def render_quiz_header(
+    passing_score: int = 70,
+    total_questions: int = 0,
+    console: Console | None = None,
+) -> None:
+    """Render the quiz header.
+
+    Args:
+        passing_score: Percentage required to pass.
+        total_questions: Total number of questions.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    console.print()
+    console.print("[info]📝 Quiz Time![/info]")
+    console.print(f"[hint]Answer {total_questions} questions. Passing score: {passing_score}%[/hint]")
+    console.print()
+
+
+def render_quiz_question(
+    question: dict[str, Any],
+    index: int,
+    total: int,
+    console: Console | None = None,
+) -> None:
+    """Render a quiz question.
+
+    Args:
+        question: Question dictionary with 'type', 'question', 'options', etc.
+        index: Question number (1-based).
+        total: Total number of questions.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    q_type = question.get("type", "multiple_choice")
+    q_text = question.get("question", "")
+    points = question.get("points", 0)
+
+    # Question header
+    panel_title = f"[chapter]Question {index}/{total}[/chapter]"
+    if points > 0:
+        panel_title += f"  [points]+{points} pts[/points]"
+
+    # Build question content based on type
+    if q_type == "multiple_choice":
+        options = question.get("options", [])
+        content_parts = [q_text, ""]
+        for i, opt in enumerate(options):
+            content_parts.append(f"  [{chr(65 + i)}] {opt}")
+        content = "\n".join(content_parts)
+
+    elif q_type == "true_false":
+        content = f"{q_text}\n\n  [A] True\n  [B] False"
+
+    elif q_type == "command_challenge":
+        hint = question.get("hint", "")
+        content = q_text
+        if hint:
+            content += f"\n\n[hint]Hint: {hint}[/hint]"
+
+    elif q_type == "fill_yaml":
+        template = question.get("yaml_template", "")
+        content = f"{q_text}\n\n```yaml\n{template}\n```"
+
+    else:
+        content = q_text
+
+    panel = Panel(
+        Markdown(content) if q_type in ["command_challenge", "fill_yaml"] else content,
+        title=panel_title,
+        title_align="left",
+        border_style="magenta",
+        padding=(1, 2),
+    )
+    console.print(panel)
+
+
+def render_quiz_input_prompt(
+    question_type: str,
+    console: Console | None = None,
+) -> None:
+    """Render the quiz answer input prompt.
+
+    Args:
+        question_type: Type of question.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    console.print()
+    if question_type == "multiple_choice":
+        console.print("[info]Enter your answer (A, B, C, D):[/info]")
+    elif question_type == "true_false":
+        console.print("[info]Enter your answer (A=True, B=False):[/info]")
+    elif question_type == "command_challenge":
+        console.print("[info]Enter your command:[/info]")
+    elif question_type == "fill_yaml":
+        console.print("[info]Enter the value to fill in the blank:[/info]")
+    else:
+        console.print("[info]Enter your answer:[/info]")
+
+
+def render_quiz_result(
+    correct: bool,
+    explanation: str = "",
+    points: int = 0,
+    console: Console | None = None,
+) -> None:
+    """Render the result of a quiz answer.
+
+    Args:
+        correct: Whether the answer was correct.
+        explanation: Explanation of the correct answer.
+        points: Points earned if correct.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    console.print()
+    if correct:
+        console.print("[success]✓ Correct![/success]")
+        if points > 0:
+            console.print(f"[points]+{points} points![/points]")
+    else:
+        console.print("[error]✗ Incorrect[/error]")
+
+    if explanation:
+        console.print()
+        console.print(f"[hint]📖 {explanation}[/hint]")
+
+
+def render_quiz_summary(
+    score: int,
+    max_score: int,
+    correct_count: int,
+    total_questions: int,
+    passed: bool,
+    passing_score: int = 70,
+    console: Console | None = None,
+) -> None:
+    """Render the quiz completion summary.
+
+    Args:
+        score: Points earned.
+        max_score: Maximum possible points.
+        correct_count: Number of correct answers.
+        total_questions: Total number of questions.
+        passed: Whether the quiz was passed.
+        passing_score: Required percentage to pass.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    percentage = int((score / max_score) * 100) if max_score > 0 else 0
+
+    console.print()
+
+    if passed:
+        console.print("[success]🎉 Quiz Passed![/success]")
+    else:
+        console.print("[warning]📚 Quiz Not Passed[/warning]")
+        console.print(f"[hint]You need {passing_score}% to pass. Review and try again![/hint]")
+
+    console.print()
+    console.print(f"Score: [points]{score}/{max_score} points ({percentage}%)[/points]")
+    console.print(f"Correct: {correct_count}/{total_questions} questions")
+
+
+def render_quiz_navigation_help(
+    console: Console | None = None,
+) -> None:
+    """Render navigation help during quiz.
+
+    Args:
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    console.print()
+    console.print("[hint]Press Enter to continue, or 'q' to quit[/hint]")

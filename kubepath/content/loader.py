@@ -124,6 +124,191 @@ def _validate_chapter(data: dict[str, Any], filepath: Path) -> None:
                 f"Chapter file {filepath}: concept {i} missing required 'content' field"
             )
 
+    # Validate optional command_practice section
+    if "command_practice" in data:
+        _validate_command_practice(data["command_practice"], filepath)
+
+    # Validate optional scenarios section
+    if "scenarios" in data:
+        _validate_scenarios(data["scenarios"], filepath)
+
+    # Validate optional quiz section
+    if "quiz" in data:
+        _validate_quiz(data["quiz"], filepath)
+
+
+def _validate_command_practice(practices: Any, filepath: Path) -> None:
+    """Validate command_practice section.
+
+    Args:
+        practices: The command_practice data.
+        filepath: Path to the file (for error messages).
+
+    Raises:
+        ChapterValidationError: If validation fails.
+    """
+    if not isinstance(practices, list):
+        raise ChapterValidationError(
+            f"Chapter file {filepath}: 'command_practice' must be a list"
+        )
+
+    required_fields = ["id", "title", "instructions", "command_hint", "validation", "points"]
+
+    for i, practice in enumerate(practices):
+        if not isinstance(practice, dict):
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: command_practice[{i}] must be a dictionary"
+            )
+
+        for field in required_fields:
+            if field not in practice:
+                raise ChapterValidationError(
+                    f"Chapter file {filepath}: command_practice[{i}] missing required field '{field}'"
+                )
+
+        # Validate validation sub-structure
+        validation = practice["validation"]
+        if not isinstance(validation, dict):
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: command_practice[{i}].validation must be a dictionary"
+            )
+
+        if "type" not in validation:
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: command_practice[{i}].validation missing required field 'type'"
+            )
+
+        valid_types = ["command_output", "resource_exists", "resource_state", "resource_state_stable"]
+        if validation["type"] not in valid_types:
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: command_practice[{i}].validation.type must be one of {valid_types}"
+            )
+
+
+def _validate_scenarios(scenarios: Any, filepath: Path) -> None:
+    """Validate scenarios section.
+
+    Args:
+        scenarios: The scenarios data.
+        filepath: Path to the file (for error messages).
+
+    Raises:
+        ChapterValidationError: If validation fails.
+    """
+    if not isinstance(scenarios, list):
+        raise ChapterValidationError(
+            f"Chapter file {filepath}: 'scenarios' must be a list"
+        )
+
+    required_fields = ["id", "title", "description", "manifest", "hints", "solution_validation", "points"]
+
+    for i, scenario in enumerate(scenarios):
+        if not isinstance(scenario, dict):
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: scenarios[{i}] must be a dictionary"
+            )
+
+        for field in required_fields:
+            if field not in scenario:
+                raise ChapterValidationError(
+                    f"Chapter file {filepath}: scenarios[{i}] missing required field '{field}'"
+                )
+
+        # Validate hints is a list
+        if not isinstance(scenario["hints"], list) or len(scenario["hints"]) == 0:
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: scenarios[{i}].hints must be a non-empty list"
+            )
+
+        # Validate solution_validation sub-structure
+        validation = scenario["solution_validation"]
+        if not isinstance(validation, dict):
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: scenarios[{i}].solution_validation must be a dictionary"
+            )
+
+        if "type" not in validation:
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: scenarios[{i}].solution_validation missing required field 'type'"
+            )
+
+
+def _validate_quiz(quiz: Any, filepath: Path) -> None:
+    """Validate quiz section.
+
+    Args:
+        quiz: The quiz data.
+        filepath: Path to the file (for error messages).
+
+    Raises:
+        ChapterValidationError: If validation fails.
+    """
+    if not isinstance(quiz, dict):
+        raise ChapterValidationError(
+            f"Chapter file {filepath}: 'quiz' must be a dictionary"
+        )
+
+    if "questions" not in quiz:
+        raise ChapterValidationError(
+            f"Chapter file {filepath}: quiz missing required field 'questions'"
+        )
+
+    questions = quiz["questions"]
+    if not isinstance(questions, list) or len(questions) == 0:
+        raise ChapterValidationError(
+            f"Chapter file {filepath}: quiz.questions must be a non-empty list"
+        )
+
+    valid_types = ["multiple_choice", "command_challenge", "fill_yaml", "true_false"]
+
+    for i, question in enumerate(questions):
+        if not isinstance(question, dict):
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: quiz.questions[{i}] must be a dictionary"
+            )
+
+        required_fields = ["type", "question", "points"]
+        for field in required_fields:
+            if field not in question:
+                raise ChapterValidationError(
+                    f"Chapter file {filepath}: quiz.questions[{i}] missing required field '{field}'"
+                )
+
+        q_type = question["type"]
+        if q_type not in valid_types:
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: quiz.questions[{i}].type must be one of {valid_types}"
+            )
+
+        # Type-specific validation
+        if q_type == "multiple_choice":
+            if "options" not in question or not isinstance(question["options"], list):
+                raise ChapterValidationError(
+                    f"Chapter file {filepath}: quiz.questions[{i}] (multiple_choice) must have 'options' list"
+                )
+            if "correct" not in question:
+                raise ChapterValidationError(
+                    f"Chapter file {filepath}: quiz.questions[{i}] (multiple_choice) must have 'correct' field"
+                )
+
+        elif q_type == "command_challenge":
+            if "expected_contains" not in question:
+                raise ChapterValidationError(
+                    f"Chapter file {filepath}: quiz.questions[{i}] (command_challenge) must have 'expected_contains'"
+                )
+
+        elif q_type == "fill_yaml":
+            if "yaml_template" not in question or "expected" not in question:
+                raise ChapterValidationError(
+                    f"Chapter file {filepath}: quiz.questions[{i}] (fill_yaml) must have 'yaml_template' and 'expected'"
+                )
+
+        elif q_type == "true_false":
+            if "correct" not in question:
+                raise ChapterValidationError(
+                    f"Chapter file {filepath}: quiz.questions[{i}] (true_false) must have 'correct' field"
+                )
+
 
 def get_available_chapters() -> list[int]:
     """Scan content/chapters/ directory for available chapter files.
