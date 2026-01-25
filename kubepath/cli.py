@@ -44,6 +44,10 @@ from kubepath.content import (
     render_player_status,
     render_level_up_celebration,
     render_streak_milestone,
+    # Hands-on mode
+    render_hands_on_choice,
+    render_hands_on_skip_message,
+    render_hands_on_toggle_menu,
 )
 from kubepath.utils import (
     get_current_concept,
@@ -90,6 +94,9 @@ from kubepath.config import (
     set_gemini_api_key,
     clear_gemini_api_key,
     is_gemini_configured,
+    get_hands_on_mode,
+    set_hands_on_mode,
+    is_hands_on_configured,
 )
 from kubepath.ai import GeminiClient, GEMINI_AVAILABLE
 
@@ -324,7 +331,10 @@ def show_main_menu() -> tuple[str, int | None]:
         )
         console.print()
 
-        render_main_menu(chapters, session, chapter_titles, console)
+        # Get hands-on mode status
+        hands_on_mode = get_hands_on_mode()
+
+        render_main_menu(chapters, session, chapter_titles, hands_on_mode, console)
         console.print()
 
         user_input = get_user_input()
@@ -335,6 +345,8 @@ def show_main_menu() -> tuple[str, int | None]:
             return ("start", chapters[0])
         elif user_input == "b":
             return ("browse", None)
+        elif user_input == "h":
+            return ("configure_hands_on", None)
         elif user_input == "e":
             return ("doctor", None)
         elif user_input == "a":
@@ -1527,8 +1539,8 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 if practices:
                     # Only check environment if there are practices
                     if not check_k8s_environment_interactive():
-                        # User chose to skip - go to completed
-                        section = "completed"
+                        # User chose to skip practice - go to scenarios (which will route to quiz if skipped)
+                        section = "scenarios"
                         continue
                     env_check_passed = True  # Mark that env check passed
 
@@ -1541,6 +1553,15 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
 
             if not practices:
                 # No practice, go to scenarios
+                section = "scenarios"
+                continue
+
+            # Check if hands-on mode is disabled
+            if not get_hands_on_mode():
+                render_hands_on_skip_message("practice", console)
+                console.print("[hint]Press Enter to continue...[/hint]")
+                input()
+                mark_section_completed(chapter_num, "practice")
                 section = "scenarios"
                 continue
 
@@ -1569,6 +1590,17 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
 
             if not scenarios:
                 # No scenarios, go to quiz
+                section = "quiz"
+                continue
+
+            # Check if hands-on mode is disabled
+            if not get_hands_on_mode():
+                clear_screen()
+                print_banner()
+                render_hands_on_skip_message("scenarios", console)
+                console.print("[hint]Press Enter to continue...[/hint]")
+                input()
+                mark_section_completed(chapter_num, "scenarios")
                 section = "quiz"
                 continue
 
@@ -1803,6 +1835,89 @@ def interactive_configure_ai():
             prompt_gemini_setup()
 
 
+def interactive_configure_hands_on():
+    """Interactive hands-on mode configuration flow."""
+    console = get_console()
+
+    clear_screen()
+    print_banner()
+
+    console.print()
+    console.print("[chapter]Configure Hands-On Mode[/chapter]")
+    console.print()
+
+    current_mode = get_hands_on_mode()
+    render_hands_on_toggle_menu(current_mode, console)
+
+    console.print()
+    user_input = get_user_input()
+
+    if user_input == "t":
+        # Toggle hands-on mode
+        new_mode = not current_mode
+        set_hands_on_mode(new_mode)
+
+        console.print()
+        if new_mode:
+            console.print("[success]Hands-On Mode ENABLED![/success]")
+            console.print("[dim]You'll now be able to practice kubectl commands.[/dim]")
+            console.print("[dim]Make sure you have Docker, kubectl, and minikube set up.[/dim]")
+        else:
+            console.print("[warning]Hands-On Mode DISABLED[/warning]")
+            console.print("[dim]You'll learn theory and take quizzes only.[/dim]")
+            console.print("[dim]Practice and Scenario sections will be skipped.[/dim]")
+
+        console.print()
+        console.print("[hint]Press Enter to continue...[/hint]")
+        input()
+    # 'b' or any other key returns to menu
+
+
+def prompt_hands_on_mode_choice():
+    """First-run prompt for hands-on mode selection.
+
+    Shows welcome screen asking user to choose between Full Experience
+    (requires K8s setup) or Theory Only mode.
+    """
+    console = get_console()
+
+    clear_screen()
+    print_banner()
+
+    render_hands_on_choice(console)
+
+    console.print()
+    console.print("[hint]Enter your choice [1/2]:[/hint]")
+
+    while True:
+        try:
+            user_input = input("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            # Default to theory mode if interrupted
+            set_hands_on_mode(False)
+            return
+
+        if user_input == "1":
+            set_hands_on_mode(True)
+            console.print()
+            console.print("[success]Full Experience mode enabled![/success]")
+            console.print("[dim]Make sure you have Docker, kubectl, and minikube set up.[/dim]")
+            console.print("[dim]You can check your setup from the main menu [e].[/dim]")
+            break
+        elif user_input == "2":
+            set_hands_on_mode(False)
+            console.print()
+            console.print("[info]Theory Only mode enabled.[/info]")
+            console.print("[dim]You can enable hands-on mode later from the main menu [h].[/dim]")
+            break
+        else:
+            console.print("[warning]Please enter 1 or 2[/warning]")
+
+    console.print()
+    console.print("[hint]Press Enter to continue...[/hint]")
+    input()
+
+
 def browse_chapters():
     """Browse and select chapters grouped by CKAD modules."""
     console = get_console()
@@ -1956,6 +2071,10 @@ def main(ctx: typer.Context):
     if should_check_for_updates():
         _perform_silent_update()
 
+    # First-run: prompt for hands-on mode choice
+    if not is_hands_on_configured():
+        prompt_hands_on_mode_choice()
+
     # Record activity for streak tracking
     console = get_console()
     streak_milestone = record_activity()
@@ -1979,6 +2098,8 @@ def main(ctx: typer.Context):
                     run_chapter(chapter)
                 elif action == "browse":
                     browse_chapters()
+                elif action == "configure_hands_on":
+                    interactive_configure_hands_on()
                 elif action == "doctor":
                     run_doctor()
                 elif action == "configure_ai":
@@ -1996,6 +2117,8 @@ def main(ctx: typer.Context):
             run_chapter(chapter)
         elif action == "browse":
             browse_chapters()
+        elif action == "configure_hands_on":
+            interactive_configure_hands_on()
         elif action == "doctor":
             run_doctor()
         elif action == "configure_ai":

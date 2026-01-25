@@ -33,12 +33,18 @@ class Config:
     rate_limited_models: Dict[str, str] = field(default_factory=dict)
     # Format: {"gemini-2.5-flash": "2026-01-25T10:30:00+00:00"}  # ISO timestamp when rate limited
 
+    # Hands-on mode settings
+    hands_on_mode: bool = True  # Enable practice/scenarios (requires K8s)
+    hands_on_configured: bool = False  # Has user made initial choice?
+
     def to_dict(self) -> Dict[str, Any]:
         """Convert config to dictionary."""
         return {
             "gemini_api_key": self.gemini_api_key,
             "gemini_model": self.gemini_model,
             "rate_limited_models": self.rate_limited_models,
+            "hands_on_mode": self.hands_on_mode,
+            "hands_on_configured": self.hands_on_configured,
         }
 
     @classmethod
@@ -48,6 +54,8 @@ class Config:
             gemini_api_key=data.get("gemini_api_key"),
             gemini_model=data.get("gemini_model", "gemini-2.5-flash"),
             rate_limited_models=data.get("rate_limited_models", {}),
+            hands_on_mode=data.get("hands_on_mode", True),
+            hands_on_configured=data.get("hands_on_configured", False),
         )
 
 
@@ -334,3 +342,60 @@ def clear_all_rate_limits() -> None:
     config = load_config()
     config.rate_limited_models = {}
     save_config(config)
+
+
+# ============================================================================
+# Hands-On Mode Functions
+# ============================================================================
+
+
+def get_hands_on_mode() -> bool:
+    """Get whether hands-on mode is enabled.
+
+    When enabled, practice and scenario sections will be available
+    (requiring a Kubernetes cluster). When disabled, these sections
+    are skipped and only concepts/quizzes are shown.
+
+    Returns:
+        True if hands-on mode is enabled.
+    """
+    config = load_config()
+    return config.hands_on_mode
+
+
+def set_hands_on_mode(enabled: bool) -> bool:
+    """Set hands-on mode preference.
+
+    Args:
+        enabled: True to enable practice/scenarios, False for theory only.
+
+    Returns:
+        True if save succeeded.
+    """
+    config = load_config()
+    config.hands_on_mode = enabled
+    config.hands_on_configured = True  # Mark as configured when set
+    return save_config(config)
+
+
+def is_hands_on_configured() -> bool:
+    """Check if user has made their initial hands-on mode choice.
+
+    This is used to detect first run and prompt the user.
+
+    Returns:
+        True if user has already chosen their preference.
+    """
+    config = load_config()
+    return config.hands_on_configured
+
+
+def mark_hands_on_configured() -> bool:
+    """Mark that user has made their hands-on mode choice.
+
+    Returns:
+        True if save succeeded.
+    """
+    config = load_config()
+    config.hands_on_configured = True
+    return save_config(config)

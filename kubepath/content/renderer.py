@@ -296,6 +296,7 @@ def render_main_menu(
     chapters: list[int],
     active_session: dict | None,
     chapter_titles: dict[int, str],
+    hands_on_mode: bool = True,
     console: Console | None = None,
 ) -> None:
     """Render the main menu.
@@ -304,6 +305,7 @@ def render_main_menu(
         chapters: List of available chapter numbers.
         active_session: Active session dict or None.
         chapter_titles: Map of chapter number to title.
+        hands_on_mode: Whether hands-on mode is enabled.
         console: Optional Rich console to use.
     """
     if console is None:
@@ -327,6 +329,16 @@ def render_main_menu(
         options.append(f"[info]\\[s][/info] Start Learning ({first_title})")
 
     options.append("[info]\\[b][/info] Browse Chapters")
+
+    # Hands-on mode toggle with status
+    if hands_on_mode:
+        hands_on_status = "[success]ON[/success]"
+        hands_on_desc = "[dim]kubectl practice enabled[/dim]"
+    else:
+        hands_on_status = "[warning]OFF[/warning]"
+        hands_on_desc = "[dim]theory only mode[/dim]"
+    options.append(f"[info]\\[h][/info] Hands-On Mode: {hands_on_status} {hands_on_desc}")
+
     options.append("[info]\\[e][/info] Configure K8s Environment")
     options.append("[info]\\[a][/info] Configure AI")
     options.append("[info]\\[r][/info] Reset Progress")
@@ -1311,3 +1323,115 @@ def render_score_gained(
         console = get_console()
 
     console.print(f"[points]+{points} points![/points] Total: {new_total:,} pts")
+
+
+# ==================== Hands-On Mode Renderers ====================
+
+
+def render_hands_on_choice(
+    console: Console | None = None,
+) -> None:
+    """Render first-run prompt asking user to choose hands-on or theory-only mode.
+
+    Args:
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    content = Text()
+
+    content.append("How would you like to learn?\n\n", style="")
+
+    # Option 1: Full Experience
+    content.append("  [1] Full Experience ", style="bold cyan")
+    content.append("(Recommended)\n", style="dim")
+    content.append("      Learn concepts + hands-on practice with real kubectl\n", style="")
+    content.append("      Requires: Docker, kubectl, minikube\n\n", style="dim")
+
+    # Option 2: Theory Only
+    content.append("  [2] Theory Only\n", style="bold cyan")
+    content.append("      Learn concepts and take quizzes\n", style="")
+    content.append("      No Kubernetes setup needed\n", style="")
+    content.append("      You can enable hands-on mode later from the main menu\n", style="dim")
+
+    panel = Panel(
+        content,
+        title="[bold cyan]Welcome to Kubepath![/bold cyan]",
+        border_style="cyan",
+        padding=(1, 2),
+    )
+    console.print(panel)
+
+
+def render_hands_on_status(
+    enabled: bool,
+    console: Console | None = None,
+) -> None:
+    """Render current hands-on mode status for main menu.
+
+    Args:
+        enabled: Whether hands-on mode is enabled.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    if enabled:
+        status = "[success]ON[/success]"
+        description = "Practice kubectl commands on a real cluster"
+    else:
+        status = "[warning]OFF[/warning]"
+        description = "Theory mode - enable to practice kubectl"
+
+    console.print(f"[info]\\[h][/info] Hands-On Mode: {status}")
+    console.print(f"      [dim]{description}[/dim]")
+
+
+def render_hands_on_skip_message(
+    section: str,
+    console: Console | None = None,
+) -> None:
+    """Render message when skipping practice/scenarios in theory mode.
+
+    Args:
+        section: The section being skipped ("practice" or "scenarios").
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    section_display = "Practice" if section == "practice" else "Scenarios"
+
+    console.print()
+    console.print(f"[dim]Skipping {section_display} (Theory mode)[/dim]")
+    console.print("[dim]Enable hands-on mode from main menu [h] to practice kubectl commands[/dim]")
+    console.print()
+
+
+def render_hands_on_toggle_menu(
+    current_mode: bool,
+    console: Console | None = None,
+) -> None:
+    """Render the hands-on mode toggle menu.
+
+    Args:
+        current_mode: Current hands-on mode setting.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    console.print()
+
+    if current_mode:
+        console.print("Hands-On Mode is currently: [success]ENABLED[/success]")
+        console.print("[dim]Practice and Scenarios will require kubectl/minikube[/dim]")
+    else:
+        console.print("Hands-On Mode is currently: [warning]DISABLED[/warning]")
+        console.print("[dim]Practice and Scenarios will be skipped[/dim]")
+
+    console.print()
+    console.print("[info]What would you like to do?[/info]")
+    console.print("  [info]\\[t][/info] Toggle hands-on mode")
+    console.print("  [info]\\[b][/info] Back to main menu")

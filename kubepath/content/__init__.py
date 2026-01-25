@@ -47,6 +47,11 @@ from kubepath.content.renderer import (
     render_level_up_celebration,
     render_streak_milestone,
     render_score_gained,
+    # Hands-on mode
+    render_hands_on_choice,
+    render_hands_on_status,
+    render_hands_on_skip_message,
+    render_hands_on_toggle_menu,
 )
 
 __all__ = [
@@ -94,4 +99,9 @@ __all__ = [
     "render_level_up_celebration",
     "render_streak_milestone",
     "render_score_gained",
+    # Hands-on mode
+    "render_hands_on_choice",
+    "render_hands_on_status",
+    "render_hands_on_skip_message",
+    "render_hands_on_toggle_menu",
 ]
