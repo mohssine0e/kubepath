@@ -1073,3 +1073,241 @@ def render_chapter_progress(
 
     if time_remaining_minutes > 0 and current_section != "completed":
         console.print(f"[hint]Estimated: {time_str}[/hint]")
+
+
+# ==================== Gamification Renderers ====================
+
+
+def render_player_status(
+    total_score: int,
+    level: int,
+    level_name: str,
+    progress_to_next: tuple[int, int],
+    streak_current: int,
+    streak_longest: int,
+    console: Console | None = None,
+) -> None:
+    """Render player gamification status panel with emojis.
+
+    Shows level, score, progress to next level, and streak.
+
+    Args:
+        total_score: Total accumulated score.
+        level: Current level number (1-12).
+        level_name: Current level name.
+        progress_to_next: Tuple of (points_earned_towards_next, points_needed).
+        streak_current: Current streak in days.
+        streak_longest: Longest streak ever.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    current_towards, needed_for_next = progress_to_next
+
+    # Build level and streak line with emojis
+    level_text = f"⭐ Level {level}: {level_name}"
+
+    # Format streak with fire emoji
+    if streak_current > 0:
+        streak_text = f"🔥 {streak_current}-day streak"
+    else:
+        streak_text = "No streak"
+
+    # Score line with emoji
+    score_text = f"💰 Score: {total_score:,} pts"
+
+    # Progress bar to next level
+    if needed_for_next > 0:
+        progress_bar = ProgressBar(
+            total=needed_for_next,
+            completed=current_towards,
+            width=20,
+            complete_style="yellow",
+            finished_style="bold yellow",
+        )
+        progress_text = f"{current_towards}/{needed_for_next} to Level {level + 1}"
+    else:
+        # Max level reached
+        progress_bar = ProgressBar(
+            total=1,
+            completed=1,
+            width=20,
+            complete_style="bold magenta",
+            finished_style="bold magenta",
+        )
+        progress_text = "🏆 MAX LEVEL"
+
+    # Build the content
+    content = Table.grid(padding=(0, 2))
+    content.add_column()
+    content.add_column(justify="right")
+
+    # Row 1: Level and Streak
+    content.add_row(
+        Text(level_text, style="bold yellow"),
+        Text(streak_text, style="cyan"),
+    )
+
+    # Row 2: Score
+    content.add_row(
+        Text(score_text, style="dim"),
+        Text(""),
+    )
+
+    # Row 3: Progress bar
+    progress_table = Table.grid(padding=(0, 1))
+    progress_table.add_column()
+    progress_table.add_column()
+    progress_table.add_row(progress_bar, Text(progress_text, style="dim"))
+
+    content.add_row(progress_table, Text(""))
+
+    panel = Panel(
+        content,
+        border_style="yellow",
+        padding=(0, 1),
+    )
+    console.print(panel)
+
+
+def render_level_up_celebration(
+    new_level: int,
+    level_name: str,
+    total_score: int,
+    console: Console | None = None,
+) -> None:
+    """Render level-up celebration screen with ASCII art and social sharing.
+
+    Args:
+        new_level: New level number reached.
+        level_name: New level name.
+        total_score: Current total score.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    from kubepath.gamification.ascii_art import LEVEL_UP_ART
+    from kubepath.gamification.sharing import GITHUB_URL, HASHTAGS
+
+    # Build the celebration content
+    content = Text()
+
+    # Header with emojis
+    content.append("\n     🎉🎉🎉   LEVEL UP!   🎉🎉🎉\n", style="bold yellow")
+
+    # ASCII Art
+    content.append(LEVEL_UP_ART, style="yellow")
+
+    # Level achievement with emojis
+    content.append(f"\n     🏆 You are now a {level_name}! 🏆\n", style="bold cyan")
+    content.append(f"                ⭐ Level {new_level} ⭐\n", style="yellow")
+
+    # Separator
+    content.append("\n  ─────────────────────────────────────────────────\n\n", style="dim")
+
+    # Share prompt
+    content.append("  📢 Share your achievement with friends!\n\n", style="")
+
+    # Share message preview
+    share_preview = (
+        f'  "🚀 I just reached {level_name} (Level {new_level}) on Kubepath!\n'
+        f'   Kubepath teaches Kubernetes interactively in your terminal.\n'
+        f'   Try it: {GITHUB_URL}\n'
+        f'   {HASHTAGS}"\n\n'
+    )
+    content.append(share_preview, style="italic dim")
+
+    # Share options with emojis
+    content.append("  [x] 🐦 Share on X (Twitter)\n", style="cyan")
+    content.append("  [l] 💼 Share on LinkedIn\n", style="cyan")
+    content.append("  [i] 📸 Share on Instagram (copies to clipboard)\n", style="cyan")
+    content.append("  [Enter] Continue\n", style="dim")
+
+    panel = Panel(
+        content,
+        title="[bold yellow]🎉 Congratulations! 🎉[/bold yellow]",
+        border_style="yellow",
+        padding=(1, 2),
+    )
+    console.print(panel)
+
+
+def render_streak_milestone(
+    streak_days: int,
+    console: Console | None = None,
+) -> None:
+    """Render streak milestone celebration with ASCII art and social sharing.
+
+    Args:
+        streak_days: Number of days in the streak (7, 14, 30, etc.).
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    from kubepath.gamification.ascii_art import STREAK_ART
+    from kubepath.gamification.sharing import GITHUB_URL, STREAK_HASHTAGS
+
+    content = Text()
+
+    # Header with emojis
+    content.append("\n     🔥🔥🔥   STREAK MILESTONE!   🔥🔥🔥\n", style="bold cyan")
+
+    # ASCII Art
+    content.append(STREAK_ART, style="cyan")
+
+    # Streak achievement with emojis
+    content.append(f"\n              🔥 {streak_days}-DAY STREAK! 🔥\n", style="bold yellow")
+
+    # Motivational message
+    content.append(f"\n  Amazing dedication! You've been learning for {streak_days} days straight!\n", style="")
+    content.append("        Keep it up - consistency is the key to mastery!\n", style="dim")
+
+    # Separator
+    content.append("\n  ─────────────────────────────────────────────────\n\n", style="dim")
+
+    # Share prompt
+    content.append("  📢 Share your streak with friends!\n\n", style="")
+
+    # Share message preview
+    share_preview = (
+        f'  "🔥 I\'m on a {streak_days}-day learning streak on Kubepath!\n'
+        f'   Kubepath teaches Kubernetes interactively in your terminal.\n'
+        f'   Join me: {GITHUB_URL}\n'
+        f'   {STREAK_HASHTAGS}"\n\n'
+    )
+    content.append(share_preview, style="italic dim")
+
+    # Share options with emojis
+    content.append("  [x] 🐦 Share on X (Twitter)\n", style="cyan")
+    content.append("  [l] 💼 Share on LinkedIn\n", style="cyan")
+    content.append("  [i] 📸 Share on Instagram (copies to clipboard)\n", style="cyan")
+    content.append("  [Enter] Continue\n", style="dim")
+
+    panel = Panel(
+        content,
+        title="[bold cyan]🔥 Streak Milestone! 🔥[/bold cyan]",
+        border_style="cyan",
+        padding=(1, 2),
+    )
+    console.print(panel)
+
+
+def render_score_gained(
+    points: int,
+    new_total: int,
+    console: Console | None = None,
+) -> None:
+    """Render points earned notification.
+
+    Args:
+        points: Points earned.
+        new_total: New total score.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    console.print(f"[points]+{points} points![/points] Total: {new_total:,} pts")

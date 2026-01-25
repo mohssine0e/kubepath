@@ -40,6 +40,10 @@ from kubepath.content import (
     render_quiz_navigation_help,
     render_course_progress,
     render_chapter_progress,
+    # Gamification
+    render_player_status,
+    render_level_up_celebration,
+    render_streak_milestone,
 )
 from kubepath.utils import (
     get_current_concept,
@@ -60,6 +64,10 @@ from kubepath.utils import (
     get_chapter_progress,
     estimate_course_time_remaining,
     estimate_chapter_time_remaining,
+    # Gamification
+    get_gamification_status,
+    update_gamification_data,
+    record_activity,
 )
 from kubepath.k8s import (
     detect_os,
@@ -161,6 +169,83 @@ def get_command_input() -> str:
         return "q"
 
 
+def _handle_share_prompt(level: int, level_name: str, console) -> None:
+    """Handle social sharing prompt after level-up celebration.
+
+    Args:
+        level: Level number reached.
+        level_name: Name of the level.
+        console: Rich console instance.
+    """
+    from kubepath.gamification.sharing import (
+        open_twitter_share,
+        open_linkedin_share,
+        open_instagram_share,
+    )
+
+    while True:
+        user_input = get_user_input()
+        if user_input == "x":
+            if open_twitter_share(level_name, level):
+                console.print("[success]Opening X (Twitter)...[/success]")
+            else:
+                console.print("[error]Could not open browser[/error]")
+            break
+        elif user_input == "l":
+            if open_linkedin_share(level_name, level):
+                console.print("[success]Opening LinkedIn...[/success]")
+            else:
+                console.print("[error]Could not open browser[/error]")
+            break
+        elif user_input == "i":
+            if open_instagram_share(level_name, level):
+                console.print("[success]Message copied! Opening Instagram...[/success]")
+            else:
+                console.print("[warning]Opening Instagram (clipboard may not have copied)[/warning]")
+            break
+        elif user_input == "" or user_input == "\n":
+            # Enter pressed, continue without sharing
+            break
+
+
+def _handle_streak_share_prompt(streak_days: int, console) -> None:
+    """Handle social sharing prompt after streak milestone celebration.
+
+    Args:
+        streak_days: Number of days in the streak.
+        console: Rich console instance.
+    """
+    from kubepath.gamification.sharing import (
+        open_twitter_streak_share,
+        open_linkedin_streak_share,
+        open_instagram_streak_share,
+    )
+
+    while True:
+        user_input = get_user_input()
+        if user_input == "x":
+            if open_twitter_streak_share(streak_days):
+                console.print("[success]Opening X (Twitter)...[/success]")
+            else:
+                console.print("[error]Could not open browser[/error]")
+            break
+        elif user_input == "l":
+            if open_linkedin_streak_share(streak_days):
+                console.print("[success]Opening LinkedIn...[/success]")
+            else:
+                console.print("[error]Could not open browser[/error]")
+            break
+        elif user_input == "i":
+            if open_instagram_streak_share(streak_days):
+                console.print("[success]Message copied! Opening Instagram...[/success]")
+            else:
+                console.print("[warning]Opening Instagram (clipboard may not have copied)[/warning]")
+            break
+        elif user_input == "" or user_input == "\n":
+            # Enter pressed, continue without sharing
+            break
+
+
 def show_main_menu() -> tuple[str, int | None]:
     """Display main menu and get user selection.
 
@@ -195,6 +280,19 @@ def show_main_menu() -> tuple[str, int | None]:
                 console,
             )
             console.print()
+
+        # Show player gamification status
+        gamification = get_gamification_status()
+        render_player_status(
+            total_score=gamification["total_score"],
+            level=gamification["current_level"],
+            level_name=gamification["level_name"],
+            progress_to_next=gamification["progress_to_next"],
+            streak_current=gamification["streak"].get("current", 0),
+            streak_longest=gamification["streak"].get("longest", 0),
+            console=console,
+        )
+        console.print()
 
         render_main_menu(chapters, session, chapter_titles, console)
         console.print()
@@ -701,6 +799,23 @@ def interactive_practice(
             elif len(completed) == total:
                 console.print("\n[success]All practices completed![/success]")
                 console.print(f"[points]Total: {total_points} points[/points]")
+
+                # Update gamification
+                if total_points > 0:
+                    gamification_result = update_gamification_data(total_points)
+                    if gamification_result.get("level_up"):
+                        input("\nPress Enter to continue...")
+                        clear_screen()
+                        print_banner()
+                        level_up = gamification_result["level_up"]
+                        render_level_up_celebration(
+                            level_up["level"],
+                            level_up["name"],
+                            level_up["total_score"],
+                            console,
+                        )
+                        _handle_share_prompt(level_up["level"], level_up["name"], console)
+
                 input("\nPress Enter to continue...")
                 return "completed"
             else:
@@ -1062,6 +1177,22 @@ def interactive_scenarios(
     console.print(f"[success]All scenarios completed![/success]")
     if total_points > 0:
         console.print(f"[points]Total: {total_points} points[/points]")
+
+        # Update gamification
+        gamification_result = update_gamification_data(total_points)
+        if gamification_result.get("level_up"):
+            input("\nPress Enter to continue...")
+            clear_screen()
+            print_banner()
+            level_up = gamification_result["level_up"]
+            render_level_up_celebration(
+                level_up["level"],
+                level_up["name"],
+                level_up["total_score"],
+                console,
+            )
+            _handle_share_prompt(level_up["level"], level_up["name"], console)
+
     input("\nPress Enter to continue...")
 
     return "completed"
@@ -1273,6 +1404,22 @@ def interactive_quiz(
         console.print(f"[hint]AI Hints used: {summary['hints_used']} (-{summary['hint_penalty_total']} pts)[/hint]")
     if summary["error_bank_questions"] > 0:
         console.print(f"[hint]Review questions included: {summary['error_bank_questions']}[/hint]")
+
+    # Update gamification
+    if summary["score"] > 0:
+        gamification_result = update_gamification_data(summary["score"])
+        if gamification_result.get("level_up"):
+            input("\nPress Enter to continue...")
+            clear_screen()
+            print_banner()
+            level_up = gamification_result["level_up"]
+            render_level_up_celebration(
+                level_up["level"],
+                level_up["name"],
+                level_up["total_score"],
+                console,
+            )
+            _handle_share_prompt(level_up["level"], level_up["name"], console)
 
     # Clear quiz state
     clear_quiz_state(chapter_num)
@@ -1774,6 +1921,15 @@ def main(ctx: typer.Context):
     """
     if ctx.invoked_subcommand is not None:
         return  # Subcommand specified, let it run
+
+    # Record activity for streak tracking
+    console = get_console()
+    streak_milestone = record_activity()
+    if streak_milestone:
+        clear_screen()
+        print_banner()
+        render_streak_milestone(streak_milestone["milestone"], console)
+        _handle_streak_share_prompt(streak_milestone["milestone"], console)
 
     # Check for active session
     session = get_active_session()

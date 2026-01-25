@@ -27,6 +27,12 @@ from kubepath.utils.progress import (
     estimate_chapter_time,
     estimate_course_time_remaining,
     estimate_chapter_time_remaining,
+    # Gamification
+    get_total_score,
+    get_gamification_status,
+    add_points_to_total,
+    update_gamification_data,
+    record_activity,
 )
 
 __all__ = [
@@ -56,4 +62,10 @@ __all__ = [
     "estimate_chapter_time",
     "estimate_course_time_remaining",
     "estimate_chapter_time_remaining",
+    # Gamification
+    "get_total_score",
+    "get_gamification_status",
+    "add_points_to_total",
+    "update_gamification_data",
+    "record_activity",
 ]

@@ -794,3 +794,195 @@ def estimate_chapter_time_remaining(
         remaining += int(quiz_questions * TIME_PER_QUIZ_QUESTION)
 
     return remaining
+
+
+# ==================== Gamification Functions ====================
+
+
+def _get_gamification_data() -> dict[str, Any]:
+    """Get gamification data from progress, initializing if needed.
+
+    Returns:
+        Gamification dict with total_score, current_level, level_name, streak.
+    """
+    from kubepath.gamification.levels import get_level_for_score
+
+    progress = load_progress()
+
+    if "gamification" not in progress:
+        # Initialize with defaults
+        level_info = get_level_for_score(0)
+        progress["gamification"] = {
+            "total_score": 0,
+            "current_level": level_info["level"],
+            "level_name": level_info["name"],
+            "streak": {
+                "current": 0,
+                "longest": 0,
+                "last_active_date": None,
+            },
+        }
+
+    return progress["gamification"]
+
+
+def _save_gamification_data(gamification: dict[str, Any]) -> None:
+    """Save gamification data to progress file.
+
+    Args:
+        gamification: Gamification dict to save.
+    """
+    progress_dir = get_progress_dir()
+    progress_dir.mkdir(parents=True, exist_ok=True)
+
+    progress = load_progress()
+    progress["gamification"] = gamification
+
+    progress_file = get_progress_file()
+    with open(progress_file, "w") as f:
+        json.dump(progress, f, indent=2)
+
+
+def get_total_score() -> int:
+    """Get total score across all chapters.
+
+    Returns:
+        Total accumulated score.
+    """
+    gamification = _get_gamification_data()
+    return gamification.get("total_score", 0)
+
+
+def get_gamification_status() -> dict[str, Any]:
+    """Get current gamification status for display.
+
+    Returns:
+        Dictionary with:
+        - total_score: int
+        - current_level: int (1-12)
+        - level_name: str
+        - progress_to_next: tuple (current, needed)
+        - streak: dict with current, longest, last_active_date
+    """
+    from kubepath.gamification.levels import get_progress_to_next_level
+
+    gamification = _get_gamification_data()
+    total_score = gamification.get("total_score", 0)
+
+    return {
+        "total_score": total_score,
+        "current_level": gamification.get("current_level", 1),
+        "level_name": gamification.get("level_name", "Pod Seedling"),
+        "progress_to_next": get_progress_to_next_level(total_score),
+        "streak": gamification.get("streak", {
+            "current": 0,
+            "longest": 0,
+            "last_active_date": None,
+        }),
+    }
+
+
+def add_points_to_total(points: int) -> dict[str, Any] | None:
+    """Add points to total score and check for level up.
+
+    Args:
+        points: Points to add.
+
+    Returns:
+        Level-up info dict if level changed (with level, name, total_score),
+        None otherwise.
+    """
+    from kubepath.gamification.levels import check_level_up, get_level_for_score
+
+    if points <= 0:
+        return None
+
+    gamification = _get_gamification_data()
+    old_score = gamification.get("total_score", 0)
+    new_score = old_score + points
+
+    gamification["total_score"] = new_score
+
+    # Check for level up
+    level_up = check_level_up(old_score, new_score)
+    if level_up:
+        gamification["current_level"] = level_up["level"]
+        gamification["level_name"] = level_up["name"]
+
+    _save_gamification_data(gamification)
+
+    if level_up:
+        return {
+            "level": level_up["level"],
+            "name": level_up["name"],
+            "total_score": new_score,
+        }
+    return None
+
+
+def record_activity() -> dict[str, Any] | None:
+    """Record user activity and update streak.
+
+    Call this when the app starts or user completes an activity.
+
+    Returns:
+        Streak milestone info if a milestone was reached (with milestone, current, longest),
+        None otherwise.
+    """
+    from kubepath.gamification.streaks import update_streak
+
+    gamification = _get_gamification_data()
+    streak_data = gamification.get("streak", {})
+
+    result = update_streak(
+        last_active_date=streak_data.get("last_active_date"),
+        current_streak=streak_data.get("current", 0),
+        longest_streak=streak_data.get("longest", 0),
+    )
+
+    gamification["streak"] = {
+        "current": result["current"],
+        "longest": result["longest"],
+        "last_active_date": result["last_active_date"],
+    }
+
+    _save_gamification_data(gamification)
+
+    if result.get("milestone"):
+        return {
+            "milestone": result["milestone"],
+            "current": result["current"],
+            "longest": result["longest"],
+        }
+    return None
+
+
+def update_gamification_data(points_earned: int) -> dict[str, Any]:
+    """Update gamification state after earning points.
+
+    This is the main function to call after completing sections.
+    It updates total score, checks for level up, and updates streak.
+
+    Args:
+        points_earned: Points earned from the completed section.
+
+    Returns:
+        Dictionary with:
+        - level_up: Level info if leveled up, None otherwise
+        - streak_milestone: Milestone info if reached, None otherwise
+        - total_score: New total score
+        - current_level: Current level number
+        - level_name: Current level name
+    """
+    level_up = add_points_to_total(points_earned)
+    streak_milestone = record_activity()
+
+    status = get_gamification_status()
+
+    return {
+        "level_up": level_up,
+        "streak_milestone": streak_milestone,
+        "total_score": status["total_score"],
+        "current_level": status["current_level"],
+        "level_name": status["level_name"],
+    }

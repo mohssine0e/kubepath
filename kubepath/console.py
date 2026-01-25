@@ -23,6 +23,10 @@ KUBEPATH_THEME = Theme({
     "points": "bold yellow",
     "progress.complete": "cyan",
     "progress.remaining": "dim",
+    # Gamification styles
+    "level": "bold yellow",
+    "streak": "cyan",
+    "celebration": "bold magenta",
 })
 
 # Singleton console instance

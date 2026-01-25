@@ -42,6 +42,11 @@ from kubepath.content.renderer import (
     format_time_remaining,
     render_course_progress,
     render_chapter_progress,
+    # Gamification
+    render_player_status,
+    render_level_up_celebration,
+    render_streak_milestone,
+    render_score_gained,
 )
 
 __all__ = [
@@ -84,4 +89,9 @@ __all__ = [
     "format_time_remaining",
     "render_course_progress",
     "render_chapter_progress",
+    # Gamification
+    "render_player_status",
+    "render_level_up_celebration",
+    "render_streak_milestone",
+    "render_score_gained",
 ]
