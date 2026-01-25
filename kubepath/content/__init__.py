@@ -1,6 +1,11 @@
 """Content loading and rendering for kubepath."""
 
-from kubepath.content.loader import load_chapter, ChapterNotFoundError, ChapterValidationError
+from kubepath.content.loader import (
+    load_chapter,
+    get_available_chapters,
+    ChapterNotFoundError,
+    ChapterValidationError,
+)
 from kubepath.content.renderer import (
     render_concepts,
     render_concept,
@@ -11,6 +16,7 @@ from kubepath.content.renderer import (
 
 __all__ = [
     "load_chapter",
+    "get_available_chapters",
     "ChapterNotFoundError",
     "ChapterValidationError",
     "render_concepts",

@@ -55,6 +55,7 @@ class TestCLICommands:
             [sys.executable, "-m", "kubepath.cli", "list"],
             capture_output=True,
             text=True,
+            input="q\n",  # Quit the interactive selection
         )
         assert result.returncode == 0
         assert "Available chapters" in result.stdout

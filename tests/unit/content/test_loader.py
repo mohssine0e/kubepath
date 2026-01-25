@@ -8,6 +8,7 @@ import yaml
 
 from kubepath.content.loader import (
     load_chapter,
+    get_available_chapters,
     ChapterNotFoundError,
     ChapterValidationError,
     get_content_dir,
@@ -183,3 +184,88 @@ class TestValidateChapter:
         with pytest.raises(ChapterValidationError) as exc_info:
             _validate_chapter(data, Path("test.yaml"))
         assert "concept 0 missing required 'content' field" in str(exc_info.value)
+
+
+class TestGetAvailableChapters:
+    """Tests for get_available_chapters function."""
+
+    def test_returns_empty_list_when_no_chapters(self, tmp_path):
+        """Test returns empty list when no chapter files exist."""
+        chapters_dir = tmp_path / "chapters"
+        chapters_dir.mkdir()
+
+        with patch("kubepath.content.loader.get_content_dir", return_value=tmp_path):
+            result = get_available_chapters()
+
+        assert result == []
+
+    def test_returns_empty_list_when_chapters_dir_missing(self, tmp_path):
+        """Test returns empty list when chapters directory doesn't exist."""
+        with patch("kubepath.content.loader.get_content_dir", return_value=tmp_path):
+            result = get_available_chapters()
+
+        assert result == []
+
+    def test_finds_single_chapter(self, tmp_path):
+        """Test finds a single chapter file."""
+        chapters_dir = tmp_path / "chapters"
+        chapters_dir.mkdir()
+        (chapters_dir / "01-basics.yaml").write_text("chapter: {}")
+
+        with patch("kubepath.content.loader.get_content_dir", return_value=tmp_path):
+            result = get_available_chapters()
+
+        assert result == [1]
+
+    def test_finds_multiple_chapters(self, tmp_path):
+        """Test finds multiple chapter files."""
+        chapters_dir = tmp_path / "chapters"
+        chapters_dir.mkdir()
+        (chapters_dir / "01-basics.yaml").write_text("chapter: {}")
+        (chapters_dir / "02-pods.yaml").write_text("chapter: {}")
+        (chapters_dir / "03-deployments.yaml").write_text("chapter: {}")
+
+        with patch("kubepath.content.loader.get_content_dir", return_value=tmp_path):
+            result = get_available_chapters()
+
+        assert result == [1, 2, 3]
+
+    def test_returns_sorted_list(self, tmp_path):
+        """Test chapters are returned in sorted order."""
+        chapters_dir = tmp_path / "chapters"
+        chapters_dir.mkdir()
+        # Create files in non-sorted order
+        (chapters_dir / "03-deployments.yaml").write_text("chapter: {}")
+        (chapters_dir / "01-basics.yaml").write_text("chapter: {}")
+        (chapters_dir / "02-pods.yaml").write_text("chapter: {}")
+
+        with patch("kubepath.content.loader.get_content_dir", return_value=tmp_path):
+            result = get_available_chapters()
+
+        assert result == [1, 2, 3]
+
+    def test_ignores_non_chapter_files(self, tmp_path):
+        """Test ignores files that don't match chapter pattern."""
+        chapters_dir = tmp_path / "chapters"
+        chapters_dir.mkdir()
+        (chapters_dir / "01-basics.yaml").write_text("chapter: {}")
+        (chapters_dir / "readme.yaml").write_text("not a chapter")
+        (chapters_dir / "schema.yaml").write_text("not a chapter")
+
+        with patch("kubepath.content.loader.get_content_dir", return_value=tmp_path):
+            result = get_available_chapters()
+
+        assert result == [1]
+
+    def test_handles_double_digit_chapters(self, tmp_path):
+        """Test handles chapter numbers >= 10."""
+        chapters_dir = tmp_path / "chapters"
+        chapters_dir.mkdir()
+        (chapters_dir / "01-basics.yaml").write_text("chapter: {}")
+        (chapters_dir / "10-advanced.yaml").write_text("chapter: {}")
+        (chapters_dir / "99-final.yaml").write_text("chapter: {}")
+
+        with patch("kubepath.content.loader.get_content_dir", return_value=tmp_path):
+            result = get_available_chapters()
+
+        assert result == [1, 10, 99]

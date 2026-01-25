@@ -1,6 +1,7 @@
 """Chapter content loader for kubepath."""
 
 import glob
+import re
 from pathlib import Path
 from typing import Any
 
@@ -122,3 +123,24 @@ def _validate_chapter(data: dict[str, Any], filepath: Path) -> None:
             raise ChapterValidationError(
                 f"Chapter file {filepath}: concept {i} missing required 'content' field"
             )
+
+
+def get_available_chapters() -> list[int]:
+    """Scan content/chapters/ directory for available chapter files.
+
+    Returns:
+        Sorted list of chapter numbers found.
+    """
+    content_dir = get_content_dir()
+    chapters_dir = content_dir / "chapters"
+
+    if not chapters_dir.exists():
+        return []
+
+    chapters = []
+    for file in chapters_dir.glob("*.yaml"):
+        match = re.match(r"(\d+)-", file.name)
+        if match:
+            chapters.append(int(match.group(1)))
+
+    return sorted(chapters)
