@@ -58,7 +58,7 @@ class TestCLICommands:
             input="q\n",  # Quit the interactive selection
         )
         assert result.returncode == 0
-        assert "Available Chapters" in result.stdout
+        assert "Browse Chapters" in result.stdout
 
     def test_kubepath_invalid_chapter(self):
         """Test that invalid chapter type returns error."""
@@ -72,12 +72,22 @@ class TestCLICommands:
     def test_kubepath_reset(self):
         """Test that reset command works."""
         result = subprocess.run(
-            [sys.executable, "-m", "kubepath.cli", "reset", "1"],
+            [sys.executable, "-m", "kubepath.cli", "reset", "1", "-y"],
             capture_output=True,
             text=True,
         )
         assert result.returncode == 0
         assert "Progress reset" in result.stdout
+
+    def test_kubepath_reset_all(self):
+        """Test that reset --all command works."""
+        result = subprocess.run(
+            [sys.executable, "-m", "kubepath.cli", "reset", "--all", "-y"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert "All course progress" in result.stdout
 
     def test_kubepath_start_with_reset_flag(self):
         """Test that start with --reset flag works."""

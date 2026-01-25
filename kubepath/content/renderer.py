@@ -327,7 +327,9 @@ def render_main_menu(
         options.append(f"[info]\\[s][/info] Start Learning ({first_title})")
 
     options.append("[info]\\[b][/info] Browse Chapters")
-    options.append("[info]\\[e][/info] Check Environment")
+    options.append("[info]\\[e][/info] Configure K8s Environment")
+    options.append("[info]\\[a][/info] Configure AI")
+    options.append("[info]\\[r][/info] Reset Progress")
     options.append("[info]\\[q][/info] Quit")
 
     # Render in a panel

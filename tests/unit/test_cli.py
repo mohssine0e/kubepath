@@ -80,7 +80,7 @@ class TestListCommand:
         """Test that list command runs without error."""
         result = runner.invoke(app, ["list"], input="q\n")
         assert result.exit_code == 0
-        assert "Available Chapters" in result.stdout
+        assert "Browse Chapters" in result.stdout
 
 
 class TestResetCommand:
@@ -93,9 +93,21 @@ class TestResetCommand:
 
     def test_reset_runs_successfully(self):
         """Test that reset command runs without error."""
-        result = runner.invoke(app, ["reset", "1"])
+        result = runner.invoke(app, ["reset", "1", "-y"])
         assert result.exit_code == 0
         assert "Progress reset" in result.stdout
+
+    def test_reset_all_chapters(self):
+        """Test that reset --all works."""
+        result = runner.invoke(app, ["reset", "--all", "-y"])
+        assert result.exit_code == 0
+        assert "All course progress" in result.stdout
+
+    def test_reset_with_confirmation_cancelled(self):
+        """Test that reset can be cancelled."""
+        result = runner.invoke(app, ["reset", "1"], input="n\n")
+        assert result.exit_code == 0
+        assert "Reset cancelled" in result.stdout
 
 
 class TestGetUserInput:
@@ -313,7 +325,7 @@ class TestListChaptersCommand:
         """Test list shows available chapters."""
         result = runner.invoke(app, ["list"], input="q\n")
         assert result.exit_code == 0
-        assert "Available Chapters" in result.stdout
+        assert "Browse Chapters" in result.stdout
 
     def test_list_allows_quit(self):
         """Test list allows quitting with 'q'."""

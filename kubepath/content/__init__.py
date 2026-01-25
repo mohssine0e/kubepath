@@ -3,6 +3,8 @@
 from kubepath.content.loader import (
     load_chapter,
     get_available_chapters,
+    load_modules,
+    get_chapter_titles,
     ChapterNotFoundError,
     ChapterValidationError,
 )
@@ -34,6 +36,8 @@ from kubepath.content.renderer import (
 __all__ = [
     "load_chapter",
     "get_available_chapters",
+    "load_modules",
+    "get_chapter_titles",
     "ChapterNotFoundError",
     "ChapterValidationError",
     "render_concepts",

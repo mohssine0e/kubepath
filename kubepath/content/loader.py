@@ -329,3 +329,42 @@ def get_available_chapters() -> list[int]:
             chapters.append(int(match.group(1)))
 
     return sorted(chapters)
+
+
+def load_modules() -> list[dict[str, Any]]:
+    """Load module definitions from content/modules.yaml.
+
+    Returns:
+        List of module dictionaries with keys:
+        - id: Module number
+        - name: Module name (CKAD domain)
+        - ckad_weight: Percentage weight in CKAD exam
+        - description: Module description
+        - chapters: List of chapter numbers in this module
+    """
+    content_dir = get_content_dir()
+    modules_file = content_dir / "modules.yaml"
+
+    if not modules_file.exists():
+        return []
+
+    with open(modules_file, "r") as f:
+        data = yaml.safe_load(f)
+
+    return data.get("modules", [])
+
+
+def get_chapter_titles() -> dict[int, str]:
+    """Get titles for all available chapters.
+
+    Returns:
+        Dictionary mapping chapter number to title.
+    """
+    titles = {}
+    for chapter_num in get_available_chapters():
+        try:
+            chapter_data = load_chapter(chapter_num)
+            titles[chapter_num] = chapter_data["chapter"]["title"]
+        except (ChapterNotFoundError, ChapterValidationError):
+            titles[chapter_num] = f"Chapter {chapter_num}"
+    return titles

@@ -6,6 +6,8 @@ from kubepath.console import get_console, print_banner
 from kubepath.content import (
     load_chapter,
     get_available_chapters,
+    load_modules,
+    get_chapter_titles,
     ChapterNotFoundError,
     ChapterValidationError,
     render_concept,
@@ -176,6 +178,10 @@ def show_main_menu() -> tuple[str, int | None]:
             return ("browse", None)
         elif user_input == "e":
             return ("doctor", None)
+        elif user_input == "a":
+            return ("configure_ai", None)
+        elif user_input == "r":
+            return ("reset", None)
         elif user_input == "q":
             return ("quit", None)
         # Invalid input - redraw menu
@@ -1152,8 +1158,140 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 return
 
 
+def interactive_reset():
+    """Interactive reset progress flow."""
+    console = get_console()
+
+    console.clear()
+    print_banner()
+
+    chapters = get_available_chapters()
+    chapter_titles = get_chapter_titles()
+
+    console.print()
+    console.print("[chapter]Reset Progress[/chapter]")
+    console.print()
+
+    # Build options
+    console.print("  [info]\\[a][/info] Reset ALL progress (start fresh)")
+    for ch in chapters:
+        title = chapter_titles.get(ch, f"Chapter {ch}")
+        console.print(f"  [info]\\[{ch}][/info] Reset Chapter {ch}: {title}")
+    console.print("  [info]\\[q][/info] Cancel")
+    console.print()
+
+    user_input = get_user_input()
+
+    if user_input == "q":
+        return
+
+    if user_input == "a":
+        # Confirm reset all
+        console.print()
+        console.print("[warning]This will reset ALL course progress.[/warning]")
+        console.print("[hint]Type 'yes' to confirm, or press Enter to cancel:[/hint]")
+        confirm = input("> ").strip().lower()
+        if confirm == "yes":
+            clear_progress(None)
+            console.print()
+            console.print("[success]All course progress has been reset.[/success]")
+            console.print()
+            console.print("[hint]Press Enter to continue...[/hint]")
+            input()
+        else:
+            console.print("[info]Reset cancelled.[/info]")
+            console.print()
+            console.print("[hint]Press Enter to continue...[/hint]")
+            input()
+        return
+
+    # Try to parse as chapter number
+    try:
+        chapter_num = int(user_input)
+        if chapter_num in chapters:
+            title = chapter_titles.get(chapter_num, f"Chapter {chapter_num}")
+            console.print()
+            console.print(f"[warning]This will reset progress for Chapter {chapter_num}: {title}[/warning]")
+            console.print("[hint]Type 'yes' to confirm, or press Enter to cancel:[/hint]")
+            confirm = input("> ").strip().lower()
+            if confirm == "yes":
+                clear_progress(chapter_num)
+                console.print()
+                console.print(f"[success]Progress reset for Chapter {chapter_num}.[/success]")
+                console.print()
+                console.print("[hint]Press Enter to continue...[/hint]")
+                input()
+            else:
+                console.print("[info]Reset cancelled.[/info]")
+                console.print()
+                console.print("[hint]Press Enter to continue...[/hint]")
+                input()
+    except ValueError:
+        pass  # Invalid input, just return to menu
+
+
+def interactive_configure_ai():
+    """Interactive AI configuration flow."""
+    console = get_console()
+
+    console.clear()
+    print_banner()
+
+    console.print()
+    console.print("[chapter]Configure AI Assistant[/chapter]")
+    console.print()
+
+    # Show current status
+    if is_gemini_configured():
+        console.print("[success]Status: AI is configured ✓[/success]")
+        console.print()
+        console.print("  [info]\\[c][/info] Change API key")
+        console.print("  [info]\\[r][/info] Remove API key")
+        console.print("  [info]\\[q][/info] Back to menu")
+    else:
+        console.print("[warning]Status: AI is not configured[/warning]")
+        console.print()
+        console.print("  [info]\\[s][/info] Set up API key")
+        console.print("  [info]\\[q][/info] Back to menu")
+
+    console.print()
+    user_input = get_user_input()
+
+    if user_input == "q":
+        return
+
+    if is_gemini_configured():
+        if user_input == "c":
+            # Change API key
+            console.print()
+            prompt_gemini_setup()
+        elif user_input == "r":
+            # Remove API key
+            console.print()
+            console.print("[warning]This will remove your saved API key.[/warning]")
+            console.print("[hint]Type 'yes' to confirm, or press Enter to cancel:[/hint]")
+            confirm = input("> ").strip().lower()
+            if confirm == "yes":
+                clear_gemini_api_key()
+                console.print()
+                console.print("[success]API key removed.[/success]")
+                console.print()
+                console.print("[hint]Press Enter to continue...[/hint]")
+                input()
+            else:
+                console.print("[info]Cancelled.[/info]")
+                console.print()
+                console.print("[hint]Press Enter to continue...[/hint]")
+                input()
+    else:
+        if user_input == "s":
+            # Set up API key
+            console.print()
+            prompt_gemini_setup()
+
+
 def browse_chapters():
-    """Browse and select chapters."""
+    """Browse and select chapters grouped by CKAD modules."""
     console = get_console()
 
     while True:
@@ -1161,40 +1299,63 @@ def browse_chapters():
         print_banner()
 
         chapters = get_available_chapters()
+        modules = load_modules()
+        chapter_titles = get_chapter_titles()
 
         if not chapters:
             console.print("[warning]No chapters found.[/warning]")
             input("\nPress Enter...")
             return
 
-        console.print("[info]Available Chapters[/info]\n")
+        console.print("[info]Browse Chapters by CKAD Module[/info]\n")
 
-        for num in chapters:
-            try:
-                chapter_data = load_chapter(num)
-                title = chapter_data["chapter"]["title"]
-                desc = chapter_data["chapter"].get("description", "")
-                section = get_chapter_section(num)
+        # Group chapters by module
+        for module in modules:
+            module_name = module.get("name", "Unknown")
+            ckad_weight = module.get("ckad_weight", 0)
+            module_chapters = module.get("chapters", [])
+
+            # Calculate module completion
+            completed_count = 0
+            for ch_num in module_chapters:
+                if ch_num in chapters:
+                    section = get_chapter_section(ch_num)
+                    if section == "completed":
+                        completed_count += 1
+
+            total_in_module = len([c for c in module_chapters if c in chapters])
+
+            # Module header with CKAD percentage
+            if ckad_weight > 0:
+                console.print(f"[chapter]{module_name}[/chapter] [hint]({ckad_weight}% of CKAD)[/hint]")
+            else:
+                console.print(f"[chapter]{module_name}[/chapter] [hint](Foundation)[/hint]")
+
+            if total_in_module > 0:
+                console.print(f"  [hint]{completed_count}/{total_in_module} completed[/hint]")
+
+            # List chapters in this module
+            for ch_num in module_chapters:
+                if ch_num not in chapters:
+                    continue
+
+                title = chapter_titles.get(ch_num, f"Chapter {ch_num}")
+                section = get_chapter_section(ch_num)
 
                 # Progress indicator
                 if section == "completed":
-                    progress = "[success]✓ Completed[/success]"
-                elif section == "practice":
-                    progress = "[hint]▶ Practice[/hint]"
-                elif get_current_concept(num) > 0:
-                    total = len(chapter_data["concepts"])
-                    current = get_current_concept(num)
-                    progress = f"[hint]({current + 1}/{total})[/hint]"
+                    status = "[success]✓[/success]"
+                elif section in ("practice", "scenarios"):
+                    status = "[hint]→[/hint]"
+                elif get_current_concept(ch_num) > 0:
+                    status = "[hint]○[/hint]"
                 else:
-                    progress = ""
+                    status = " "
 
-                console.print(f"  [chapter]{num}.[/chapter] {title} {progress}")
-                if desc:
-                    console.print(f"     [hint]{desc}[/hint]")
-            except (ChapterNotFoundError, ChapterValidationError):
-                console.print(f"  [warning]{num}. (Error loading)[/warning]")
+                console.print(f"    {status} [info]\\[{ch_num}][/info] {title}")
 
-        console.print()
+            console.print()
+
         console.print("[hint]Enter chapter number (or 'q' to go back):[/hint]")
 
         try:
@@ -1294,6 +1455,10 @@ def main(ctx: typer.Context):
                     browse_chapters()
                 elif action == "doctor":
                     run_doctor()
+                elif action == "configure_ai":
+                    interactive_configure_ai()
+                elif action == "reset":
+                    interactive_reset()
             return
 
     # No active session - show main menu
@@ -1307,6 +1472,10 @@ def main(ctx: typer.Context):
             browse_chapters()
         elif action == "doctor":
             run_doctor()
+        elif action == "configure_ai":
+            interactive_configure_ai()
+        elif action == "reset":
+            interactive_reset()
 
 
 # Keep existing commands for power users
@@ -1336,11 +1505,37 @@ def list_chapters():
 
 
 @app.command()
-def reset(chapter: int = typer.Argument(..., help="Chapter number to reset")):
-    """Reset progress for a chapter."""
+def reset(
+    chapter: int = typer.Argument(None, help="Chapter number to reset (omit for all)"),
+    all_chapters: bool = typer.Option(False, "--all", "-a", help="Reset all chapters"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt"),
+):
+    """Reset progress for a chapter or the entire course."""
     console = get_console()
-    clear_progress(chapter)
-    console.print(f"[success]Progress reset for chapter {chapter}.[/success]")
+
+    # Determine what to reset
+    if all_chapters or chapter is None:
+        # Reset everything
+        if not yes:
+            console.print("[warning]This will reset ALL course progress.[/warning]")
+            confirm = input("Are you sure? (y/N): ").strip().lower()
+            if confirm != "y":
+                console.print("[info]Reset cancelled.[/info]")
+                return
+
+        clear_progress(None)
+        console.print("[success]All course progress has been reset.[/success]")
+    else:
+        # Reset specific chapter
+        if not yes:
+            console.print(f"[warning]This will reset progress for chapter {chapter}.[/warning]")
+            confirm = input("Are you sure? (y/N): ").strip().lower()
+            if confirm != "y":
+                console.print("[info]Reset cancelled.[/info]")
+                return
+
+        clear_progress(chapter)
+        console.print(f"[success]Progress reset for chapter {chapter}.[/success]")
 
 
 @app.command()
