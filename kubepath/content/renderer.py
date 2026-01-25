@@ -177,6 +177,7 @@ def render_navigation_help(
     else:
         # Last concept - show continue to practice
         nav_parts.append("[info]\\[c][/info]ontinue")
+    nav_parts.append("[info]\\[?][/info] Ask AI")
     nav_parts.append("[info]\\[q][/info]uit")
 
     nav_text = "  ".join(nav_parts)
@@ -438,8 +439,15 @@ def render_section_transition(
         console.print()
         console.print("[info]Ready for Command Practice[/info]")
         console.print("[hint]You'll now practice real kubectl commands.[/hint]")
+    elif from_section == "practice" and to_section == "scenarios":
+        console.print("[success]✓ Practice Complete![/success]")
+        console.print()
+        console.print("[info]Ready for Debugging Scenarios![/info]")
+        console.print("[hint]You'll deploy broken K8s resources and fix them.[/hint]")
     elif from_section == "practice":
         console.print("[success]✓ Practice Complete![/success]")
+    elif from_section == "scenarios":
+        console.print("[success]✓ Scenarios Complete![/success]")
 
 
 def render_chapter_complete(
@@ -560,7 +568,7 @@ def render_command_prompt(
     if hint:
         console.print(f"[hint]Hint: {hint}[/hint]")
         console.print()
-    console.print("[info]Enter your command (or 's' to skip, 'q' to quit):[/info]")
+    console.print("[info]Enter your command (or 's' to skip, '?' to ask AI, 'q' to quit):[/info]")
 
 
 # =============================================================================

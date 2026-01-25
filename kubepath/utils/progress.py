@@ -186,7 +186,7 @@ def get_chapter_section(chapter: int) -> str:
         chapter: Chapter number.
 
     Returns:
-        Section name: "concepts", "practice", or "completed".
+        Section name: "concepts", "practice", "scenarios", or "completed".
     """
     progress = load_progress()
     chapter_key = str(chapter)
@@ -203,7 +203,7 @@ def mark_section_completed(chapter: int, section: str) -> None:
 
     Args:
         chapter: Chapter number.
-        section: Section that was completed ("concepts" or "practice").
+        section: Section that was completed ("concepts", "practice", or "scenarios").
     """
     progress_dir = get_progress_dir()
     progress_dir.mkdir(parents=True, exist_ok=True)
@@ -223,6 +223,10 @@ def mark_section_completed(chapter: int, section: str) -> None:
         progress["active_section"] = "practice"
     elif section == "practice":
         progress["chapters"][chapter_key]["practice_completed"] = True
+        progress["chapters"][chapter_key]["section"] = "scenarios"
+        progress["active_section"] = "scenarios"
+    elif section == "scenarios":
+        progress["chapters"][chapter_key]["scenarios_completed"] = True
         progress["chapters"][chapter_key]["section"] = "completed"
         # Clear active session since chapter is done
         progress.pop("active_chapter", None)
@@ -238,7 +242,7 @@ def is_section_completed(chapter: int, section: str) -> bool:
 
     Args:
         chapter: Chapter number.
-        section: Section to check ("concepts" or "practice").
+        section: Section to check ("concepts", "practice", or "scenarios").
 
     Returns:
         True if the section is completed.
@@ -255,5 +259,102 @@ def is_section_completed(chapter: int, section: str) -> bool:
         return chapter_data.get("concepts_completed", False)
     elif section == "practice":
         return chapter_data.get("practice_completed", False)
+    elif section == "scenarios":
+        return chapter_data.get("scenarios_completed", False)
 
     return False
+
+
+def save_scenario_state(
+    chapter: int,
+    current_index: int,
+    completed: set[int],
+    total_points: int,
+    hints_used: int = 0,
+    ai_hints_used: int = 0,
+    command_history: list[dict] | None = None,
+) -> None:
+    """Save scenario progress for a chapter.
+
+    Args:
+        chapter: Chapter number.
+        current_index: Current scenario index (0-based).
+        completed: Set of completed scenario indices.
+        total_points: Points accumulated in scenarios section.
+        hints_used: Number of static hints used in current scenario.
+        ai_hints_used: Number of AI hints used in current scenario.
+        command_history: List of command dicts for current scenario.
+    """
+    progress_dir = get_progress_dir()
+    progress_dir.mkdir(parents=True, exist_ok=True)
+
+    progress = load_progress()
+    chapter_key = str(chapter)
+
+    if "chapters" not in progress:
+        progress["chapters"] = {}
+
+    if chapter_key not in progress["chapters"]:
+        progress["chapters"][chapter_key] = {}
+
+    progress["chapters"][chapter_key]["scenario_state"] = {
+        "current_index": current_index,
+        "completed": list(completed),
+        "total_points": total_points,
+        "current_scenario": {
+            "hints_used": hints_used,
+            "ai_hints_used": ai_hints_used,
+            "command_history": command_history or [],
+        },
+    }
+
+    progress_file = get_progress_file()
+    with open(progress_file, "w") as f:
+        json.dump(progress, f, indent=2)
+
+
+def load_scenario_state(chapter: int) -> dict[str, Any] | None:
+    """Load saved scenario state for a chapter.
+
+    Args:
+        chapter: Chapter number.
+
+    Returns:
+        Dictionary with scenario state:
+        - current_index: int
+        - completed: list[int]
+        - total_points: int
+        - current_scenario: dict with hints_used, ai_hints_used, command_history
+        Or None if no saved state.
+    """
+    progress = load_progress()
+    chapter_key = str(chapter)
+
+    if "chapters" not in progress:
+        return None
+
+    chapter_data = progress["chapters"].get(chapter_key, {})
+    return chapter_data.get("scenario_state")
+
+
+def clear_scenario_state(chapter: int) -> None:
+    """Clear scenario state when section is completed.
+
+    Args:
+        chapter: Chapter number.
+    """
+    progress = load_progress()
+    chapter_key = str(chapter)
+
+    if "chapters" not in progress:
+        return
+
+    if chapter_key not in progress["chapters"]:
+        return
+
+    if "scenario_state" in progress["chapters"][chapter_key]:
+        del progress["chapters"][chapter_key]["scenario_state"]
+
+        progress_file = get_progress_file()
+        with open(progress_file, "w") as f:
+            json.dump(progress, f, indent=2)

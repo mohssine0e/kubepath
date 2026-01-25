@@ -12,6 +12,9 @@ from kubepath.utils.progress import (
     get_chapter_section,
     mark_section_completed,
     is_section_completed,
+    save_scenario_state,
+    load_scenario_state,
+    clear_scenario_state,
 )
 
 __all__ = [
@@ -26,4 +29,7 @@ __all__ = [
     "get_chapter_section",
     "mark_section_completed",
     "is_section_completed",
+    "save_scenario_state",
+    "load_scenario_state",
+    "clear_scenario_state",
 ]

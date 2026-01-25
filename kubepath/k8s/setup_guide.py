@@ -207,3 +207,8 @@ def show_kubectl_install(os_info: OSInfo) -> None:
 
     if "docs" in info:
         console.print(f"\n[hint]Docs: {info['docs']}[/hint]")
+
+    # Important: remind users to restart terminal after installing
+    console.print()
+    console.print("[warning]After installing kubectl, close this terminal and open a new one.[/warning]")
+    console.print("[hint]This ensures your PATH is updated to find the kubectl command.[/hint]")

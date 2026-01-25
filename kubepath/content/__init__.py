@@ -24,6 +24,11 @@ from kubepath.content.renderer import (
     render_command_output,
     render_hint,
     render_command_prompt,
+    render_scenario,
+    render_scenario_deployed,
+    render_scenario_hint,
+    render_scenario_navigation_help,
+    render_scenario_result,
 )
 
 __all__ = [
@@ -48,4 +53,9 @@ __all__ = [
     "render_command_output",
     "render_hint",
     "render_command_prompt",
+    "render_scenario",
+    "render_scenario_deployed",
+    "render_scenario_hint",
+    "render_scenario_navigation_help",
+    "render_scenario_result",
 ]

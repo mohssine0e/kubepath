@@ -24,6 +24,11 @@ from kubepath.content import (
     render_command_output,
     render_hint,
     render_command_prompt,
+    render_scenario,
+    render_scenario_deployed,
+    render_scenario_hint,
+    render_scenario_navigation_help,
+    render_scenario_result,
 )
 from kubepath.utils import (
     get_current_concept,
@@ -34,6 +39,9 @@ from kubepath.utils import (
     clear_active_session,
     get_chapter_section,
     mark_section_completed,
+    save_scenario_state,
+    load_scenario_state,
+    clear_scenario_state,
 )
 from kubepath.k8s import (
     detect_os,
@@ -46,6 +54,31 @@ from kubepath.k8s import (
     execute_command,
     validate_output,
 )
+from kubepath.scenarios import create_scenario_engine
+from kubepath.config import (
+    get_config_status,
+    set_gemini_api_key,
+    clear_gemini_api_key,
+    is_gemini_configured,
+)
+from kubepath.ai import GeminiClient, GEMINI_AVAILABLE
+
+
+def has_yaml_content(manifest: str) -> bool:
+    """Check if manifest has actual YAML content (not just comments).
+
+    Args:
+        manifest: YAML manifest string.
+
+    Returns:
+        True if manifest has real content to deploy.
+    """
+    if not manifest:
+        return False
+    # Filter out empty lines and comments
+    lines = [line.strip() for line in manifest.split("\n")]
+    content_lines = [line for line in lines if line and not line.startswith("#")]
+    return len(content_lines) > 0
 
 
 def get_next_chapter(current: int) -> int | None:
@@ -340,6 +373,51 @@ def interactive_concepts(
             current_index = 0
             save_progress(chapter_num, current_index)
 
+        elif user_input == "?":
+            # Ask AI a question about the current concept
+            if not GEMINI_AVAILABLE:
+                console.print()
+                console.print("[warning]AI requires google-generativeai package.[/warning]")
+                console.print("[hint]Install with: pip install google-generativeai[/hint]")
+                console.print()
+                console.print("[hint]Press Enter to continue...[/hint]")
+                input()
+                continue
+
+            if not is_gemini_configured():
+                if not prompt_gemini_setup():
+                    continue
+
+            console.print()
+            console.print("[info]Ask your question about this concept:[/info]")
+            question = input("> ").strip()
+            if not question:
+                continue
+
+            console.print()
+            console.print("[hint]Thinking...[/hint]")
+
+            client = GeminiClient()
+            concept = concepts[current_index]
+            answer = client.answer_question(
+                context_title=concept.get("title", ""),
+                context_content=concept.get("content", ""),
+                learner_question=question,
+                section_type="concept",
+            )
+
+            console.print()
+            if answer:
+                console.print("[info]🤖 AI Answer:[/info]")
+                console.print()
+                console.print(f"   {answer}")
+            else:
+                console.print("[warning]Could not get an answer. Please try again.[/warning]")
+
+            console.print()
+            console.print("[hint]Press Enter to continue...[/hint]")
+            input()
+
 
 def get_practice_hint(practice: dict, result) -> str:
     """Get a hint for failed practice validation.
@@ -400,6 +478,7 @@ def interactive_practice(
     current_index = 0
     completed = set()
     total_points = 0
+    command_history = []  # Track all commands for AI context
 
     # Set active session
     set_active_session(chapter_num, "practice")
@@ -439,10 +518,11 @@ def interactive_practice(
             if current_index < total - 1:
                 current_index += 1
             else:
-                if len(completed) == total:
-                    return "completed"
-                console.print(f"\n[hint]Skipped. {total - len(completed)} practice(s) remaining.[/hint]")
-                input("\nPress Enter...")
+                # Last practice - allow completing section even with skips
+                if len(completed) < total:
+                    console.print(f"\n[hint]Skipping remaining practice(s). No points awarded for skipped items.[/hint]")
+                    input("\nPress Enter...")
+                return "completed"
             continue
 
         if user_command.lower() in ("p", "prev", "previous"):
@@ -453,6 +533,62 @@ def interactive_practice(
         if not user_command:
             continue  # Empty input, redraw
 
+        if user_command == "?":
+            # Ask AI a question about the current practice
+            if not GEMINI_AVAILABLE:
+                console.print()
+                console.print("[warning]AI requires google-generativeai package.[/warning]")
+                console.print("[hint]Install with: pip install google-generativeai[/hint]")
+                console.print()
+                console.print("[hint]Press Enter to continue...[/hint]")
+                input()
+                continue
+
+            if not is_gemini_configured():
+                if not prompt_gemini_setup():
+                    continue
+
+            console.print()
+            console.print("[info]Ask your question about this practice:[/info]")
+            question = input("> ").strip()
+            if not question:
+                continue
+
+            console.print()
+            console.print("[hint]Thinking...[/hint]")
+
+            # Build context including command history
+            context = practice.get("instructions", "")
+            if command_history:
+                context += "\n\nCommand history (most recent last):"
+                # Show last 5 commands to keep context manageable
+                for entry in command_history[-5:]:
+                    status = "✓" if entry["success"] else "✗"
+                    context += f"\n{status} $ {entry['command']}"
+                    if entry["output"]:
+                        context += f"\n   Output: {entry['output'][:200]}"
+
+            client = GeminiClient()
+            answer = client.answer_question(
+                context_title=practice.get("title", ""),
+                context_content=context,
+                learner_question=question,
+                section_type="practice",
+            )
+
+            console.print()
+            if answer:
+                console.print("[info]🤖 AI Answer:[/info]")
+                console.print()
+                console.print(f"   {answer}")
+            else:
+                console.print("[warning]Could not get an answer. Please try again.[/warning]")
+
+            console.print()
+            console.print("[hint]Press Enter to continue...[/hint]")
+            input()
+            continue
+
         # Already completed - just show message
         if current_index in completed:
             console.print("\n[hint]Already completed! Type 's' or 'n' to continue.[/hint]")
@@ -461,6 +597,11 @@ def interactive_practice(
 
         # Execute the user's command
         result = execute_command(user_command)
+        command_history.append({
+            "command": user_command,
+            "output": result.output[:300] if result.output else "",
+            "success": result.success,
+        })
 
         # Display command output
         console.print()
@@ -506,16 +647,341 @@ def interactive_practice(
             hint_text = get_practice_hint(practice, result)
             render_hint(hint_text, console)
 
-            # TODO: Add LLM-based hints here
             console.print()
-            console.print("[hint][TODO: LLM will explain what went wrong][/hint]")
+            console.print("[hint]Press Enter to try again...[/hint]")
+            input()
+
+
+def prompt_gemini_setup() -> bool:
+    """Prompt user to set up Gemini API key.
+
+    Returns:
+        True if key was configured successfully.
+    """
+    console = get_console()
+
+    console.print()
+    console.print("[info]🤖 AI Assistant Setup[/info]")
+    console.print()
+    console.print("[success]✓ 100% FREE - No credit card required![/success]")
+    console.print("[hint]kubepath uses only the free tier of Google's Gemini API.[/hint]")
+    console.print()
+    console.print("[info]How to get your free API key (takes ~1 minute):[/info]")
+    console.print()
+    console.print("  1. Go to: [link]https://aistudio.google.com/app/apikey[/link]")
+    console.print("  2. Sign in with your Google account")
+    console.print("  3. Click 'Create API Key' → Select any project")
+    console.print("  4. Copy the generated key")
+    console.print()
+    console.print("[info]Free quota (more than enough for learning!):[/info]")
+    console.print("  • 50-250 requests per day")
+    console.print("  • 15 requests per minute")
+    console.print("  • No billing or payment setup needed")
+    console.print()
+    console.print("[hint]Paste your API key here (or 'q' to skip):[/hint]")
+
+    try:
+        api_key = input("> ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return False
+
+    if api_key.lower() == "q" or not api_key:
+        console.print("[hint]Skipped. You can set up later with 'kubepath config --set-key'[/hint]")
+        return False
+
+    # Validate the key
+    console.print()
+    console.print("[hint]Validating API key...[/hint]")
+
+    client = GeminiClient(api_key=api_key)
+    success, message = client.validate_api_key()
+
+    if success:
+        set_gemini_api_key(api_key)
+        console.print("[success]✓ API key saved successfully![/success]")
+        console.print("[hint]AI hints are now available during scenarios.[/hint]")
+        input("\nPress Enter to continue...")
+        return True
+    else:
+        console.print(f"[error]✗ {message}[/error]")
+        console.print("[hint]Please check your API key and try again.[/hint]")
+        input("\nPress Enter to continue...")
+        return False
+
+
+def interactive_scenarios(
+    chapter_num: int,
+    scenarios: list[dict],
+    chapter_meta: dict,
+) -> str:
+    """Run interactive debugging scenarios.
+
+    Users investigate and fix broken K8s deployments.
+
+    Args:
+        chapter_num: The chapter number.
+        scenarios: List of scenario dictionaries.
+        chapter_meta: Chapter metadata dictionary.
+
+    Returns:
+        - "completed": All scenarios completed or skipped
+        - "quit": User quit
+    """
+    console = get_console()
+    total = len(scenarios)
+    current_index = 0
+    completed = set()
+    total_points = 0
+
+    # Load saved state if resuming
+    saved_state = load_scenario_state(chapter_num)
+    resumed_scenario_state = None
+    if saved_state:
+        current_index = saved_state.get("current_index", 0)
+        completed = set(saved_state.get("completed", []))
+        total_points = saved_state.get("total_points", 0)
+        resumed_scenario_state = saved_state.get("current_scenario")
+
+    # Create scenario engine
+    engine = create_scenario_engine(enable_ai=True)
+
+    # Set active session
+    set_active_session(chapter_num, "scenarios")
+
+    while current_index < total:
+        console.clear()
+        print_banner()
+        render_chapter_header(chapter_meta, console)
+        console.print("[info]Debugging Scenarios[/info]\n")
+
+        scenario = scenarios[current_index]
+
+        # Check if already completed
+        if current_index in completed:
+            render_scenario(scenario, current_index + 1, total, console)
+            console.print("\n[success]✓ Already completed[/success]")
+            console.print()
+            console.print("[hint]\\[n]ext  \\[q]uit[/hint]")
+            nav = get_user_input()
+            if nav == "n":
+                current_index += 1
+            elif nav == "q":
+                engine.cleanup()
+                return "quit"
+            continue
+
+        # Start scenario - show description
+        render_scenario(scenario, current_index + 1, total, console)
+
+        # Check if there's a manifest to deploy (not just comments)
+        manifest = scenario.get("manifest", "")
+        if has_yaml_content(manifest):
+            console.print()
+            console.print("[warning]Deploying broken resources to your cluster...[/warning]")
+
+            deploy_result = engine.start_scenario(scenario)
+
+            if not deploy_result.success:
+                console.print(f"[error]Deployment failed: {deploy_result.message}[/error]")
+                console.print("[hint]Press Enter to skip this scenario...[/hint]")
+                input()
+                current_index += 1
+                continue
+
+            render_scenario_deployed(scenario, console)
+        else:
+            # No manifest - start without deployment
+            engine.start_scenario(scenario)
+
+        # Restore state if resuming this scenario
+        if resumed_scenario_state:
+            engine.restore_hint_state(
+                resumed_scenario_state.get("hints_used", 0),
+                resumed_scenario_state.get("ai_hints_used", 0),
+            )
+            engine.restore_command_history(
+                resumed_scenario_state.get("command_history", [])
+            )
+            console.print("[info]Resuming scenario - your previous progress is restored.[/info]")
+            resumed_scenario_state = None  # Only restore once
+
+        # Main scenario loop
+        while True:
+            # Show navigation
+            hints_used = engine.current_context.hint_manager.hints_used if engine.current_context else 0
+            total_hints = len(scenario.get("hints", []))
 
             console.print()
-            # Don't require Enter - let them try again immediately
+            render_scenario_navigation_help(
+                current_index + 1, total, hints_used, total_hints, console
+            )
+
+            # Check if AI is available and show option
+            if GEMINI_AVAILABLE and is_gemini_configured():
+                console.print("[info]\\[a][/info]i hint")
+
+            # Show command prompt
+            console.print()
+            console.print("[hint]Enter kubectl command to investigate, or use navigation keys:[/hint]")
+            user_input = get_command_input()
+
+            # Handle navigation keys
+            if user_input.lower() in ("q", "quit"):
+                # Save state before quitting
+                save_scenario_state(
+                    chapter=chapter_num,
+                    current_index=current_index,
+                    completed=completed,
+                    total_points=total_points,
+                    hints_used=engine.current_context.hint_manager.hints_used if engine.current_context else 0,
+                    ai_hints_used=engine.current_context.hint_manager.ai_hints_used if engine.current_context else 0,
+                    command_history=engine.get_command_history_for_persistence(),
+                )
+                engine.cleanup()
+                return "quit"
+
+            if user_input.lower() in ("s", "skip"):
+                engine.skip_scenario()
+                # Save state after skipping (no current_scenario)
+                save_scenario_state(
+                    chapter=chapter_num,
+                    current_index=current_index + 1,  # Move to next
+                    completed=completed,
+                    total_points=total_points,
+                )
+                current_index += 1
+                break
+
+            if user_input.lower() in ("v", "verify"):
+                result = engine.validate_solution()
+                if result.success:
+                    # Success!
+                    points = engine.calculate_score()
+                    render_scenario_result(
+                        success=True,
+                        message="You fixed it!",
+                        points=scenario.get("points", 0),
+                        hints_used=hints_used,
+                        hint_penalty=scenario.get("hint_penalty", 5),
+                        console=console,
+                    )
+                    completed.add(current_index)
+                    total_points += points
+                    engine.cleanup()
+
+                    # Save state after completing scenario (no current_scenario)
+                    save_scenario_state(
+                        chapter=chapter_num,
+                        current_index=current_index + 1,  # Move to next
+                        completed=completed,
+                        total_points=total_points,
+                    )
+
+                    console.print("\n[hint]Press Enter to continue...[/hint]")
+                    input()
+                    current_index += 1
+                    break
+                else:
+                    render_scenario_result(
+                        success=False,
+                        message=result.message or "Not fixed yet. Keep investigating!",
+                        console=console,
+                    )
+                continue
+
+            if user_input.lower() in ("h", "hint"):
+                hint = engine.get_hint()
+                if hint:
+                    render_scenario_hint(
+                        hint["text"],
+                        hint["number"],
+                        hint["total"],
+                        hint["penalty"],
+                        console,
+                    )
+                    # Save state after using hint
+                    save_scenario_state(
+                        chapter=chapter_num,
+                        current_index=current_index,
+                        completed=completed,
+                        total_points=total_points,
+                        hints_used=engine.current_context.hint_manager.hints_used if engine.current_context else 0,
+                        ai_hints_used=engine.current_context.hint_manager.ai_hints_used if engine.current_context else 0,
+                        command_history=engine.get_command_history_for_persistence(),
+                    )
+                else:
+                    console.print("[warning]No more hints available![/warning]")
+                continue
+
+            if user_input.lower() in ("a", "ai"):
+                # AI hint
+                if not GEMINI_AVAILABLE:
+                    console.print("[warning]AI hints require google-generativeai package.[/warning]")
+                    console.print("[hint]Install: pip install google-generativeai[/hint]")
+                    continue
+
+                if not is_gemini_configured():
+                    # Prompt for API key setup
+                    prompt_gemini_setup()
+                    continue
+
+                console.print("[hint]Getting AI hint...[/hint]")
+                ai_hint = engine.get_ai_hint()
+                if ai_hint:
+                    console.print()
+                    console.print(f"[info]🤖 AI Hint:[/info] {ai_hint.hint_text}")
+                    if ai_hint.suggested_commands:
+                        console.print()
+                        console.print("[hint]Try these commands:[/hint]")
+                        for cmd in ai_hint.suggested_commands[:3]:
+                            console.print(f"  [success]$ {cmd}[/success]")
+                    # Save state after using AI hint
+                    save_scenario_state(
+                        chapter=chapter_num,
+                        current_index=current_index,
+                        completed=completed,
+                        total_points=total_points,
+                        hints_used=engine.current_context.hint_manager.hints_used if engine.current_context else 0,
+                        ai_hints_used=engine.current_context.hint_manager.ai_hints_used if engine.current_context else 0,
+                        command_history=engine.get_command_history_for_persistence(),
+                    )
+                else:
+                    console.print("[warning]Could not get AI hint. Try again later.[/warning]")
+                continue
+
+            # Execute as kubectl command
+            if user_input:
+                result = engine.execute_learner_command(user_input)
+                render_command_output(result.output, console)
+                if not result.success:
+                    console.print(f"[error]{result.message}[/error]")
+
+                # Save state after each command
+                save_scenario_state(
+                    chapter=chapter_num,
+                    current_index=current_index,
+                    completed=completed,
+                    total_points=total_points,
+                    hints_used=engine.current_context.hint_manager.hints_used if engine.current_context else 0,
+                    ai_hints_used=engine.current_context.hint_manager.ai_hints_used if engine.current_context else 0,
+                    command_history=engine.get_command_history_for_persistence(),
+                )
+
+    # All scenarios done
+    mark_section_completed(chapter_num, "scenarios")
+    clear_scenario_state(chapter_num)  # Clean up saved scenario state
+
+    console.print()
+    console.print(f"[success]All scenarios completed![/success]")
+    if total_points > 0:
+        console.print(f"[points]Total: {total_points} points[/points]")
+    input("\nPress Enter to continue...")
+
+    return "completed"
 
 
 def run_chapter(chapter_num: int, start_section: str | None = None):
-    """Run full chapter flow: concepts → practice.
+    """Run full chapter flow: concepts → practice → scenarios.
 
     Args:
         chapter_num: Chapter number to run.
@@ -586,14 +1052,14 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
             practices = chapter_data.get("command_practice", [])
 
             if not practices:
-                # No practice, go to completed
-                section = "completed"
+                # No practice, go to scenarios
+                section = "scenarios"
                 continue
 
             # Check K8s environment (for direct `practice` command)
             if not check_k8s_environment_interactive():
-                # User skipped practice
-                section = "completed"
+                # User skipped practice - go to scenarios
+                section = "scenarios"
                 continue
 
             result = interactive_practice(
@@ -606,6 +1072,38 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 return
             elif result == "completed":
                 mark_section_completed(chapter_num, "practice")
+                section = "scenarios"
+
+        elif section == "scenarios":
+            scenarios = chapter_data.get("scenarios", [])
+
+            if not scenarios:
+                # No scenarios, go to completed
+                section = "completed"
+                continue
+
+            # Transition to scenarios
+            console.clear()
+            print_banner()
+            render_section_transition("practice", "scenarios", chapter_meta, console)
+            console.print()
+
+            # Check K8s environment before scenarios
+            if not check_k8s_environment_interactive():
+                # User skipped scenarios
+                section = "completed"
+                continue
+
+            result = interactive_scenarios(
+                chapter_num=chapter_num,
+                scenarios=scenarios,
+                chapter_meta=chapter_meta,
+            )
+
+            if result == "quit":
+                return
+            elif result == "completed":
+                mark_section_completed(chapter_num, "scenarios")
                 section = "completed"
 
         elif section == "completed":
@@ -849,6 +1347,60 @@ def reset(chapter: int = typer.Argument(..., help="Chapter number to reset")):
 def doctor():
     """Check environment and diagnose K8s setup issues."""
     run_doctor()
+
+
+@app.command()
+def config(
+    set_key: bool = typer.Option(False, "--set-key", help="Set Gemini API key"),
+    clear_key: bool = typer.Option(False, "--clear-key", help="Clear Gemini API key"),
+):
+    """Manage kubepath configuration (Gemini API key)."""
+    console = get_console()
+    console.clear()
+    print_banner()
+
+    if set_key:
+        prompt_gemini_setup()
+        return
+
+    if clear_key:
+        clear_gemini_api_key()
+        console.print("[success]Gemini API key cleared.[/success]")
+        return
+
+    # Show current config status
+    console.print("[info]Configuration Status[/info]\n")
+
+    status = get_config_status()
+
+    console.print(f"  [hint]Config file:[/hint] {status['config_file']}")
+    console.print(f"  [hint]Config exists:[/hint] {'Yes' if status['config_exists'] else 'No'}")
+    console.print()
+
+    if status["gemini_configured"]:
+        source = status["gemini_key_source"]
+        if source == "config_file":
+            source_display = "config file"
+        else:
+            source_display = f"environment variable ({source})"
+        console.print(f"  [success]Gemini API:[/success] Configured (from {source_display})")
+        console.print(f"  [hint]Model:[/hint] {status['gemini_model']}")
+    else:
+        console.print("  [warning]Gemini API:[/warning] Not configured")
+        console.print()
+        console.print("[hint]To enable AI debugging hints, run:[/hint]")
+        console.print("  [success]kubepath config --set-key[/success]")
+
+    console.print()
+    input("Press Enter to continue...")
+
+
+@app.command()
+def scenarios(
+    chapter: int = typer.Argument(..., help="Chapter number for scenarios"),
+):
+    """Jump directly to debugging scenarios (power user command)."""
+    run_chapter(chapter, "scenarios")
 
 
 if __name__ == "__main__":
