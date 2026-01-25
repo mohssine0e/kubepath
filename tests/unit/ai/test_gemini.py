@@ -464,47 +464,47 @@ class TestModelFallback:
     def test_get_available_model_returns_best(self):
         """Test that _get_available_model returns best available."""
         with patch("kubepath.ai.gemini.get_available_models", return_value=[
-            "gemini-3-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"
+            "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"
         ]):
             client = GeminiClient(api_key="key")
-            assert client._model_name == "gemini-3-flash"
+            assert client._model_name == "gemini-2.5-flash"
 
     def test_get_available_model_skips_limited(self):
         """Test that _get_available_model skips rate-limited models."""
         with patch("kubepath.ai.gemini.get_available_models", return_value=[
-            "gemini-2.5-flash", "gemini-2.5-flash-lite"  # gemini-3-flash is limited
+            "gemini-2.5-flash-lite", "gemini-2.0-flash"  # gemini-2.5-flash is limited
         ]):
             client = GeminiClient(api_key="key")
-            assert client._model_name == "gemini-2.5-flash"
+            assert client._model_name == "gemini-2.5-flash-lite"
 
     def test_get_available_model_all_exhausted(self):
         """Test _get_available_model when all models exhausted."""
         with patch("kubepath.ai.gemini.get_available_models", return_value=[]):
             client = GeminiClient(api_key="key")
             # Should return last fallback model
-            assert client._model_name == "gemini-2.5-flash-lite"
+            assert client._model_name == "gemini-2.0-flash"
 
     @patch("kubepath.ai.gemini.mark_model_rate_limited")
     @patch("kubepath.ai.gemini.get_available_models")
     def test_handle_rate_limit_switches_model(self, mock_get_available, mock_mark):
         """Test that _handle_rate_limit switches to fallback."""
-        mock_get_available.return_value = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+        mock_get_available.return_value = ["gemini-2.5-flash-lite", "gemini-2.0-flash"]
 
         with patch("kubepath.ai.gemini.get_available_models", return_value=[
-            "gemini-3-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"
+            "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"
         ]):
             client = GeminiClient(api_key="key")
 
         # Simulate initial model
-        client._model_name = "gemini-3-flash"
+        client._model_name = "gemini-2.5-flash"
 
         # Trigger rate limit handling
-        mock_get_available.return_value = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+        mock_get_available.return_value = ["gemini-2.5-flash-lite", "gemini-2.0-flash"]
         result = client._handle_rate_limit()
 
         assert result is True
-        mock_mark.assert_called_once_with("gemini-3-flash")
-        assert client._model_name == "gemini-2.5-flash"
+        mock_mark.assert_called_once_with("gemini-2.5-flash")
+        assert client._model_name == "gemini-2.5-flash-lite"
         assert client._configured is False  # Force reconfiguration
 
     @patch("kubepath.ai.gemini.mark_model_rate_limited")
@@ -512,11 +512,11 @@ class TestModelFallback:
     def test_handle_rate_limit_all_exhausted(self, mock_get_available, mock_mark):
         """Test _handle_rate_limit when all models exhausted."""
         with patch("kubepath.ai.gemini.get_available_models", return_value=[
-            "gemini-3-flash"
+            "gemini-2.5-flash"
         ]):
             client = GeminiClient(api_key="key")
 
-        client._model_name = "gemini-3-flash"
+        client._model_name = "gemini-2.5-flash"
 
         mock_get_available.return_value = []  # All exhausted
         result = client._handle_rate_limit()
@@ -526,7 +526,7 @@ class TestModelFallback:
 
     def test_fallback_message_cleared_after_read(self):
         """Test that fallback_message is cleared after reading."""
-        with patch("kubepath.ai.gemini.get_available_models", return_value=["gemini-3-flash"]):
+        with patch("kubepath.ai.gemini.get_available_models", return_value=["gemini-2.5-flash"]):
             client = GeminiClient(api_key="key")
 
         client._fallback_message = "Test message"
@@ -540,10 +540,10 @@ class TestModelFallback:
     def test_current_model_property(self):
         """Test current_model property."""
         with patch("kubepath.ai.gemini.get_available_models", return_value=[
-            "gemini-3-flash", "gemini-2.5-flash"
+            "gemini-2.5-flash", "gemini-2.5-flash-lite"
         ]):
             client = GeminiClient(api_key="key")
-            assert client.current_model == "gemini-3-flash"
+            assert client.current_model == "gemini-2.5-flash"
 
 
 class TestFallbackIntegration:
@@ -573,7 +573,7 @@ class TestFallbackIntegration:
         mock_genai.GenerativeModel.return_value = mock_model
 
         # Initial model available
-        mock_get_available.return_value = ["gemini-3-flash", "gemini-2.5-flash"]
+        mock_get_available.return_value = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
         client = GeminiClient(api_key="key")
 
         # After rate limit, return fallback
@@ -614,7 +614,7 @@ class TestFallbackIntegration:
         mock_model.generate_content.side_effect = generate_side_effect
         mock_genai.GenerativeModel.return_value = mock_model
 
-        mock_get_available.return_value = ["gemini-3-flash", "gemini-2.5-flash"]
+        mock_get_available.return_value = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
         client = GeminiClient(api_key="key")
 
         mock_get_available.side_effect = [
@@ -644,7 +644,7 @@ class TestFallbackIntegration:
         mock_model.generate_content.side_effect = Exception("429: Rate limited")
         mock_genai.GenerativeModel.return_value = mock_model
 
-        mock_get_available.return_value = ["gemini-3-flash"]
+        mock_get_available.return_value = ["gemini-2.5-flash"]
         client = GeminiClient(api_key="key")
 
         # All models exhausted after rate limit

@@ -13,10 +13,11 @@ CONFIG_DIR = Path.home() / ".kubepath"
 CONFIG_FILE = CONFIG_DIR / "config.json"
 
 # Gemini models in priority order (best first)
+# Note: gemini-3 models are still in preview, using stable 2.5 as primary
 FALLBACK_MODELS = [
-    "gemini-3-flash",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",       # Best stable model
+    "gemini-2.5-flash-lite",  # Lighter alternative
+    "gemini-2.0-flash",       # Deprecated but works until March 31, 2026
 ]
 
 # Cooldown period in seconds before retrying a rate-limited model (for RPM limits)
@@ -28,7 +29,7 @@ class Config:
     """Configuration settings for kubepath."""
 
     gemini_api_key: Optional[str] = None
-    gemini_model: str = "gemini-3-flash"  # Updated default to best model
+    gemini_model: str = "gemini-2.5-flash"  # Best stable model
     rate_limited_models: Dict[str, str] = field(default_factory=dict)
     # Format: {"gemini-2.5-flash": "2026-01-25T10:30:00+00:00"}  # ISO timestamp when rate limited
 
@@ -45,7 +46,7 @@ class Config:
         """Create config from dictionary."""
         return cls(
             gemini_api_key=data.get("gemini_api_key"),
-            gemini_model=data.get("gemini_model", "gemini-3-flash"),
+            gemini_model=data.get("gemini_model", "gemini-2.5-flash"),
             rate_limited_models=data.get("rate_limited_models", {}),
         )
 

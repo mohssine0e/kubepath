@@ -1324,8 +1324,6 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                     section = "concepts"
                     continue
             elif result == "completed":
-                mark_section_completed(chapter_num, "concepts")
-
                 # Transition to practice - first check environment
                 console.clear()
                 print_banner()
@@ -1341,6 +1339,8 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                         section = "completed"
                         continue
 
+                # Mark concepts completed ONLY after user commits to proceeding
+                mark_section_completed(chapter_num, "concepts")
                 section = "practice"
 
         elif section == "practice":
