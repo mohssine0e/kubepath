@@ -927,3 +927,143 @@ def render_quiz_navigation_help(
 
     console.print()
     console.print("[hint]Press Enter to continue, or 'q' to quit[/hint]")
+
+
+# =============================================================================
+# Progress Bar Rendering Functions
+# =============================================================================
+
+
+def format_time_remaining(minutes: int) -> str:
+    """Format minutes as human-readable time estimate.
+
+    Args:
+        minutes: Number of minutes.
+
+    Returns:
+        Formatted string like "~5 min", "~1.5 hours", "~3 hours".
+    """
+    if minutes <= 0:
+        return "Complete"
+    elif minutes < 60:
+        return f"~{minutes} min"
+    elif minutes < 120:
+        hours = minutes / 60
+        return f"~{hours:.1f} hours"
+    else:
+        hours = round(minutes / 60)
+        return f"~{hours} hours"
+
+
+def render_course_progress(
+    completed_chapters: int,
+    total_chapters: int,
+    time_remaining_minutes: int,
+    console: Console | None = None,
+) -> None:
+    """Render course-level progress bar with time estimate.
+
+    Args:
+        completed_chapters: Number of completed chapters.
+        total_chapters: Total chapters in course.
+        time_remaining_minutes: Estimated minutes to complete course.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    percentage = int((completed_chapters / total_chapters) * 100) if total_chapters > 0 else 0
+
+    # Create progress bar
+    progress_bar = ProgressBar(
+        total=total_chapters,
+        completed=completed_chapters,
+        width=20,
+        complete_style="cyan",
+        finished_style="bold green",
+    )
+
+    # Format time
+    time_str = format_time_remaining(time_remaining_minutes)
+
+    # Use Table.grid for inline layout
+    table = Table.grid(padding=(0, 1))
+    table.add_column()  # Label
+    table.add_column()  # Progress bar
+    table.add_column()  # Status text
+
+    table.add_row(
+        Text("Course Progress:", style="cyan"),
+        progress_bar,
+        Text(f"{percentage}% ({completed_chapters}/{total_chapters} chapters)", style="dim"),
+    )
+
+    console.print(table)
+
+    if time_remaining_minutes > 0:
+        console.print(f"[hint]Estimated time remaining: {time_str}[/hint]")
+
+
+def render_chapter_progress(
+    current_section: str,
+    time_remaining_minutes: int,
+    console: Console | None = None,
+) -> None:
+    """Render chapter-level progress bar with time estimate.
+
+    Args:
+        current_section: Current section name (concepts, practice, scenarios, quiz, completed).
+        time_remaining_minutes: Estimated minutes to complete chapter.
+        console: Optional Rich console to use.
+    """
+    if console is None:
+        console = get_console()
+
+    # Map sections to completion level (0-4)
+    section_order = ["concepts", "practice", "scenarios", "quiz", "completed"]
+    try:
+        completed = section_order.index(current_section)
+    except ValueError:
+        completed = 0
+
+    total = 4  # Total sections
+
+    percentage = int((completed / total) * 100)
+
+    # Create progress bar
+    progress_bar = ProgressBar(
+        total=total,
+        completed=completed,
+        width=16,
+        complete_style="green",
+        finished_style="bold green",
+    )
+
+    # Format time
+    time_str = format_time_remaining(time_remaining_minutes)
+
+    # Get current section display name
+    section_display = {
+        "concepts": "Concepts",
+        "practice": "Practice",
+        "scenarios": "Scenarios",
+        "quiz": "Quiz",
+        "completed": "Complete",
+    }.get(current_section, current_section.capitalize())
+
+    # Use Table.grid for inline layout
+    table = Table.grid(padding=(0, 1))
+    table.add_column()  # Label
+    table.add_column()  # Progress bar
+    table.add_column()  # Status text
+
+    table.add_row(
+        Text("Chapter:", style="green"),
+        progress_bar,
+        Text(f"{percentage}% ({section_display})", style="dim"),
+    )
+
+    console.print(table)
+
+    if time_remaining_minutes > 0 and current_section != "completed":
+        console.print(f"[hint]Estimated: {time_str}[/hint]")

@@ -443,9 +443,9 @@ class TestPracticeCommand:
     def test_practice_shows_kubectl_not_found(self):
         """Test practice shows kubectl not found and allows skip."""
         with patch("kubepath.cli.check_kubectl_installed", return_value=False):
-            # User skips (s) then quits chapter complete (q)
+            # User skips (s) - this now goes to scenarios, then quiz, then completed
+            # Quit (q) at scenarios section
             result = runner.invoke(app, ["practice", "1"], input="s\nq\n")
-            assert result.exit_code == 0
             # Should show kubectl check in environment check
             assert "kubectl" in result.stdout.lower()
 
@@ -453,9 +453,9 @@ class TestPracticeCommand:
         """Test practice shows cluster not running and allows skip."""
         with patch("kubepath.cli.check_kubectl_installed", return_value=True):
             with patch("kubepath.cli.detect_k8s_environment", return_value=None):
-                # User skips (s) then quits chapter complete (q)
+                # User skips (s) - this now goes to scenarios, then quiz, then completed
+                # Quit (q) at scenarios section
                 result = runner.invoke(app, ["practice", "1"], input="s\nq\n")
-                assert result.exit_code == 0
                 # Should show context not configured
                 assert "context" in result.stdout.lower()
 

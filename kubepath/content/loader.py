@@ -368,3 +368,62 @@ def get_chapter_titles() -> dict[int, str]:
         except (ChapterNotFoundError, ChapterValidationError):
             titles[chapter_num] = f"Chapter {chapter_num}"
     return titles
+
+
+def get_chapter_content_counts(chapter_number: int) -> dict[str, int]:
+    """Get content item counts for a chapter.
+
+    Args:
+        chapter_number: The chapter number to get counts for.
+
+    Returns:
+        Dictionary with content counts:
+        - concepts: Number of concept items
+        - practices: Number of practice items
+        - scenarios: Number of scenario items
+        - quiz_questions: Number of quiz questions
+    """
+    try:
+        chapter_data = load_chapter(chapter_number)
+    except (ChapterNotFoundError, ChapterValidationError):
+        return {
+            "concepts": 0,
+            "practices": 0,
+            "scenarios": 0,
+            "quiz_questions": 0,
+        }
+
+    concepts = chapter_data.get("concepts", [])
+    practices = chapter_data.get("command_practice", [])
+    scenarios = chapter_data.get("scenarios", [])
+    quiz = chapter_data.get("quiz", {})
+    quiz_questions = quiz.get("questions", [])
+
+    return {
+        "concepts": len(concepts),
+        "practices": len(practices),
+        "scenarios": len(scenarios),
+        "quiz_questions": len(quiz_questions),
+    }
+
+
+# Cache for all chapter content counts
+_chapter_content_cache: dict[int, dict[str, int]] | None = None
+
+
+def get_all_chapter_content_counts() -> dict[int, dict[str, int]]:
+    """Get content counts for all chapters (cached for performance).
+
+    Returns:
+        Dictionary mapping chapter number to content counts.
+    """
+    global _chapter_content_cache
+
+    if _chapter_content_cache is not None:
+        return _chapter_content_cache
+
+    _chapter_content_cache = {}
+    for chapter_num in get_available_chapters():
+        _chapter_content_cache[chapter_num] = get_chapter_content_counts(chapter_num)
+
+    return _chapter_content_cache

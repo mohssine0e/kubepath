@@ -17,7 +17,18 @@ from kubepath.config import (
     set_gemini_model,
     get_config_status,
     _get_key_source,
+    # Rate limit tracking
+    get_today_pt,
+    get_current_timestamp,
+    mark_model_rate_limited,
+    is_model_rate_limited,
+    get_available_models,
+    clear_expired_rate_limits,
+    clear_all_rate_limits,
+    FALLBACK_MODELS,
+    RATE_LIMIT_COOLDOWN_SECONDS,
 )
+from datetime import datetime, timezone, timedelta
 
 
 class TestConfig:
@@ -27,7 +38,8 @@ class TestConfig:
         """Test default config values."""
         config = Config()
         assert config.gemini_api_key is None
-        assert config.gemini_model == "gemini-2.5-flash"
+        assert config.gemini_model == "gemini-3-flash"
+        assert config.rate_limited_models == {}
 
     def test_to_dict(self):
         """Test converting config to dict."""
@@ -47,7 +59,8 @@ class TestConfig:
         """Test from_dict with missing keys uses defaults."""
         config = Config.from_dict({})
         assert config.gemini_api_key is None
-        assert config.gemini_model == "gemini-2.5-flash"
+        assert config.gemini_model == "gemini-3-flash"
+        assert config.rate_limited_models == {}
 
 
 class TestLoadConfig:
@@ -231,7 +244,7 @@ class TestGetGeminiModel:
 
         with patch("kubepath.config.CONFIG_FILE", config_file):
             model = get_gemini_model()
-            assert model == "gemini-2.5-flash"
+            assert model == "gemini-3-flash"
 
     def test_get_custom_model(self, tmp_path):
         """Test getting custom model from config."""
@@ -328,3 +341,352 @@ class TestGetKeySource:
         with patch("kubepath.config.CONFIG_FILE", config_file):
             with patch.dict("os.environ", {}, clear=True):
                 assert _get_key_source() is None
+
+
+# ============================================================================
+# Rate Limit Tracking Tests
+# ============================================================================
+
+
+class TestGetTodayPT:
+    """Tests for get_today_pt function."""
+
+    def test_returns_date_string(self):
+        """Test that function returns a date string."""
+        today = get_today_pt()
+        assert isinstance(today, str)
+        # Should be in YYYY-MM-DD format
+        assert len(today) == 10
+        assert today[4] == "-"
+        assert today[7] == "-"
+
+
+class TestGetCurrentTimestamp:
+    """Tests for get_current_timestamp function."""
+
+    def test_returns_iso_format(self):
+        """Test that function returns ISO format timestamp."""
+        ts = get_current_timestamp()
+        assert isinstance(ts, str)
+        # Should be parseable as ISO format
+        parsed = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        assert parsed is not None
+
+    def test_is_recent(self):
+        """Test that timestamp is recent (within 5 seconds)."""
+        ts = get_current_timestamp()
+        parsed = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        now = datetime.now(timezone.utc)
+        diff = abs((now - parsed).total_seconds())
+        assert diff < 5
+
+
+class TestMarkModelRateLimited:
+    """Tests for mark_model_rate_limited function."""
+
+    def test_marks_model_with_timestamp(self, tmp_path):
+        """Test that marking a model saves current timestamp."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+
+        with patch("kubepath.config.CONFIG_DIR", config_dir):
+            with patch("kubepath.config.CONFIG_FILE", config_file):
+                mark_model_rate_limited("gemini-3-flash")
+
+                saved = json.loads(config_file.read_text())
+                assert "gemini-3-flash" in saved["rate_limited_models"]
+                # Should be an ISO timestamp
+                ts = saved["rate_limited_models"]["gemini-3-flash"]
+                assert "T" in ts  # ISO format includes T
+
+    def test_marks_multiple_models(self, tmp_path):
+        """Test marking multiple models."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+
+        with patch("kubepath.config.CONFIG_DIR", config_dir):
+            with patch("kubepath.config.CONFIG_FILE", config_file):
+                mark_model_rate_limited("gemini-3-flash")
+                mark_model_rate_limited("gemini-2.5-flash")
+
+                saved = json.loads(config_file.read_text())
+                assert "gemini-3-flash" in saved["rate_limited_models"]
+                assert "gemini-2.5-flash" in saved["rate_limited_models"]
+
+
+class TestIsModelRateLimited:
+    """Tests for is_model_rate_limited function."""
+
+    def test_returns_true_within_cooldown(self, tmp_path):
+        """Test returns True for model within cooldown period."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+        # Recent timestamp (within cooldown)
+        recent_ts = datetime.now(timezone.utc).isoformat()
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {"gemini-3-flash": recent_ts}
+        }))
+
+        with patch("kubepath.config.CONFIG_FILE", config_file):
+            assert is_model_rate_limited("gemini-3-flash") is True
+
+    def test_returns_false_after_cooldown(self, tmp_path):
+        """Test returns False for model after cooldown period."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+        # Old timestamp (past cooldown)
+        old_ts = (datetime.now(timezone.utc) - timedelta(seconds=RATE_LIMIT_COOLDOWN_SECONDS + 10)).isoformat()
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {"gemini-3-flash": old_ts}
+        }))
+
+        with patch("kubepath.config.CONFIG_FILE", config_file):
+            assert is_model_rate_limited("gemini-3-flash") is False
+
+    def test_returns_false_for_legacy_date_format(self, tmp_path):
+        """Test returns False for old date-only format (past cooldown)."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {"gemini-3-flash": "2020-01-01"}
+        }))
+
+        with patch("kubepath.config.CONFIG_FILE", config_file):
+            assert is_model_rate_limited("gemini-3-flash") is False
+
+    def test_returns_false_for_unknown_model(self, tmp_path):
+        """Test returns False for model not in rate limit list."""
+        config_file = tmp_path / "config.json"
+
+        with patch("kubepath.config.CONFIG_FILE", config_file):
+            assert is_model_rate_limited("unknown-model") is False
+
+    def test_returns_false_for_invalid_timestamp(self, tmp_path):
+        """Test returns False for invalid timestamp format."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {"gemini-3-flash": "invalid-timestamp"}
+        }))
+
+        with patch("kubepath.config.CONFIG_FILE", config_file):
+            assert is_model_rate_limited("gemini-3-flash") is False
+
+
+class TestGetAvailableModels:
+    """Tests for get_available_models function."""
+
+    def test_returns_all_when_none_limited(self, tmp_path):
+        """Test returns all models when none rate-limited."""
+        config_file = tmp_path / "config.json"
+
+        with patch("kubepath.config.CONFIG_FILE", config_file):
+            available = get_available_models()
+            assert available == FALLBACK_MODELS
+
+    def test_excludes_rate_limited_models(self, tmp_path):
+        """Test excludes models within cooldown period."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+        # Recent timestamp (within cooldown)
+        recent_ts = datetime.now(timezone.utc).isoformat()
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {"gemini-3-flash": recent_ts}
+        }))
+
+        with patch("kubepath.config.CONFIG_DIR", config_dir):
+            with patch("kubepath.config.CONFIG_FILE", config_file):
+                available = get_available_models()
+                assert "gemini-3-flash" not in available
+                assert "gemini-2.5-flash" in available
+                assert "gemini-2.5-flash-lite" in available
+
+    def test_returns_empty_when_all_limited(self, tmp_path):
+        """Test returns empty list when all models in cooldown."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+        # Recent timestamp for all models
+        recent_ts = datetime.now(timezone.utc).isoformat()
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {
+                "gemini-3-flash": recent_ts,
+                "gemini-2.5-flash": recent_ts,
+                "gemini-2.5-flash-lite": recent_ts,
+            }
+        }))
+
+        with patch("kubepath.config.CONFIG_DIR", config_dir):
+            with patch("kubepath.config.CONFIG_FILE", config_file):
+                available = get_available_models()
+                assert available == []
+
+    def test_preserves_priority_order(self, tmp_path):
+        """Test that available models are in priority order."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+        recent_ts = datetime.now(timezone.utc).isoformat()
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {"gemini-3-flash": recent_ts}
+        }))
+
+        with patch("kubepath.config.CONFIG_DIR", config_dir):
+            with patch("kubepath.config.CONFIG_FILE", config_file):
+                available = get_available_models()
+                # gemini-2.5-flash should be first (after gemini-3-flash is removed)
+                assert available[0] == "gemini-2.5-flash"
+
+    def test_includes_models_after_cooldown(self, tmp_path):
+        """Test includes models after cooldown expires."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+        # Old timestamp (past cooldown)
+        old_ts = (datetime.now(timezone.utc) - timedelta(seconds=RATE_LIMIT_COOLDOWN_SECONDS + 10)).isoformat()
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {"gemini-3-flash": old_ts}
+        }))
+
+        with patch("kubepath.config.CONFIG_DIR", config_dir):
+            with patch("kubepath.config.CONFIG_FILE", config_file):
+                available = get_available_models()
+                # gemini-3-flash should be available again after cooldown
+                assert "gemini-3-flash" in available
+
+
+class TestClearExpiredRateLimits:
+    """Tests for clear_expired_rate_limits function."""
+
+    def test_removes_expired_timestamps(self, tmp_path):
+        """Test removes rate limits past cooldown period."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+        old_ts = (datetime.now(timezone.utc) - timedelta(seconds=RATE_LIMIT_COOLDOWN_SECONDS + 10)).isoformat()
+        recent_ts = datetime.now(timezone.utc).isoformat()
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {
+                "gemini-3-flash": old_ts,  # Expired
+                "gemini-2.5-flash": recent_ts,  # Still valid
+            }
+        }))
+
+        with patch("kubepath.config.CONFIG_DIR", config_dir):
+            with patch("kubepath.config.CONFIG_FILE", config_file):
+                clear_expired_rate_limits()
+
+                saved = json.loads(config_file.read_text())
+                assert "gemini-3-flash" not in saved["rate_limited_models"]
+                assert "gemini-2.5-flash" in saved["rate_limited_models"]
+
+    def test_removes_legacy_date_format(self, tmp_path):
+        """Test removes old date-only format entries."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+        recent_ts = datetime.now(timezone.utc).isoformat()
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {
+                "gemini-3-flash": "2020-01-01",  # Legacy date format
+                "gemini-2.5-flash": recent_ts,  # Current timestamp
+            }
+        }))
+
+        with patch("kubepath.config.CONFIG_DIR", config_dir):
+            with patch("kubepath.config.CONFIG_FILE", config_file):
+                clear_expired_rate_limits()
+
+                saved = json.loads(config_file.read_text())
+                assert "gemini-3-flash" not in saved["rate_limited_models"]
+                assert "gemini-2.5-flash" in saved["rate_limited_models"]
+
+    def test_no_change_when_all_recent(self, tmp_path):
+        """Test no changes when all rate limits are recent."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+        recent_ts = datetime.now(timezone.utc).isoformat()
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {"gemini-3-flash": recent_ts}
+        }))
+
+        with patch("kubepath.config.CONFIG_DIR", config_dir):
+            with patch("kubepath.config.CONFIG_FILE", config_file):
+                clear_expired_rate_limits()
+
+                saved = json.loads(config_file.read_text())
+                assert "gemini-3-flash" in saved["rate_limited_models"]
+
+
+class TestClearAllRateLimits:
+    """Tests for clear_all_rate_limits function."""
+
+    def test_clears_all_models(self, tmp_path):
+        """Test clears all rate-limited models."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+        recent_ts = datetime.now(timezone.utc).isoformat()
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {
+                "gemini-3-flash": recent_ts,
+                "gemini-2.5-flash": recent_ts,
+            }
+        }))
+
+        with patch("kubepath.config.CONFIG_DIR", config_dir):
+            with patch("kubepath.config.CONFIG_FILE", config_file):
+                clear_all_rate_limits()
+
+                saved = json.loads(config_file.read_text())
+                assert saved["rate_limited_models"] == {}
+
+
+class TestCooldownBehavior:
+    """Tests for RPM cooldown behavior."""
+
+    def test_model_available_after_cooldown(self, tmp_path):
+        """Test that model becomes available after cooldown period."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+
+        # Just past cooldown
+        past_cooldown = (datetime.now(timezone.utc) - timedelta(seconds=RATE_LIMIT_COOLDOWN_SECONDS + 1)).isoformat()
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {"gemini-3-flash": past_cooldown}
+        }))
+
+        with patch("kubepath.config.CONFIG_DIR", config_dir):
+            with patch("kubepath.config.CONFIG_FILE", config_file):
+                # Should not be rate-limited anymore
+                assert is_model_rate_limited("gemini-3-flash") is False
+                # Should be in available models
+                available = get_available_models()
+                assert "gemini-3-flash" in available
+
+    def test_model_blocked_during_cooldown(self, tmp_path):
+        """Test that model is blocked during cooldown period."""
+        config_dir = tmp_path / ".kubepath"
+        config_file = config_dir / "config.json"
+        config_dir.mkdir(parents=True)
+
+        # Half the cooldown period ago
+        during_cooldown = (datetime.now(timezone.utc) - timedelta(seconds=RATE_LIMIT_COOLDOWN_SECONDS // 2)).isoformat()
+        config_file.write_text(json.dumps({
+            "rate_limited_models": {"gemini-3-flash": during_cooldown}
+        }))
+
+        with patch("kubepath.config.CONFIG_DIR", config_dir):
+            with patch("kubepath.config.CONFIG_FILE", config_file):
+                # Should still be rate-limited
+                assert is_model_rate_limited("gemini-3-flash") is True
+                # Should not be in available models
+                available = get_available_models()
+                assert "gemini-3-flash" not in available

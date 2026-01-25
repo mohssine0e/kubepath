@@ -4,7 +4,13 @@ import os
 from dataclasses import dataclass
 from typing import List, Optional
 
-from kubepath.config import get_gemini_api_key, get_gemini_model
+from kubepath.config import (
+    get_gemini_api_key,
+    get_gemini_model,
+    get_available_models,
+    mark_model_rate_limited,
+    FALLBACK_MODELS,
+)
 
 # Conditional import for when google-generativeai is not installed
 try:
@@ -42,8 +48,8 @@ class GeminiClient:
             )
     """
 
-    # Recommended model for debugging assistance
-    DEFAULT_MODEL = "gemini-2.5-flash"
+    # Recommended model for debugging assistance (best model first)
+    DEFAULT_MODEL = "gemini-3-flash"
 
     def __init__(self, api_key: Optional[str] = None):
         """Initialize Gemini client.
@@ -54,7 +60,80 @@ class GeminiClient:
         self.api_key = api_key or get_gemini_api_key()
         self._configured = False
         self._model = None
-        self._model_name = get_gemini_model() or self.DEFAULT_MODEL
+        self._model_name = self._get_available_model()
+        self._fallback_message: Optional[str] = None  # Message to show user
+
+    def _get_available_model(self) -> str:
+        """Get the highest priority model that's not rate-limited.
+
+        Returns:
+            Model name string.
+        """
+        available = get_available_models()
+        if available:
+            return available[0]
+        # All models exhausted, return last one (will fail but with proper error)
+        return FALLBACK_MODELS[-1] if FALLBACK_MODELS else self.DEFAULT_MODEL
+
+    def _is_rate_limit_error(self, error: Exception) -> bool:
+        """Check if an exception indicates a rate limit error.
+
+        Args:
+            error: The exception to check.
+
+        Returns:
+            True if this is a rate limit error.
+        """
+        msg = str(error).lower()
+        return (
+            "429" in msg
+            or "resource_exhausted" in msg
+            or "quota" in msg
+            or "rate" in msg and "limit" in msg
+        )
+
+    def _handle_rate_limit(self) -> bool:
+        """Handle rate limit by marking current model and switching to fallback.
+
+        Returns:
+            True if a fallback model is available, False if all exhausted.
+        """
+        # Mark current model as rate-limited
+        mark_model_rate_limited(self._model_name)
+
+        # Get remaining available models
+        available = get_available_models()
+        if available:
+            old_model = self._model_name
+            self._model_name = available[0]
+            self._configured = False  # Force reconfiguration with new model
+            self._fallback_message = (
+                f"Model {old_model} rate-limited. Switching to {self._model_name}..."
+            )
+            return True
+
+        self._fallback_message = "AI assistance unavailable (daily limit reached). Try again tomorrow!"
+        return False
+
+    @property
+    def fallback_message(self) -> Optional[str]:
+        """Get the last fallback message (for UI display).
+
+        Returns:
+            Message string or None.
+        """
+        msg = self._fallback_message
+        self._fallback_message = None  # Clear after reading
+        return msg
+
+    @property
+    def current_model(self) -> str:
+        """Get the current model name.
+
+        Returns:
+            Model name string.
+        """
+        return self._model_name
 
     @property
     def is_available(self) -> bool:
@@ -144,7 +223,13 @@ class GeminiClient:
             if response and response.text:
                 return self._parse_hint_response(response.text)
             return None
-        except Exception:
+        except Exception as e:
+            if self._is_rate_limit_error(e):
+                if self._handle_rate_limit():
+                    # Retry with fallback model
+                    return self.get_debugging_hint(
+                        scenario_description, manifest, command_history, current_error
+                    )
             return None
 
     def _build_debugging_prompt(
@@ -262,7 +347,11 @@ Be educational and encouraging. Don't give the exact fix, just explain the probl
             if response and response.text:
                 return response.text.strip()[:500]
             return None
-        except Exception:
+        except Exception as e:
+            if self._is_rate_limit_error(e):
+                if self._handle_rate_limit():
+                    # Retry with fallback model
+                    return self.analyze_error(error_output, resource_type)
             return None
 
     def answer_question(
@@ -312,7 +401,13 @@ Provide your answer directly without any prefix or formatting."""
             if response and response.text:
                 return response.text.strip()[:500]
             return None
-        except Exception:
+        except Exception as e:
+            if self._is_rate_limit_error(e):
+                if self._handle_rate_limit():
+                    # Retry with fallback model
+                    return self.answer_question(
+                        context_title, context_content, learner_question, section_type
+                    )
             return None
 
 

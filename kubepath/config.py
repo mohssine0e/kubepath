@@ -3,13 +3,24 @@
 import json
 import os
 from dataclasses import dataclass, field
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 
 # Default config directory
 CONFIG_DIR = Path.home() / ".kubepath"
 CONFIG_FILE = CONFIG_DIR / "config.json"
+
+# Gemini models in priority order (best first)
+FALLBACK_MODELS = [
+    "gemini-3-flash",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+]
+
+# Cooldown period in seconds before retrying a rate-limited model (for RPM limits)
+RATE_LIMIT_COOLDOWN_SECONDS = 70  # Slightly more than 1 minute for RPM reset
 
 
 @dataclass
@@ -17,13 +28,16 @@ class Config:
     """Configuration settings for kubepath."""
 
     gemini_api_key: Optional[str] = None
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3-flash"  # Updated default to best model
+    rate_limited_models: Dict[str, str] = field(default_factory=dict)
+    # Format: {"gemini-2.5-flash": "2026-01-25T10:30:00+00:00"}  # ISO timestamp when rate limited
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert config to dictionary."""
         return {
             "gemini_api_key": self.gemini_api_key,
             "gemini_model": self.gemini_model,
+            "rate_limited_models": self.rate_limited_models,
         }
 
     @classmethod
@@ -31,7 +45,8 @@ class Config:
         """Create config from dictionary."""
         return cls(
             gemini_api_key=data.get("gemini_api_key"),
-            gemini_model=data.get("gemini_model", "gemini-2.5-flash"),
+            gemini_model=data.get("gemini_model", "gemini-3-flash"),
+            rate_limited_models=data.get("rate_limited_models", {}),
         )
 
 
@@ -185,3 +200,136 @@ def _get_key_source() -> Optional[str]:
     if os.getenv("GOOGLE_API_KEY"):
         return "GOOGLE_API_KEY"
     return None
+
+
+# ============================================================================
+# Rate Limit Tracking Functions
+# ============================================================================
+
+
+def get_current_timestamp() -> str:
+    """Get current UTC timestamp in ISO format.
+
+    Returns:
+        ISO timestamp string.
+    """
+    return datetime.now(timezone.utc).isoformat()
+
+
+def get_today_pt() -> str:
+    """Get today's date in Pacific Time (when Gemini RPD resets).
+
+    Returns:
+        Date string in YYYY-MM-DD format.
+    """
+    # Pacific Time is UTC-8 (or UTC-7 during DST)
+    # Using UTC-8 as a conservative estimate
+    pt_offset = timedelta(hours=-8)
+    pt_time = datetime.now(timezone.utc) + pt_offset
+    return pt_time.strftime("%Y-%m-%d")
+
+
+def mark_model_rate_limited(model: str) -> None:
+    """Mark a model as rate-limited with current timestamp.
+
+    The model will be unavailable until the cooldown period passes (for RPM)
+    or until the next day (for RPD).
+
+    Args:
+        model: The model name to mark as rate-limited.
+    """
+    config = load_config()
+    config.rate_limited_models[model] = get_current_timestamp()
+    save_config(config)
+
+
+def is_model_rate_limited(model: str) -> bool:
+    """Check if a model is still in cooldown period.
+
+    A model is considered rate-limited if it was marked within the
+    cooldown period (handles RPM limits) AND is from today (handles RPD).
+
+    Args:
+        model: The model name to check.
+
+    Returns:
+        True if the model is still rate-limited.
+    """
+    config = load_config()
+    limited_timestamp = config.rate_limited_models.get(model)
+    if not limited_timestamp:
+        return False
+
+    try:
+        # Parse the timestamp
+        if "T" in limited_timestamp:
+            # ISO format timestamp
+            limited_time = datetime.fromisoformat(limited_timestamp.replace("Z", "+00:00"))
+        else:
+            # Legacy date format (YYYY-MM-DD) - treat as start of day PT
+            pt_offset = timedelta(hours=-8)
+            limited_time = datetime.strptime(limited_timestamp, "%Y-%m-%d").replace(
+                tzinfo=timezone.utc
+            ) - pt_offset
+
+        now = datetime.now(timezone.utc)
+        elapsed = (now - limited_time).total_seconds()
+
+        # Model is rate-limited if still within cooldown period
+        return elapsed < RATE_LIMIT_COOLDOWN_SECONDS
+
+    except (ValueError, TypeError):
+        # Invalid timestamp format, consider not limited
+        return False
+
+
+def get_available_models() -> List[str]:
+    """Get models that are not rate-limited, in priority order.
+
+    Models become available again after the cooldown period passes,
+    allowing retry for RPM limits while cycling through models.
+
+    Returns:
+        List of available model names, best first.
+    """
+    # Clean up expired rate limits first
+    clear_expired_rate_limits()
+
+    return [model for model in FALLBACK_MODELS if not is_model_rate_limited(model)]
+
+
+def clear_expired_rate_limits() -> None:
+    """Clear rate limits that have passed the cooldown period."""
+    config = load_config()
+    now = datetime.now(timezone.utc)
+
+    # Find models with expired rate limits
+    expired = []
+    for model, timestamp in config.rate_limited_models.items():
+        try:
+            if "T" in timestamp:
+                limited_time = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+            else:
+                # Legacy date format
+                pt_offset = timedelta(hours=-8)
+                limited_time = datetime.strptime(timestamp, "%Y-%m-%d").replace(
+                    tzinfo=timezone.utc
+                ) - pt_offset
+
+            elapsed = (now - limited_time).total_seconds()
+            if elapsed >= RATE_LIMIT_COOLDOWN_SECONDS:
+                expired.append(model)
+        except (ValueError, TypeError):
+            expired.append(model)
+
+    if expired:
+        for model in expired:
+            del config.rate_limited_models[model]
+        save_config(config)
+
+
+def clear_all_rate_limits() -> None:
+    """Clear all rate limits (useful for testing)."""
+    config = load_config()
+    config.rate_limited_models = {}
+    save_config(config)

@@ -5,6 +5,8 @@ from kubepath.content.loader import (
     get_available_chapters,
     load_modules,
     get_chapter_titles,
+    get_chapter_content_counts,
+    get_all_chapter_content_counts,
     ChapterNotFoundError,
     ChapterValidationError,
 )
@@ -31,6 +33,15 @@ from kubepath.content.renderer import (
     render_scenario_hint,
     render_scenario_navigation_help,
     render_scenario_result,
+    render_quiz_header,
+    render_quiz_question,
+    render_quiz_input_prompt,
+    render_quiz_result,
+    render_quiz_summary,
+    render_quiz_navigation_help,
+    format_time_remaining,
+    render_course_progress,
+    render_chapter_progress,
 )
 
 __all__ = [
@@ -38,6 +49,8 @@ __all__ = [
     "get_available_chapters",
     "load_modules",
     "get_chapter_titles",
+    "get_chapter_content_counts",
+    "get_all_chapter_content_counts",
     "ChapterNotFoundError",
     "ChapterValidationError",
     "render_concepts",
@@ -62,4 +75,13 @@ __all__ = [
     "render_scenario_hint",
     "render_scenario_navigation_help",
     "render_scenario_result",
+    "render_quiz_header",
+    "render_quiz_question",
+    "render_quiz_input_prompt",
+    "render_quiz_result",
+    "render_quiz_summary",
+    "render_quiz_navigation_help",
+    "format_time_remaining",
+    "render_course_progress",
+    "render_chapter_progress",
 ]

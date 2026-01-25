@@ -8,6 +8,8 @@ from kubepath.content import (
     get_available_chapters,
     load_modules,
     get_chapter_titles,
+    get_chapter_content_counts,
+    get_all_chapter_content_counts,
     ChapterNotFoundError,
     ChapterValidationError,
     render_concept,
@@ -31,6 +33,13 @@ from kubepath.content import (
     render_scenario_hint,
     render_scenario_navigation_help,
     render_scenario_result,
+    render_quiz_header,
+    render_quiz_question,
+    render_quiz_result,
+    render_quiz_summary,
+    render_quiz_navigation_help,
+    render_course_progress,
+    render_chapter_progress,
 )
 from kubepath.utils import (
     get_current_concept,
@@ -44,6 +53,13 @@ from kubepath.utils import (
     save_scenario_state,
     load_scenario_state,
     clear_scenario_state,
+    save_quiz_state,
+    load_quiz_state,
+    clear_quiz_state,
+    get_course_progress,
+    get_chapter_progress,
+    estimate_course_time_remaining,
+    estimate_chapter_time_remaining,
 )
 from kubepath.k8s import (
     detect_os,
@@ -57,6 +73,7 @@ from kubepath.k8s import (
     validate_output,
 )
 from kubepath.scenarios import create_scenario_engine
+from kubepath.quiz import QuizEngine
 from kubepath.config import (
     get_config_status,
     set_gemini_api_key,
@@ -164,6 +181,20 @@ def show_main_menu() -> tuple[str, int | None]:
         chapters = get_available_chapters()
         session = get_active_session()
         chapter_titles = get_chapter_titles()
+
+        # Show course progress bar
+        total_chapters = len(chapters)
+        if total_chapters > 0:
+            course_progress = get_course_progress(total_chapters)
+            all_content = get_all_chapter_content_counts()
+            time_remaining = estimate_course_time_remaining(all_content)
+            render_course_progress(
+                course_progress["completed_chapters"],
+                course_progress["total_chapters"],
+                time_remaining,
+                console,
+            )
+            console.print()
 
         render_main_menu(chapters, session, chapter_titles, console)
         console.print()
@@ -329,11 +360,25 @@ def interactive_concepts(
     # Set active session
     set_active_session(chapter_num, "concepts")
 
+    # Get content counts for time estimation
+    content_counts = get_chapter_content_counts(chapter_num)
+
     while True:
         # Clear screen for clean display
         console.clear()
         print_banner()
         render_chapter_header(chapter_meta, console)
+
+        # Show chapter progress bar
+        chapter_progress = get_chapter_progress(chapter_num)
+        time_remaining = estimate_chapter_time_remaining(
+            chapter_num, content_counts, chapter_progress["current_section"]
+        )
+        render_chapter_progress(
+            chapter_progress["current_section"],
+            time_remaining,
+            console,
+        )
 
         # Render current concept (1-based for display)
         render_concept(concepts[current_index], current_index + 1, total, console)
@@ -489,10 +534,25 @@ def interactive_practice(
     # Set active session
     set_active_session(chapter_num, "practice")
 
+    # Get content counts for time estimation
+    content_counts = get_chapter_content_counts(chapter_num)
+
     while True:
         console.clear()
         print_banner()
         render_chapter_header(chapter_meta, console)
+
+        # Show chapter progress bar
+        chapter_progress = get_chapter_progress(chapter_num)
+        time_remaining = estimate_chapter_time_remaining(
+            chapter_num, content_counts, chapter_progress["current_section"]
+        )
+        render_chapter_progress(
+            chapter_progress["current_section"],
+            time_remaining,
+            console,
+        )
+
         console.print("[info]Command Practice[/info]\n")
 
         practice = practices[current_index]
@@ -754,10 +814,25 @@ def interactive_scenarios(
     # Set active session
     set_active_session(chapter_num, "scenarios")
 
+    # Get content counts for time estimation
+    content_counts = get_chapter_content_counts(chapter_num)
+
     while current_index < total:
         console.clear()
         print_banner()
         render_chapter_header(chapter_meta, console)
+
+        # Show chapter progress bar
+        chapter_progress = get_chapter_progress(chapter_num)
+        time_remaining = estimate_chapter_time_remaining(
+            chapter_num, content_counts, chapter_progress["current_section"]
+        )
+        render_chapter_progress(
+            chapter_progress["current_section"],
+            time_remaining,
+            console,
+        )
+
         console.print("[info]Debugging Scenarios[/info]\n")
 
         scenario = scenarios[current_index]
@@ -986,8 +1061,222 @@ def interactive_scenarios(
     return "completed"
 
 
+def interactive_quiz(
+    chapter_num: int,
+    quiz_data: dict,
+    chapter_meta: dict,
+) -> str:
+    """Run interactive quiz with unlimited retries and AI help.
+
+    Args:
+        chapter_num: The chapter number.
+        quiz_data: Quiz dictionary from chapter YAML.
+        chapter_meta: Chapter metadata dictionary.
+
+    Returns:
+        - "completed": User completed the quiz
+        - "quit": User quit
+    """
+    console = get_console()
+
+    # Create quiz engine
+    gemini = GeminiClient() if GEMINI_AVAILABLE and is_gemini_configured() else None
+    engine = QuizEngine(chapter_num, quiz_data, gemini_client=gemini)
+
+    # Load saved state if resuming
+    saved_state = load_quiz_state(chapter_num)
+    if saved_state:
+        engine.restore_state(saved_state)
+        console.print("[info]Resuming quiz from where you left off.[/info]")
+        input("\nPress Enter to continue...")
+
+    # Prepare questions (80% current + 20% error bank)
+    engine.prepare_questions(error_bank_percent=20)
+
+    # Set active session
+    set_active_session(chapter_num, "quiz")
+
+    # Get content counts for time estimation
+    content_counts = get_chapter_content_counts(chapter_num)
+
+    # Quiz header
+    total_questions = len(engine.questions)
+    passing_score = engine.passing_score
+
+    while not engine.is_complete():
+        console.clear()
+        print_banner()
+        render_chapter_header(chapter_meta, console)
+
+        # Show chapter progress bar
+        chapter_progress = get_chapter_progress(chapter_num)
+        time_remaining = estimate_chapter_time_remaining(
+            chapter_num, content_counts, chapter_progress["current_section"]
+        )
+        render_chapter_progress(
+            chapter_progress["current_section"],
+            time_remaining,
+            console,
+        )
+
+        # Show quiz header
+        render_quiz_header(passing_score, total_questions, console)
+
+        # Get current question
+        question = engine.get_current_question()
+        if not question:
+            break
+
+        # Render question
+        render_quiz_question(
+            question,
+            engine.current_index + 1,
+            total_questions,
+            console,
+        )
+
+        # Show status
+        console.print()
+        status_parts = [
+            f"[hint]Score: {engine.total_points} pts[/hint]",
+        ]
+        if engine.hints_used > 0:
+            status_parts.append(f"[warning]AI Hints: {engine.hints_used} (-{engine.hints_used * engine.ai_hint_penalty} pts)[/warning]")
+        console.print("  ".join(status_parts))
+
+        # Navigation help
+        render_quiz_navigation_help(console)
+
+        # Get input
+        q_type = question.get("type", "multiple_choice")
+        if q_type in ("multiple_choice", "true_false"):
+            console.print("[info]Enter your answer (A, B, C, D):[/info]")
+        elif q_type == "command_challenge":
+            console.print("[info]Enter your command:[/info]")
+        elif q_type == "fill_yaml":
+            console.print("[info]Enter the value to fill in:[/info]")
+
+        answer = input("> ").strip()
+
+        # Handle special inputs
+        if answer.lower() in ("q", "quit", "exit"):
+            # Save state before quitting
+            state = engine.get_state_for_persistence()
+            save_quiz_state(
+                chapter_num,
+                state["current_index"],
+                state["answers"],
+                state["total_points"],
+                state["hints_used"],
+            )
+            console.print(f"\n[info]Quiz progress saved. Resume anytime.[/info]")
+            return "quit"
+
+        if answer.lower() in ("s", "skip"):
+            # Skip question - 0 points, add to error bank
+            engine.skip_question()
+            console.print("\n[hint]Question skipped (0 points). Added to review list.[/hint]")
+            input("\nPress Enter to continue...")
+            continue
+
+        if answer == "?":
+            # AI hint
+            if not GEMINI_AVAILABLE:
+                console.print()
+                console.print("[warning]AI hints require google-generativeai package.[/warning]")
+                console.print("[hint]Install: pip install google-generativeai[/hint]")
+                input("\nPress Enter to continue...")
+                continue
+
+            if not is_gemini_configured():
+                if not prompt_gemini_setup():
+                    continue
+                # Recreate gemini client after setup
+                engine.gemini = GeminiClient()
+
+            console.print()
+            console.print("[hint]Getting AI hint...[/hint]")
+            hint = engine.get_ai_hint(question)
+            if hint:
+                console.print()
+                console.print(f"[info]🤖 AI Hint (-{engine.ai_hint_penalty} pts):[/info]")
+                console.print()
+                console.print(f"   {hint}")
+            else:
+                console.print("[warning]Could not get AI hint. Try again later.[/warning]")
+
+            input("\nPress Enter to continue...")
+            continue
+
+        if not answer:
+            continue  # Empty input, redraw
+
+        # Check answer
+        result = engine.check_answer(answer)
+        console.print()
+        render_quiz_result(
+            result.correct,
+            result.explanation,
+            result.points_earned,
+            console,
+        )
+
+        if not result.correct:
+            # Wrong answer - can retry unlimited times
+            # Record wrong answer to error bank (first wrong attempt only)
+            if engine.current_index not in engine.answers:
+                engine.record_wrong_answer(answer)
+
+            console.print()
+            console.print("[hint]Try again, press [?] for AI hint, or [s] to skip[/hint]")
+            input("\nPress Enter to try again...")
+        else:
+            # Correct - move to next question
+            input("\nPress Enter to continue...")
+            engine.advance()
+
+        # Save progress after each action
+        state = engine.get_state_for_persistence()
+        save_quiz_state(
+            chapter_num,
+            state["current_index"],
+            state["answers"],
+            state["total_points"],
+            state["hints_used"],
+        )
+
+    # Quiz complete
+    console.clear()
+    print_banner()
+    render_chapter_header(chapter_meta, console)
+
+    summary = engine.get_summary()
+    render_quiz_summary(
+        score=summary["score"],
+        max_score=summary["max_score"],
+        correct_count=summary["correct"],
+        total_questions=summary["total"],
+        passed=summary["passed"],
+        passing_score=passing_score,
+        console=console,
+    )
+
+    # Show additional stats
+    console.print()
+    if summary["hints_used"] > 0:
+        console.print(f"[hint]AI Hints used: {summary['hints_used']} (-{summary['hint_penalty_total']} pts)[/hint]")
+    if summary["error_bank_questions"] > 0:
+        console.print(f"[hint]Review questions included: {summary['error_bank_questions']}[/hint]")
+
+    # Clear quiz state
+    clear_quiz_state(chapter_num)
+
+    input("\nPress Enter to continue...")
+    return "completed"
+
+
 def run_chapter(chapter_num: int, start_section: str | None = None):
-    """Run full chapter flow: concepts → practice → scenarios.
+    """Run full chapter flow: concepts → practice → scenarios → quiz.
 
     Args:
         chapter_num: Chapter number to run.
@@ -1084,8 +1373,8 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
             scenarios = chapter_data.get("scenarios", [])
 
             if not scenarios:
-                # No scenarios, go to completed
-                section = "completed"
+                # No scenarios, go to quiz
+                section = "quiz"
                 continue
 
             # Transition to scenarios
@@ -1096,8 +1385,8 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
 
             # Check K8s environment before scenarios
             if not check_k8s_environment_interactive():
-                # User skipped scenarios
-                section = "completed"
+                # User skipped scenarios - go to quiz
+                section = "quiz"
                 continue
 
             result = interactive_scenarios(
@@ -1110,6 +1399,35 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 return
             elif result == "completed":
                 mark_section_completed(chapter_num, "scenarios")
+                section = "quiz"
+
+        elif section == "quiz":
+            quiz_data = chapter_data.get("quiz", {})
+
+            if not quiz_data or not quiz_data.get("questions"):
+                # No quiz, go directly to completed
+                mark_section_completed(chapter_num, "quiz")
+                section = "completed"
+                continue
+
+            # Transition to quiz
+            console.clear()
+            print_banner()
+            render_section_transition("scenarios", "quiz", chapter_meta, console)
+            console.print()
+            console.print("[hint]Press Enter to start the quiz...[/hint]")
+            input()
+
+            result = interactive_quiz(
+                chapter_num=chapter_num,
+                quiz_data=quiz_data,
+                chapter_meta=chapter_meta,
+            )
+
+            if result == "quit":
+                return
+            elif result == "completed":
+                mark_section_completed(chapter_num, "quiz")
                 section = "completed"
 
         elif section == "completed":
