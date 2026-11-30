@@ -133,6 +133,7 @@ For `command_output`, `expected_equals` requires the entire trimmed output to ma
 targeted JSONPath result such as a Service endpoint address.
 `expected_not_equals` requires a non-empty value different from the original,
 for cases where several valid values can solve the task.
+`expected_min_int` requires a numeric JSONPath result at or above a threshold.
 Use a positive expectation for a scenario solution. A command that only exits
 successfully does not prove the learner fixed the problem.
 
@@ -183,6 +184,26 @@ scenarios:
 | Pending | Resource limits too high | Reduce requests/limits |
 | CreateContainerError | Missing ConfigMap/Secret | Create the missing resource |
 | Service no endpoints | Selector mismatch | Fix label selectors |
+
+### Scenario setup and evidence checks
+
+`solution_validation` accepts `all_of` or `any_of` with a `checks` list.
+`command_output` should specify a positive outcome such as `expected_equals`,
+`expected_contains`, `expected_nonempty`, or `expected_min_int`; a command that
+only exits successfully is not evidence that the task was solved.
+
+For diagnosis tasks, `history_output` requires a successful learner command
+whose tokens begin with `command_prefix` and whose output contains
+`expected_contains`. `history_command` requires a successful learner command
+with the given prefix; combine it with a cluster-state check when the command
+changes a resource. Shell operators in the learner command do not count as
+diagnostic evidence.
+
+`cleanup_resources` lists learner-created resources by `kind` and `name` so
+scenario cleanup can remove them. Kubepath refuses to start when one of these
+names already exists. Chapter 32 also uses `helm_setup` with a `release` name
+and ordered `images` list. It installs the bundled local chart, creating one
+revision per image, and uninstalls the release during cleanup.
 
 ---
 

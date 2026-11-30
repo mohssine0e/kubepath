@@ -294,56 +294,68 @@ scenarios:
   - id: "scenario-01"
     title: "Helm Release Not Working"
     description: |
-      A Helm release was installed but the pods aren't running:
-
-      ```
-      $ helm list
-      NAME       NAMESPACE  STATUS    CHART
-      my-app     default    deployed  nginx-1.0.0
-
-      $ kubectl get pods
-      NAME                    READY   STATUS            RESTARTS
-      my-app-nginx-xxx        0/1     ImagePullBackOff  0
-      ```
-
-      Your mission: Fix the release configuration!
-    manifest: |
-      # This scenario requires helm to be installed
-      # The issue is typically wrong image values
+      Kubepath installs a local chart as release kubepath-helm-32a with an
+      invalid nginx image tag. The Deployment cannot become ready. Inspect
+      the release values and workload, then use helm upgrade with the local
+      chart path printed at scenario start to set image=nginx:stable. Wait
+      for the Deployment to become ready. This chart needs no remote repo.
+    manifest: ""
+    helm_setup:
+      release: kubepath-helm-32a
+      images:
+        - nginx:kubepath-invalid-tag
     hints:
-      - "Check what values were used: helm get values my-app"
-      - "The image might be wrong - check the ImagePullBackOff reason"
-      - "Upgrade with correct values: helm upgrade my-app chart --set image.tag=latest"
+      - "Inspect helm get values kubepath-helm-32a and kubectl describe deployment kubepath-helm-32a"
+      - "The installed chart uses the image value directly"
+      - "Run helm upgrade kubepath-helm-32a <printed-chart-path> --set-string image=nginx:stable"
     solution_validation:
-      type: "command_output"
-      command: "helm list 2>/dev/null || echo 'helm checked'"
-      expected_contains: ""
+      type: "all_of"
+      checks:
+        - type: "history_command"
+          command_prefix: "helm upgrade kubepath-helm-32a"
+        - type: "command_output"
+          command: "helm get manifest kubepath-helm-32a"
+          expected_contains: "nginx:stable"
+        - type: "command_output"
+          command: "kubectl get deployment kubepath-helm-32a -o jsonpath='{.spec.template.spec.containers[0].image}'"
+          expected_equals: "nginx:stable"
+        - type: "resource_state"
+          resource: "deployment/kubepath-helm-32a"
+          state: "Ready"
     points: 25
     hint_penalty: 5
 
   - id: "scenario-02"
     title: "Rollback Helm Release"
     description: |
-      A Helm upgrade broke the application. You need to rollback:
-
-      ```
-      $ helm history my-app
-      REVISION  STATUS      DESCRIPTION
-      1         superseded  Install complete
-      2         deployed    Upgrade complete
-      ```
-
-      Your mission: Rollback to the working revision!
-    manifest: |
-      # This scenario requires helm to be installed
+      Kubepath installs release kubepath-helm-32b with nginx:stable at
+      revision 1, then upgrades it to an invalid image at revision 2.
+      Inspect helm history and helm get manifest. Roll back to revision 1,
+      then verify that the chart image and Deployment are healthy again.
+    manifest: ""
+    helm_setup:
+      release: kubepath-helm-32b
+      images:
+        - nginx:stable
+        - nginx:kubepath-invalid-tag
     hints:
       - "Use helm rollback to go back to a previous revision"
-      - "Check history first: helm history my-app"
-      - "Rollback: helm rollback my-app 1"
+      - "Check history first: helm history kubepath-helm-32b"
+      - "Rollback: helm rollback kubepath-helm-32b 1"
     solution_validation:
-      type: "command_output"
-      command: "helm list 2>/dev/null || echo 'rollback checked'"
-      expected_contains: ""
+      type: "all_of"
+      checks:
+        - type: "history_command"
+          command_prefix: "helm rollback kubepath-helm-32b 1"
+        - type: "command_output"
+          command: "helm get manifest kubepath-helm-32b"
+          expected_contains: "nginx:stable"
+        - type: "command_output"
+          command: "kubectl get deployment kubepath-helm-32b -o jsonpath='{.spec.template.spec.containers[0].image}'"
+          expected_equals: "nginx:stable"
+        - type: "resource_state"
+          resource: "deployment/kubepath-helm-32b"
+          state: "Ready"
     points: 25
     hint_penalty: 5
 

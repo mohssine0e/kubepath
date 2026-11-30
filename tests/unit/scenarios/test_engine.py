@@ -16,6 +16,72 @@ from kubepath.k8s.validator import ValidationResult
 from kubepath.ai.gemini import GeminiHint
 
 
+def test_history_check_requires_successful_diagnostic_command(scenario_no_manifest):
+    scenario_no_manifest["solution_validation"] = {
+        "type": "history_output",
+        "command_prefix": "kubectl logs crashing-pod",
+        "expected_contains": "ERROR: Config file not found!",
+    }
+    engine = ScenarioEngine()
+    assert engine.start_scenario(scenario_no_manifest).success
+    assert not engine.validate_solution().success
+    history = engine.current_context.command_history
+    history.add("echo 'ERROR: Config file not found!'", ValidationResult(True, "ok", "ERROR: Config file not found!"))
+    assert not engine.validate_solution().success
+    history.add("kubectl logs crashing-pod", ValidationResult(False, "failed", "ERROR: Config file not found!"))
+    assert not engine.validate_solution().success
+    history.add("kubectl logs crashing-pod", ValidationResult(True, "ok", "ERROR: Config file not found!"))
+    assert engine.validate_solution().success
+
+
+def test_learner_created_resource_is_tracked_only_when_name_is_free(scenario_no_manifest):
+    scenario_no_manifest["cleanup_resources"] = [{"kind": "Pod", "name": "new-pod"}]
+    engine = ScenarioEngine()
+    with patch("kubepath.scenarios.engine.validate_resource_exists", return_value=ValidationResult(True, "exists")):
+        assert not engine.start_scenario(scenario_no_manifest).success
+    assert not engine.current_context.cleanup_manager.has_resources
+    with patch("kubepath.scenarios.engine.validate_resource_exists", return_value=ValidationResult(False, "missing")):
+        assert engine.start_scenario(scenario_no_manifest).success
+    assert engine.current_context.cleanup_manager.get_active_resources() == [
+        DeployedResource(kind="Pod", name="new-pod")
+    ]
+
+
+def test_helm_fixture_creates_revisions_and_uninstalls(scenario_no_manifest):
+    scenario_no_manifest["helm_setup"] = {
+        "release": "kubepath-helm-32b",
+        "images": ["nginx:stable", "nginx:kubepath-invalid-tag"],
+    }
+    responses = [
+        MagicMock(returncode=1, stderr="not found"),
+        MagicMock(returncode=0, stderr=""),
+        MagicMock(returncode=0, stderr=""),
+        MagicMock(returncode=0, stderr=""),
+    ]
+    engine = ScenarioEngine()
+    with patch("kubepath.scenarios.engine.subprocess.run", side_effect=responses) as run:
+        result = engine.start_scenario(scenario_no_manifest)
+        assert result.success
+        assert "helm-nginx" in result.message
+        assert run.call_args_list[1].args[0][1] == "install"
+        assert run.call_args_list[2].args[0][1] == "upgrade"
+        assert engine.cleanup()
+        assert run.call_args_list[3].args[0][1] == "uninstall"
+
+
+def test_helm_fixture_refuses_existing_release(scenario_no_manifest):
+    scenario_no_manifest["helm_setup"] = {
+        "release": "kubepath-helm-32a",
+        "images": ["nginx:kubepath-invalid-tag"],
+    }
+    engine = ScenarioEngine()
+    with patch("kubepath.scenarios.engine.subprocess.run", return_value=MagicMock(returncode=0)) as run:
+        result = engine.start_scenario(scenario_no_manifest)
+    assert not result.success
+    assert "already exists" in result.message
+    assert run.call_count == 1
+
+
 # Test fixtures
 @pytest.fixture
 def sample_scenario():

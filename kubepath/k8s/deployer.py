@@ -255,7 +255,9 @@ def delete_resources(
     messages = []
     outputs = []
 
-    for resource in resources:
+    # Delete dependents before their storage and API definitions. Manifests
+    # are normally applied in dependency order, so cleanup reverses it.
+    for resource in reversed(resources):
         result = delete_resource(resource, timeout=timeout, force=force)
         if not result.success:
             all_success = False

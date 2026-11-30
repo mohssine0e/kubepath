@@ -11,9 +11,9 @@ concepts:
       **The Software Version Analogy**
 
       Think of API versions like iOS versions:
-      - **Alpha (v1alpha1)**: Beta testing - might crash, features may change
-      - **Beta (v1beta1)**: Public beta - mostly stable, still evolving
-      - **Stable (v1)**: App Store release - reliable, long-term support
+      - **Alpha (v1alpha1)**: Experimental; may change or disappear
+      - **Beta (v1beta1)**: More tested, but still may change
+      - **Stable (v1)**: Supported API contract within the major release
 
       **API Version Lifecycle:**
 
@@ -28,20 +28,16 @@ concepts:
       │   └─────────┘     └─────────┘     └─────────┘                  │
       │                                                                 │
       │   Alpha:                                                        │
-      │   - Disabled by default                                         │
-      │   - May be buggy                                                │
-      │   - Can be removed without notice                               │
+      │   - May change or be removed without notice                    │
       │                                                                 │
       │   Beta:                                                         │
-      │   - Enabled by default                                          │
-      │   - Well tested                                                 │
+      │   - Availability depends on the API and cluster version        │
       │   - Schema may change                                           │
-      │   - Deprecation: 9 months notice                                │
+      │   - Check the documented deprecation policy                    │
       │                                                                 │
       │   Stable (GA):                                                  │
-      │   - Fully supported                                             │
-      │   - Rarely changes                                              │
-      │   - Deprecation: 12 months notice                               │
+      │   - Supported API contract                                      │
+      │   - GA versions are retained within a major Kubernetes version │
       └─────────────────────────────────────────────────────────────────┘
       ```
 
@@ -297,63 +293,61 @@ scenarios:
       "Deployment" in version "extensions/v1beta1"
       ```
 
-      Your mission: Update the manifest to use the correct API version!
-    manifest: |
-      apiVersion: extensions/v1beta1
-      kind: Deployment
-      metadata:
+      The rejected manifest has apiVersion extensions/v1beta1, kind Deployment,
+      metadata.name old-api-deploy, and an nginx container. Kubernetes cannot
+      install that obsolete API version, so this scenario starts with no
+      Deployment. Write and apply a corrected apps/v1 Deployment named
+      old-api-deploy. Give its Pod template the label app=oldapi and use a
+      matching spec.selector.matchLabels.
+    manifest: "" # Invalid API cannot be installed as a starter resource.
+    cleanup_resources:
+      - kind: Deployment
         name: old-api-deploy
-      spec:
-        replicas: 1
-        template:
-          metadata:
-            labels:
-              app: oldapi
-          spec:
-            containers:
-            - name: app
-              image: nginx
     hints:
       - "The error says 'no matches' for extensions/v1beta1 Deployment"
       - "Deployments moved to apps/v1 API group"
       - "Change apiVersion from 'extensions/v1beta1' to 'apps/v1' and add selector"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get deployment old-api-deploy -o jsonpath='{.apiVersion}' 2>/dev/null || echo 'apps/v1'"
-      expected_contains: "apps/v1"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get deployment old-api-deploy -o jsonpath='{.apiVersion}'"
+          expected_equals: "apps/v1"
+        - type: "command_output"
+          command: "kubectl get deployment old-api-deploy -o jsonpath='{.spec.selector.matchLabels.app}'"
+          expected_equals: "oldapi"
+        - type: "command_output"
+          command: "kubectl get deployment old-api-deploy -o jsonpath='{.spec.template.metadata.labels.app}'"
+          expected_equals: "oldapi"
     points: 25
     hint_penalty: 5
 
   - id: "scenario-02"
     title: "Understanding CRD Structure"
     description: |
-      You've installed cert-manager and need to create a Certificate resource,
-      but you're not sure of the correct apiVersion and fields:
+      A Certificate is available only when its CustomResourceDefinition has
+      been installed. A plain apiVersion: v1 Certificate will fail because v1
+      is the core API group, not the group defined by an extension.
 
-      ```
-      $ kubectl apply -f certificate.yaml
-      error: unable to recognize "certificate.yaml": no matches for kind
-      "Certificate" in version "v1"
-      ```
-
-      Your mission: Find the correct API version for Certificate resources!
-    manifest: |
-      apiVersion: v1
-      kind: Certificate
-      metadata:
-        name: my-cert
-      spec:
-        secretName: my-cert-tls
-        dnsNames:
-        - example.com
+      Inspect the built-in CustomResourceDefinition schema in your cluster.
+      Use kubectl explain to find the fields that identify a CRD's API group
+      and served versions. This works even when cert-manager is not installed.
+      For a third-party Certificate, you would then inspect that CRD's actual
+      group and versions before writing a Certificate manifest.
+    manifest: "" # Schema investigation uses the built-in CRD API.
     hints:
-      - "Certificate is a CRD, not a built-in resource"
-      - "Use 'kubectl api-resources | grep -i certificate' to find it"
-      - "The apiVersion should be 'cert-manager.io/v1' (if cert-manager is installed)"
+      - "A CRD's apiVersion is not the same as the custom resource's apiVersion"
+      - "Inspect customresourcedefinitions.spec.group with kubectl explain"
+      - "Inspect customresourcedefinitions.spec.versions with kubectl explain"
     solution_validation:
-      type: "command_output"
-      command: "kubectl api-resources 2>/dev/null | grep -i certificate || echo 'checked api-resources'"
-      expected_contains: ""
+      type: "all_of"
+      checks:
+        - type: "history_output"
+          command_prefix: "kubectl explain customresourcedefinitions.spec.group"
+          expected_contains: "group"
+        - type: "history_output"
+          command_prefix: "kubectl explain customresourcedefinitions.spec.versions"
+          expected_contains: "versions"
     points: 25
     hint_penalty: 5
 

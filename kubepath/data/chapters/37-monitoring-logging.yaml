@@ -289,10 +289,11 @@ scenarios:
       ```
       $ kubectl get pods
       NAME          READY   STATUS             RESTARTS
-      crash-pod     0/1     CrashLoopBackOff   5
+      crashing-pod  0/1     CrashLoopBackOff   5
       ```
 
-      Your mission: Find the error in the logs!
+      Your mission: Run a log inspection command and identify the error line
+      printed by crashing-pod. Validation checks the evidence you retrieved.
     manifest: |
       apiVersion: v1
       kind: Pod
@@ -308,26 +309,20 @@ scenarios:
       - "For crashed containers, use --previous flag"
       - "kubectl logs crashing-pod --previous"
     solution_validation:
-      type: "command_output"
-      command: "kubectl logs crashing-pod 2>/dev/null || kubectl logs crashing-pod --previous 2>/dev/null || echo 'logs checked'"
-      expected_contains: ""
+      type: "history_output"
+      command_prefix: "kubectl logs crashing-pod"
+      expected_contains: "ERROR: Config file not found!"
     points: 25
     hint_penalty: 5
 
   - id: "scenario-02"
-    title: "Find Resource Hog"
+    title: "Inspect a Pod's Memory Limit"
     description: |
-      One pod is using too much memory and you need to identify it:
-
-      ```
-      $ kubectl top pods
-      NAME        CPU(cores)   MEMORY(bytes)
-      app-1       10m          64Mi
-      app-2       15m          2048Mi  ← This one!
-      app-3       8m           32Mi
-      ```
-
-      Your mission: Identify the pod and find its memory limit!
+      An alert says mem-check-pod is using more memory than expected. Find the
+      configured memory limit for its app container. Start with kubectl describe
+      pod mem-check-pod, then compare that limit with live usage using
+      kubectl top pod mem-check-pod if metrics-server is available. The limit
+      alone does not tell you how much memory the Pod is currently using.
     manifest: |
       apiVersion: v1
       kind: Pod
@@ -342,12 +337,12 @@ scenarios:
               memory: "256Mi"
               cpu: "100m"
     hints:
-      - "Use kubectl top pods to see memory usage"
-      - "Use kubectl describe to see the resource limits"
-      - "kubectl describe pod <name> | grep -A5 Limits"
+      - "kubectl top requires a metrics API; you can still inspect configured limits"
+      - "Use kubectl describe pod mem-check-pod to see its container limits"
+      - "Find the Memory entry under the app container's Limits section"
     solution_validation:
-      type: "command_output"
-      command: "kubectl describe pod mem-check-pod | grep -i memory"
+      type: "history_output"
+      command_prefix: "kubectl describe pod mem-check-pod"
       expected_contains: "256Mi"
     points: 25
     hint_penalty: 5

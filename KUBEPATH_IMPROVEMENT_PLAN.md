@@ -20,13 +20,15 @@ Updated 2026-11-30. This is the tracker for bringing the proven ActionsPath idea
 - [x] Reject fragment-only command quiz answers when complete alternatives exist.
 - [x] Charge AI hints against the current quiz question when answered, so a hint on the first question is not free; preserve the count on resume.
 - [x] Parse quoted validator commands correctly; support an `all_of` outcome check and exact output.
-- [ ] Audit and repair all scenario validators. Initial scan found 19 scenarios with no positive expected result or shell syntax that the current grader cannot run: chapters 8, 10, 15, 16, 17, 26, 27, 29, 31, 32, 35, 36, 37 and 38. The Chapter 20 scenario 2 false pass is fixed as a pilot. Do not label the other 19 verified until their starter, wrong, and solution states are tested.
+- [ ] Audit and repair all scenario validators. The 19 static blockers have drafted repairs and `content.quality --strict` now reports zero findings. Each starter, wrong, and solution state still needs a disposable-cluster trial before the scenario is verified.
   See [the per-scenario audit](docs/CONTENT_AUDIT.md) for IDs and repair direction.
-- [ ] Audit all scenario manifests for deployability on a disposable cluster. Notably chapters 26 and 38 include resources that may fail at scenario setup; comments-only Helm scenarios need explicit prerequisites and measurable goals.
+- [x] Add a read-only content audit command. Strict mode now passes static checks for all 38 chapters, including Pod starter API versions and required images. The scan also found and repaired three scenarios in chapters 6–7 that previously failed during setup.
+- [ ] Audit all scenario manifests for deployability on a disposable cluster. Chapter 26 and 38 starters were made deployable; Chapter 29 uses deterministic static PV fixtures; Chapter 32 has a bundled Helm chart and measurable outcomes. These still need cluster tests.
 - [ ] Review practice grading: the current route can accept unrelated successful commands that happen to print an expected substring. Add task-specific checks and safe command boundaries without breaking the intended hands-on route.
 - [x] Prevent duplicate XP from replaying practice and scenario sections by awarding only score improvements. Legacy completed sections are XP locked when replayed.
 - [ ] Store completed practice item IDs so interrupted sessions resume exactly. Scenario item indices are already saved, but scenario content changes still need an ID-based migration.
 - [ ] Add versioned progress backup and recovery for a damaged main file, without discarding a newer save.
+- [x] Track learner-created scenario resources for cleanup, refuse a preexisting matching resource, and delete dependents before their definitions. A cluster cleanup trial is still required.
 
 ## P1: learning and content
 
@@ -48,7 +50,7 @@ Updated 2026-11-30. This is the tracker for bringing the proven ActionsPath idea
 - [ ] Show failed quiz status and due review in `list`.
 - [x] Remove fixed AI pricing/quota claims from setup text and state that optional AI help sends exercise context to the provider. A detailed privacy review of command history remains open.
 - [ ] Audit terminal widths, interrupted input, unavailable kubectl/cluster, and updater behavior with a modified checkout.
-- [ ] Run content lint, focused regressions, the full suite, a real chapter 20 session on a disposable cluster, and Python 3.14 smoke tests before switching the installed environment. Never test by resetting the learner's save.
+- [ ] Run content lint, focused regressions, the full suite, a real chapter 20 session on a disposable cluster, and Python 3.14 smoke tests before switching the installed environment. Static lint, the full suite and a wheel build now pass; cluster trials remain. Never test by resetting the learner's save.
 
 ## Current slice acceptance
 
@@ -61,3 +63,5 @@ Updated 2026-11-30. This is the tracker for bringing the proven ActionsPath idea
 Reference for Chapter 20 behavior: [Kubernetes ConfigMaps](https://kubernetes.io/docs/concepts/configuration/configmap/), [updating configuration via a ConfigMap](https://kubernetes.io/docs/tutorials/configuration/updating-configuration-via-a-configmap/), and [kubectl exec](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_exec/). Checked 2026-11-30.
 
 Reference for Chapter 21 behavior: [Kubernetes Secrets](https://kubernetes.io/docs/concepts/configuration/secret/) and [Service Accounts](https://kubernetes.io/docs/concepts/security/service-accounts/). Checked 2026-11-30.
+
+Reference for Chapter 29 static binding and default StorageClass behavior: [Persistent Volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) and [Storage Classes](https://kubernetes.io/docs/concepts/storage/storage-classes/). Reference for Chapter 38 API lifetimes and CRD fields: [Kubernetes deprecation policy](https://kubernetes.io/docs/reference/deprecation-policy/) and [CustomResourceDefinitions](https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/). Checked 2026-11-30.

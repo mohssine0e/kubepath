@@ -1042,7 +1042,15 @@ def interactive_scenarios(
             render_scenario_deployed(scenario, console)
         else:
             # No manifest - start without deployment
-            engine.start_scenario(scenario)
+            start_result = engine.start_scenario(scenario)
+            if not start_result.success:
+                console.print(f"[error]Scenario could not start: {start_result.message}[/error]")
+                console.print("[hint]Press Enter to skip this scenario...[/hint]")
+                input()
+                current_index += 1
+                continue
+            if scenario.get("helm_setup"):
+                console.print(f"[info]{start_result.message}[/info]")
 
         # Restore state if resuming this scenario
         if resumed_scenario_state:
@@ -1073,7 +1081,7 @@ def interactive_scenarios(
 
             # Show command prompt
             console.print()
-            console.print("[hint]Enter kubectl command to investigate, or use navigation keys:[/hint]")
+            console.print("[hint]Enter a kubectl or Helm command, or use navigation keys:[/hint]")
             user_input = get_command_input()
 
             # Handle navigation keys

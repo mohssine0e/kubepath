@@ -41,7 +41,7 @@ concepts:
       │                                                             │
       │   StorageClass: "fast-ssd"                                  │
       │   ┌──────────────────────────────────────┐                 │
-      │   │  provisioner: kubernetes.io/aws-ebs  │                 │
+      │   │  provisioner: ebs.csi.aws.com        │                 │
       │   │  parameters: type=gp3                │                 │
       │   └──────────────────────────────────────┘                 │
       │                        │                                    │
@@ -77,7 +77,7 @@ concepts:
       kind: StorageClass
       metadata:
         name: fast-storage
-      provisioner: kubernetes.io/aws-ebs    # Cloud-specific
+      provisioner: ebs.csi.aws.com         # Requires the AWS EBS CSI driver
       parameters:
         type: gp3                           # SSD type
         fsType: ext4
@@ -95,10 +95,9 @@ concepts:
       │   provisioner:                                              │
       │   ┌─────────────────────────────────────────────┐          │
       │   │ WHO creates the PV                          │          │
-      │   │ • kubernetes.io/aws-ebs  (AWS)             │          │
-      │   │ • kubernetes.io/gce-pd   (GCP)             │          │
-      │   │ • kubernetes.io/azure-disk (Azure)         │          │
-      │   │ • rancher.io/local-path  (local)           │          │
+      │   │ • ebs.csi.aws.com (AWS EBS CSI)            │          │
+      │   │ • CSI driver supplied by your platform    │          │
+      │   │ • kubernetes.io/no-provisioner (static)    │          │
       │   └─────────────────────────────────────────────┘          │
       │                                                             │
       │   parameters:                                               │
@@ -118,15 +117,10 @@ concepts:
       └─────────────────────────────────────────────────────────────┘
       ```
 
-      **Common Provisioners:**
-
-      | Platform | Provisioner |
-      |----------|-------------|
-      | AWS EBS | kubernetes.io/aws-ebs |
-      | GCP PD | kubernetes.io/gce-pd |
-      | Azure Disk | kubernetes.io/azure-disk |
-      | Local (dev) | rancher.io/local-path |
-      | NFS | Various CSI drivers |
+      **Choose a provisioner installed in your cluster.** Modern cloud storage
+      normally uses a CSI driver. The old in-tree cloud provisioner names are
+      not suitable for new manifests. `kubernetes.io/no-provisioner` is useful
+      when an administrator supplies matching PVs manually.
 
       **Using a StorageClass:**
 
@@ -287,58 +281,77 @@ EOF"
 
 scenarios:
   - id: "scenario-01"
-    title: "No Default StorageClass"
+    title: "Manual Binding Without a StorageClass"
     description: |
-      A PVC is stuck pending with no matching PV:
-
-      ```
-      $ kubectl get pvc
-      NAME       STATUS    VOLUME   CAPACITY
-      app-pvc    Pending
-
-      $ kubectl describe pvc app-pvc
-      Warning  ProvisioningFailed  no matching default storage class
-      ```
-
-      Your mission: Fix the storage provisioning!
+      no-class-pvc explicitly sets storageClassName: "", which turns off
+      dynamic provisioning even when the cluster has a default StorageClass.
+      It is Pending because no matching PersistentVolume exists. Create a
+      1Gi ReadWriteOnce PV named kubepath-no-class-pv with
+      storageClassName: "" and hostPath /tmp/kubepath-pv-29a. This hostPath
+      fixture is for a disposable learning cluster, not production storage.
+      Validate only when no-class-pvc is Bound to that PV.
     manifest: |
       apiVersion: v1
       kind: PersistentVolumeClaim
       metadata:
         name: no-class-pvc
       spec:
+        storageClassName: ""
         accessModes:
           - ReadWriteOnce
         resources:
           requests:
             storage: 1Gi
     hints:
-      - "The PVC doesn't specify storageClassName and there's no default"
-      - "Either set a default StorageClass or specify one in the PVC"
-      - "Create a StorageClass and reference it in the PVC"
+      - "An explicit empty storageClassName prevents default-class assignment"
+      - "Create a PV with capacity 1Gi, ReadWriteOnce, and storageClassName: \"\""
+      - "Use hostPath.path /tmp/kubepath-pv-29a and name kubepath-no-class-pv"
+    cleanup_resources:
+      - kind: PersistentVolume
+        name: kubepath-no-class-pv
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pvc no-class-pvc -o jsonpath='{.spec.storageClassName}'"
-      expected_contains: ""
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pvc no-class-pvc -o jsonpath='{.status.phase}'"
+          expected_equals: "Bound"
+        - type: "command_output"
+          command: "kubectl get pvc no-class-pvc -o jsonpath='{.spec.volumeName}'"
+          expected_equals: "kubepath-no-class-pv"
     points: 25
     hint_penalty: 5
 
   - id: "scenario-02"
     title: "Wrong StorageClass"
     description: |
-      A PVC requests a StorageClass that doesn't exist:
-
-      ```
-      $ kubectl get pvc
-      NAME        STATUS    VOLUME   STORAGECLASS
-      fancy-pvc   Pending            premium-ssd
-
-      $ kubectl get sc premium-ssd
-      Error: storageclasses "premium-ssd" not found
-      ```
-
-      Your mission: Fix the StorageClass reference!
+      wrong-class-pvc requests nonexistent-class. The starter includes a
+      StorageClass named kubepath-static-29 and a matching static PV, but the
+      PVC cannot bind while it requests the wrong class. Inspect the three
+      resources, then delete and recreate only wrong-class-pvc with
+      storageClassName: kubepath-static-29. A PVC's class is generally
+      immutable after creation; editing it in place is not the repair.
+      Validate only when the corrected PVC is Bound to kubepath-static-pv-29.
     manifest: |
+      apiVersion: storage.k8s.io/v1
+      kind: StorageClass
+      metadata:
+        name: kubepath-static-29
+      provisioner: kubernetes.io/no-provisioner
+      volumeBindingMode: Immediate
+      ---
+      apiVersion: v1
+      kind: PersistentVolume
+      metadata:
+        name: kubepath-static-pv-29
+      spec:
+        capacity:
+          storage: 1Gi
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: kubepath-static-29
+        hostPath:
+          path: /tmp/kubepath-pv-29b
+      ---
       apiVersion: v1
       kind: PersistentVolumeClaim
       metadata:
@@ -351,13 +364,21 @@ scenarios:
           requests:
             storage: 1Gi
     hints:
-      - "The PVC references a StorageClass that doesn't exist"
-      - "Check available StorageClasses: kubectl get sc"
-      - "Update the PVC to use an existing StorageClass"
+      - "kubectl get sc shows kubepath-static-29, but not nonexistent-class"
+      - "The PVC's storageClassName must match the PV and StorageClass"
+      - "Recreate wrong-class-pvc with storageClassName: kubepath-static-29"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get storageclass 2>/dev/null || echo 'checked'"
-      expected_contains: ""
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pvc wrong-class-pvc -o jsonpath='{.spec.storageClassName}'"
+          expected_equals: "kubepath-static-29"
+        - type: "command_output"
+          command: "kubectl get pvc wrong-class-pvc -o jsonpath='{.status.phase}'"
+          expected_equals: "Bound"
+        - type: "command_output"
+          command: "kubectl get pvc wrong-class-pvc -o jsonpath='{.spec.volumeName}'"
+          expected_equals: "kubepath-static-pv-29"
     points: 25
     hint_penalty: 5
 
@@ -419,7 +440,7 @@ quiz:
         kind: StorageClass
         metadata:
           name: expandable
-        provisioner: kubernetes.io/aws-ebs
+        provisioner: ebs.csi.aws.com
         _________________: true
       expected: "allowVolumeExpansion"
       explanation: "allowVolumeExpansion: true enables resizing PVCs."
@@ -438,6 +459,6 @@ quiz:
 
     - type: "true_false"
       question: "You can have multiple default StorageClasses in a cluster."
-      correct: false
-      explanation: "Only one StorageClass should be marked as default to avoid ambiguity."
+      correct: true
+      explanation: "Kubernetes permits multiple defaults and chooses the most recently created one for a new PVC without an explicit class. Administrators should usually keep one clear default."
       points: 5

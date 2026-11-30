@@ -3,7 +3,7 @@
 **Master Kubernetes in Your Terminal**
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-600%2B%20passing-brightgreen.svg)]()
 
 ---
@@ -71,6 +71,10 @@ Missed questions become due the next day. Use `kubepath review` to recall them
 without changing your active chapter; `lesson` shows the source chapter recap.
 See [the improvement tracker](KUBEPATH_IMPROVEMENT_PLAN.md) for the content and
 reliability work still in progress.
+Course authors can run `python -m kubepath.content.quality --strict` for a
+read-only content report. It currently passes the static scenario checks;
+cluster behavior still needs an isolated practice-cluster trial. Chapter 32
+uses a bundled local Helm chart and requires Helm for its two scenarios.
 
 **Start without a cluster!** You can learn concepts and take quizzes immediately. Set up the hands-on environment when you're ready for practice.
 
@@ -355,7 +359,7 @@ Please read our [Contributing Guide](CONTRIBUTING.md) to get started.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
 
 ---
 

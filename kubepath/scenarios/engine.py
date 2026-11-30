@@ -1,6 +1,9 @@
 """Core scenario engine for debugging challenges."""
 
 import time
+import shlex
+import subprocess
+from pathlib import Path
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
@@ -16,6 +19,7 @@ from kubepath.k8s.validator import (
     ValidationResult,
     execute_command,
     validate_from_spec,
+    validate_resource_exists,
 )
 from kubepath.scenarios.cleanup import CleanupManager
 from kubepath.scenarios.hints import HintManager
@@ -85,6 +89,8 @@ class ScenarioContext:
     hint_manager: Optional[HintManager] = None
     command_history: Optional[CommandHistory] = None
     cleanup_manager: Optional[CleanupManager] = None
+    helm_release: Optional[str] = None
+    helm_namespace: str = "default"
 
 
 class ScenarioEngine:
@@ -162,10 +168,35 @@ class ScenarioEngine:
         self.current_context.command_history = CommandHistory()
         self.current_context.cleanup_manager = CleanupManager()
 
+        # A learner-created resource must not overwrite or later remove an
+        # unrelated resource already present in the selected namespace.
+        for resource in scenario.get("cleanup_resources", []):
+            namespace = resource.get("namespace", scenario.get("namespace", "default"))
+            target = f"{resource['kind'].lower()}/{resource['name']}"
+            if validate_resource_exists(target, namespace=namespace).success:
+                self.current_context.state = ScenarioState.FAILED
+                return ValidationResult(
+                    False,
+                    f"{target} already exists in namespace {namespace}; use a clean practice cluster",
+                )
+
+        def track_learner_resources() -> None:
+            for resource in scenario.get("cleanup_resources", []):
+                self.current_context.cleanup_manager.register([
+                    DeployedResource(
+                        kind=resource["kind"],
+                        name=resource["name"],
+                        namespace=resource.get("namespace", scenario.get("namespace", "default")),
+                    )
+                ])
+
         # Check if there's a manifest to deploy (actual YAML content, not just comments)
         manifest = scenario.get("manifest", "")
         if not has_yaml_content(manifest):
             # No manifest or only comments - just activate for investigation scenarios
+            track_learner_resources()
+            if scenario.get("helm_setup"):
+                return self._start_helm_fixture(scenario["helm_setup"])
             self.current_context.state = ScenarioState.ACTIVE
             return ValidationResult(
                 success=True,
@@ -184,6 +215,7 @@ class ScenarioEngine:
         if deploy_result.success:
             self.current_context.deployed_resources = deploy_result.resources
             self.current_context.cleanup_manager.register(deploy_result.resources)
+            track_learner_resources()
             self.current_context.state = ScenarioState.ACTIVE
 
             return ValidationResult(
@@ -207,6 +239,43 @@ class ScenarioEngine:
                 message=message,
                 output=deploy_result.output,
             )
+
+    def _start_helm_fixture(self, setup: Dict[str, Any]) -> ValidationResult:
+        """Create a local-chart release with known revision history."""
+        release = setup["release"]
+        namespace = setup.get("namespace", "default")
+        images = setup["images"]
+        chart = Path(__file__).resolve().parents[1] / "data" / "fixtures" / "helm-nginx"
+        if not chart.is_dir() or not images:
+            return ValidationResult(False, "Chapter 32 Helm fixture is missing or incomplete")
+        try:
+            existing = subprocess.run(
+                ["helm", "status", release, "--namespace", namespace],
+                capture_output=True, text=True, timeout=30,
+            )
+            if existing.returncode == 0:
+                self.current_context.state = ScenarioState.FAILED
+                return ValidationResult(False, f"Helm release {release} already exists; use a clean practice cluster")
+            for index, image in enumerate(images):
+                action = "install" if index == 0 else "upgrade"
+                command = ["helm", action, release, str(chart), "--namespace", namespace,
+                           "--set-string", f"image={image}"]
+                result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+                if result.returncode != 0:
+                    self.current_context.state = ScenarioState.FAILED
+                    subprocess.run(["helm", "uninstall", release, "--namespace", namespace],
+                                   capture_output=True, text=True, timeout=30)
+                    self.current_context.helm_release = None
+                    return ValidationResult(False, f"Helm fixture setup failed: {result.stderr.strip()}")
+                self.current_context.helm_release = release
+                self.current_context.helm_namespace = namespace
+        except (FileNotFoundError, subprocess.TimeoutExpired, OSError) as error:
+            self.current_context.state = ScenarioState.FAILED
+            if self.current_context.helm_release:
+                self.cleanup()
+            return ValidationResult(False, f"Helm fixture setup failed: {error}")
+        self.current_context.state = ScenarioState.ACTIVE
+        return ValidationResult(True, f"Helm release {release} is ready. Local chart: {chart}")
 
     def execute_learner_command(self, command: str) -> ValidationResult:
         """Execute a command typed by the learner.
@@ -266,7 +335,7 @@ class ScenarioEngine:
             )
 
         self.current_context.state = ScenarioState.VALIDATING
-        result = validate_from_spec(validation_spec)
+        result = self._validate_scenario_spec(validation_spec)
 
         if result.success:
             self.current_context.state = ScenarioState.COMPLETED
@@ -274,6 +343,44 @@ class ScenarioEngine:
             self.current_context.state = ScenarioState.ACTIVE
 
         return result
+
+    def _validate_scenario_spec(self, spec: Dict[str, Any]) -> ValidationResult:
+        """Check cluster state or evidence gathered during this scenario."""
+        kind = spec.get("type")
+        if kind in {"all_of", "any_of"}:
+            checks = spec.get("checks", [])
+            if not checks:
+                return ValidationResult(False, "No solution checks configured")
+            results = [self._validate_scenario_spec(check) for check in checks]
+            if kind == "all_of" and all(result.success for result in results):
+                return ValidationResult(True, "All solution checks passed")
+            if kind == "any_of" and any(result.success for result in results):
+                return ValidationResult(True, "A solution check passed")
+            failures = [result.message for result in results if not result.success]
+            return ValidationResult(False, "; ".join(failures))
+
+        if kind in {"history_output", "history_command"}:
+            expected_command = spec.get("command_prefix", "")
+            expected_text = spec.get("expected_contains", "")
+            if not expected_command or (kind == "history_output" and not expected_text):
+                return ValidationResult(False, "History check needs a command and expected output")
+            try:
+                prefix = shlex.split(expected_command)
+            except ValueError:
+                return ValidationResult(False, "History check has invalid command quoting")
+            history = self.current_context.command_history
+            for record in history.records if history else []:
+                try:
+                    actual = shlex.split(record.command)
+                except ValueError:
+                    continue
+                if (record.result.success and actual[:len(prefix)] == prefix
+                        and not any(token in {"|", "||", "&&", ";", ">"} for token in actual)
+                        and (kind == "history_command" or expected_text in record.result.output)):
+                    return ValidationResult(True, "Required diagnostic evidence found", record.result.output)
+            return ValidationResult(False, f"Run {expected_command} and inspect its output")
+
+        return validate_from_spec(spec)
 
     def get_hint(self) -> Optional[Dict[str, Any]]:
         """Get the next static hint.
@@ -385,7 +492,21 @@ class ScenarioEngine:
         if not self.current_context.cleanup_manager:
             return True
 
-        return self.current_context.cleanup_manager.cleanup(force=True)
+        resources_cleaned = self.current_context.cleanup_manager.cleanup(force=True)
+        if not self.current_context.helm_release:
+            return resources_cleaned
+        release = self.current_context.helm_release
+        namespace = self.current_context.helm_namespace
+        try:
+            result = subprocess.run(
+                ["helm", "uninstall", release, "--namespace", namespace],
+                capture_output=True, text=True, timeout=30,
+            )
+        except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+            return False
+        if result.returncode == 0:
+            self.current_context.helm_release = None
+        return resources_cleaned and result.returncode == 0
 
     @property
     def is_active(self) -> bool:

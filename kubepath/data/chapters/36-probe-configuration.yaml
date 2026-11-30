@@ -393,7 +393,7 @@ scenarios:
     solution_validation:
       type: "command_output"
       command: "kubectl get pod slow-health -o jsonpath='{.spec.containers[0].livenessProbe.timeoutSeconds}'"
-      expected_contains: ""
+      expected_min_int: 5
     points: 25
     hint_penalty: 5
 

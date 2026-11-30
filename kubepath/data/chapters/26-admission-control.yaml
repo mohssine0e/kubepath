@@ -301,7 +301,10 @@ scenarios:
       is 1, but limit is 2
       ```
 
-      Your mission: Understand and fix the LimitRange issue!
+      The starter installs only the LimitRange because Kubernetes rejects the
+      invalid Pod. Raise the LimitRange maximum to 2 CPUs, then create a Pod
+      named big-pod with an nginx container limited to 2 CPUs and 256Mi memory.
+      Check that both resources exist before validating.
     manifest: |
       apiVersion: v1
       kind: LimitRange
@@ -313,27 +316,22 @@ scenarios:
           max:
             cpu: "1"
             memory: "512Mi"
-      ---
-      apiVersion: v1
-      kind: Pod
-      metadata:
+    cleanup_resources:
+      - kind: Pod
         name: big-pod
-      spec:
-        containers:
-        - name: app
-          image: nginx
-          resources:
-            limits:
-              cpu: "2"
-              memory: "256Mi"
     hints:
       - "The LimitRange sets max CPU to 1 but the pod requests 2"
-      - "Either increase the LimitRange max or decrease the pod's CPU limit"
-      - "Edit the pod to use cpu: 1 or less"
+      - "Increase strict-limits max.cpu to 2 before creating the Pod"
+      - "Apply a Pod named big-pod with an nginx container and a 2 CPU limit"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pod big-pod -o jsonpath='{.spec.containers[0].resources.limits.cpu}'"
-      expected_contains: ""
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get limitrange strict-limits -o jsonpath='{.spec.limits[0].max.cpu}'"
+          expected_equals: "2"
+        - type: "command_output"
+          command: "kubectl get pod big-pod -o jsonpath='{.spec.containers[0].resources.limits.cpu}'"
+          expected_equals: "2"
     points: 25
     hint_penalty: 5
 
@@ -347,7 +345,9 @@ scenarios:
       requested: pods=1, used: pods=5, limited: pods=5
       ```
 
-      Your mission: Investigate and resolve the quota issue!
+      The starter creates tight-quota with a two-Pod limit and fills both slots.
+      Increase its Pod quota to at least 3, then create an nginx Pod named
+      extra-pod to prove the admission request now succeeds.
     manifest: |
       apiVersion: v1
       kind: ResourceQuota
@@ -374,14 +374,21 @@ scenarios:
         containers:
         - name: nginx
           image: nginx
+    cleanup_resources:
+      - kind: Pod
+        name: extra-pod
     hints:
       - "The quota only allows 2 pods and both are used"
-      - "Either delete a pod or increase the quota"
-      - "kubectl patch resourcequota tight-quota -p '{\"spec\":{\"hard\":{\"pods\":\"5\"}}}'"
+      - "Increase tight-quota hard.pods to at least 3"
+      - "After patching the quota, create extra-pod with kubectl run extra-pod --image=nginx"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get resourcequota tight-quota -o jsonpath='{.spec.hard.pods}'"
-      expected_contains: ""
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get resourcequota tight-quota -o jsonpath='{.spec.hard.pods}'"
+          expected_min_int: 3
+        - type: "resource_exists"
+          resource: "pod/extra-pod"
     points: 25
     hint_penalty: 5
 

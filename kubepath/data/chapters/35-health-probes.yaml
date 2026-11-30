@@ -324,12 +324,12 @@ scenarios:
             periodSeconds: 5
     hints:
       - "The app needs 30s to start but probe starts at 5s"
-      - "Increase initialDelaySeconds or add startupProbe"
-      - "Set initialDelaySeconds: 35 or add startup probe with longer threshold"
+      - "A liveness probe that starts before the app is ready can keep restarting it"
+      - "Recreate the Pod with initialDelaySeconds of at least 35 for this exercise"
     solution_validation:
       type: "command_output"
       command: "kubectl get pod slow-starter -o jsonpath='{.spec.containers[0].livenessProbe.initialDelaySeconds}'"
-      expected_contains: ""
+      expected_min_int: 35
     points: 25
     hint_penalty: 5
 

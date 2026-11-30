@@ -105,6 +105,13 @@ class TestValidateCommandOutput:
         with patch("subprocess.run", side_effect=faster):
             assert validate_from_spec(spec).success
 
+    def test_numeric_probe_threshold_rejects_old_value(self):
+        spec = {"type": "command_output", "command": "kubectl get pod slow-health", "expected_min_int": 5}
+        with patch("subprocess.run", return_value=MagicMock(returncode=0, stdout="1", stderr="")):
+            assert not validate_from_spec(spec).success
+        with patch("subprocess.run", return_value=MagicMock(returncode=0, stdout="5", stderr="")):
+            assert validate_from_spec(spec).success
+
     def test_successful_command_with_expected_contains(self):
         """Test command passes when expected text is found."""
         mock_result = MagicMock()

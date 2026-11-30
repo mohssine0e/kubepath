@@ -248,16 +248,15 @@ scenarios:
     hint_penalty: 5
 
   - id: "scenario-02"
-    title: "Invalid YAML Syntax"
+    title: "Invalid Pod Field Placement"
     description: |
-      You try to apply a YAML file but get a syntax error:
+      You try to apply a Pod manifest, but Kubernetes rejects the Pod spec.
+      The YAML text can be parsed; the field is in the wrong place.
 
-      ```
-      error: error parsing pod.yaml: error converting YAML to JSON
-      ```
+      The supplied Pod spec places image alongside containers instead of
+      inside its one container:
 
-      The YAML has an indentation problem!
-    manifest: |
+      ```yaml
       apiVersion: v1
       kind: Pod
       metadata:
@@ -266,6 +265,14 @@ scenarios:
         containers:
         - name: app
         image: nginx
+      ```
+
+      Kubernetes rejects this resource, so nothing was installed. Fix the
+      indentation, apply your corrected YAML, and make sure bad-yaml runs.
+    manifest: "" # The invalid Pod cannot be installed as a starter.
+    cleanup_resources:
+      - kind: Pod
+        name: bad-yaml
     hints:
       - "YAML is indentation-sensitive. Check that everything is aligned correctly"
       - "The 'image' field should be indented under the container, not at the same level as 'name'"

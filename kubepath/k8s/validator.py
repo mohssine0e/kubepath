@@ -22,6 +22,7 @@ def validate_command_output(
     expected_equals: str | None = None,
     expected_nonempty: bool = False,
     expected_not_equals: str | None = None,
+    expected_min_int: int | None = None,
 ) -> ValidationResult:
     """Run a command and validate its output.
 
@@ -60,6 +61,14 @@ def validate_command_output(
             not result.stdout.strip() or result.stdout.strip() == expected_not_equals
         ):
             return ValidationResult(False, f"Expected a changed value, got '{result.stdout.strip()}'", output)
+
+        if expected_min_int is not None:
+            try:
+                numeric_value = int(result.stdout.strip())
+            except ValueError:
+                return ValidationResult(False, "Expected an integer command result", output)
+            if numeric_value < expected_min_int:
+                return ValidationResult(False, f"Expected at least {expected_min_int}, got {numeric_value}", output)
 
         if expected_equals is not None and output.strip() != expected_equals:
             return ValidationResult(
@@ -447,6 +456,7 @@ def validate_from_spec(validation_spec: dict) -> ValidationResult:
             expected_equals=validation_spec.get("expected_equals"),
             expected_nonempty=validation_spec.get("expected_nonempty", False),
             expected_not_equals=validation_spec.get("expected_not_equals"),
+            expected_min_int=validation_spec.get("expected_min_int"),
             timeout=timeout,
         )
 

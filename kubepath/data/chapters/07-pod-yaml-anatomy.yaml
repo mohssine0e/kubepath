@@ -263,16 +263,14 @@ scenarios:
       error: unable to recognize "pod.yaml": no matches for kind "Pod" in version "apps/v1"
       ```
 
-      The apiVersion is wrong for this resource type!
-    manifest: |
-      apiVersion: apps/v1
-      kind: Pod
-      metadata:
+      The rejected manifest uses apiVersion: apps/v1 and kind: Pod with
+      metadata.name: wrong-api. Its one container is named nginx and uses
+      image: nginx. Correct the apiVersion, apply the Pod, and verify it runs.
+      Nothing was installed by the rejected manifest.
+    manifest: "" # apps/v1 has no Pod kind.
+    cleanup_resources:
+      - kind: Pod
         name: wrong-api
-      spec:
-        containers:
-        - name: nginx
-          image: nginx
     hints:
       - "The error says 'no matches for kind Pod in version apps/v1'"
       - "Pods use 'v1', not 'apps/v1'. Check with: kubectl api-resources | grep Pod"
@@ -294,15 +292,13 @@ scenarios:
       ValidationError(Pod.spec.containers[0]): missing required field "image"
       ```
 
-      Something is missing from the container spec!
-    manifest: |
-      apiVersion: v1
-      kind: Pod
-      metadata:
+      The rejected Pod has metadata.name: missing-field and one container
+      named app, but the container has no image. Add image: nginx, apply the
+      corrected Pod, and verify it runs. The invalid starter was not installed.
+    manifest: "" # A Pod container without an image is rejected.
+    cleanup_resources:
+      - kind: Pod
         name: missing-field
-      spec:
-        containers:
-        - name: app
     hints:
       - "The error mentions 'missing required field image'"
       - "Every container needs both 'name' AND 'image' fields"
