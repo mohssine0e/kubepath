@@ -51,6 +51,18 @@ Scenarios    ->    Debug real broken deployments                [Needs cluster]
 Quiz         ->    Test your knowledge                          [No cluster needed]
 ```
 
+After the concepts, Kubepath shows a short chapter recap. Review any chapter at
+any time with `kubepath summary 20`; this command does not change your progress.
+Chapter authors can add `chapter_summary` to the YAML file. Older chapters use
+one existing key point per concept until an authored recap is available.
+
+Progress remains in `~/.kubepath/progress.json`, including when running from a
+different checkout or virtual environment. Saves replace the file atomically;
+if it is malformed, Kubepath stops rather than silently starting over. Back up
+this file before changing installations. For test runs, set
+`KUBEPATH_PROGRESS_DIR` to a temporary directory. Set `KUBEPATH_NO_UPDATE=1`
+while working on a local checkout so the built-in updater leaves it alone.
+
 **Start without a cluster!** You can learn concepts and take quizzes immediately. Set up the hands-on environment when you're ready for practice.
 
 ### Gamification

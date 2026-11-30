@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 
 
 # Default config directory
-CONFIG_DIR = Path.home() / ".kubepath"
+CONFIG_DIR = Path(os.environ.get("KUBEPATH_CONFIG_DIR", Path.home() / ".kubepath")).expanduser()
 CONFIG_FILE = CONFIG_DIR / "config.json"
 
 # Gemini models in priority order (best first)

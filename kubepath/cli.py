@@ -99,6 +99,7 @@ from kubepath.config import (
     is_hands_on_configured,
 )
 from kubepath.ai import GeminiClient, GEMINI_AVAILABLE
+from kubepath.content.summary import render_chapter_summary
 
 
 def has_yaml_content(manifest: str) -> bool:
@@ -1532,6 +1533,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 clear_screen()
                 print_banner()
                 render_section_transition("concepts", "practice", chapter_meta, console)
+                render_chapter_summary(chapter_data, console)
                 console.print()
 
                 # Check K8s environment before proceeding to practice
@@ -2128,6 +2130,19 @@ def main(ctx: typer.Context):
 
 
 # Keep existing commands for power users
+@app.command()
+def summary(
+    chapter: int = typer.Argument(..., help="Chapter number to review"),
+):
+    """Review chapter takeaways without changing progress."""
+    try:
+        chapter_data = load_chapter(chapter)
+    except (ChapterNotFoundError, ChapterValidationError) as exc:
+        get_console().print(f"[error]{exc}[/error]")
+        raise typer.Exit(code=1) from exc
+    render_chapter_summary(chapter_data)
+
+
 @app.command()
 def start(
     chapter: int = typer.Argument(..., help="Chapter number to start"),

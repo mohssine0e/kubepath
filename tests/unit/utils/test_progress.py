@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 
 from kubepath.utils.progress import (
+    ProgressCorruptionError,
     load_progress,
     save_progress,
     get_current_concept,
@@ -19,10 +20,10 @@ class TestGetProgressDir:
     """Tests for get_progress_dir function."""
 
     def test_returns_path_in_home(self):
-        """Test that progress dir is in user's home."""
+        """Test that tests use their isolated progress directory."""
         result = get_progress_dir()
-        assert result.parent == Path.home()
         assert result.name == ".kubepath"
+        assert result.parent != Path.home()
 
 
 class TestLoadProgress:
@@ -44,13 +45,25 @@ class TestLoadProgress:
             assert result["chapters"]["1"]["current_concept"] == 2
 
     def test_handles_corrupted_json(self, tmp_path):
-        """Test that corrupted JSON returns empty progress."""
+        """A damaged progress file must never look like a new learner."""
         progress_file = tmp_path / "progress.json"
         progress_file.write_text("not valid json {{{")
 
         with patch("kubepath.utils.progress.get_progress_file", return_value=progress_file):
-            result = load_progress()
-            assert result == {"chapters": {}}
+            with pytest.raises(ProgressCorruptionError, match="has not been changed"):
+                load_progress()
+        assert progress_file.read_text() == "not valid json {{{"
+
+    def test_save_refuses_to_overwrite_corrupted_json(self, tmp_path):
+        progress_dir = tmp_path / ".kubepath"
+        progress_dir.mkdir()
+        progress_file = progress_dir / "progress.json"
+        progress_file.write_text("broken")
+        with patch("kubepath.utils.progress.get_progress_dir", return_value=progress_dir):
+            with patch("kubepath.utils.progress.get_progress_file", return_value=progress_file):
+                with pytest.raises(ProgressCorruptionError):
+                    save_progress(20, 2)
+        assert progress_file.read_text() == "broken"
 
 
 class TestSaveProgress:
@@ -99,6 +112,20 @@ class TestSaveProgress:
                 data = json.loads(progress_file.read_text())
                 assert data["chapters"]["1"]["current_concept"] == 2
                 assert data["chapters"]["2"]["current_concept"] == 1
+
+    def test_interrupted_replace_preserves_existing_file(self, tmp_path):
+        progress_dir = tmp_path / ".kubepath"
+        progress_dir.mkdir()
+        progress_file = progress_dir / "progress.json"
+        original = '{"chapters": {"20": {"section": "scenarios"}}}'
+        progress_file.write_text(original)
+        with patch("kubepath.utils.progress.get_progress_dir", return_value=progress_dir):
+            with patch("kubepath.utils.progress.get_progress_file", return_value=progress_file):
+                with patch("kubepath.utils.progress.os.replace", side_effect=OSError("interrupted")):
+                    with pytest.raises(OSError, match="interrupted"):
+                        save_progress(20, 2)
+        assert progress_file.read_text() == original
+        assert list(progress_dir.iterdir()) == [progress_file]
 
 
 class TestGetCurrentConcept:

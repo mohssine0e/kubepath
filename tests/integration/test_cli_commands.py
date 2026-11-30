@@ -17,6 +17,18 @@ class TestCLICommands:
         assert result.returncode == 0
         assert "kubepath" in result.stdout.lower()
 
+    def test_summary_does_not_create_progress(self, tmp_path):
+        progress_file = tmp_path / ".kubepath" / "progress.json"
+        result = subprocess.run(
+            [sys.executable, "-m", "kubepath.cli", "summary", "20"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert "Key Takeaways" in result.stdout
+        assert "subPath" in result.stdout
+        assert not progress_file.exists()
+
     def test_kubepath_start_chapter_1_quit(self):
         """Test that kubepath start 1 runs and accepts quit command."""
         result = subprocess.run(

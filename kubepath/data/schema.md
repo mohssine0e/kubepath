@@ -4,7 +4,7 @@ This document describes the YAML schema for chapter content files.
 
 ## File Location
 
-Chapter files are stored in `content/chapters/` with the naming convention:
+Chapter files are stored in `kubepath/data/chapters/` with the naming convention:
 ```
 {chapter_number:02d}-{chapter-slug}.yaml
 ```
@@ -21,6 +21,7 @@ Each chapter YAML file contains four main sections:
 |---------|----------|-------------|
 | `chapter` | Yes | Chapter metadata (number, title, description) |
 | `concepts` | Yes | Theory content with markdown and key points |
+| `chapter_summary` | No | Short recap shown after theory and by `kubepath summary N` |
 | `command_practice` | No | Hands-on kubectl exercises with validation |
 | `scenarios` | No | Debugging challenges with broken manifests |
 | `quiz` | No | Assessment questions (multiple choice, command challenges) |
@@ -39,6 +40,8 @@ chapter:
 ---
 
 ## Concepts Section (Required)
+
+An optional `chapter_summary` is a non-empty list of concise takeaways near the top of the file. If absent, Kubepath uses the first key point from each concept. The recap does not change progress.
 
 Each concept should follow the Feynman teaching method:
 - Simple, clear explanations

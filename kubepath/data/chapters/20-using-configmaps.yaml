@@ -3,6 +3,11 @@ chapter:
   title: "Using ConfigMaps"
   description: "Inject configuration into pods as environment variables or files"
 
+chapter_summary:
+  - "Use configMapKeyRef for selected environment variables; use envFrom for every key."
+  - "Mount a ConfigMap as files when the application reads configuration from disk."
+  - "Environment variables need a pod restart to change; volume files update eventually, except subPath mounts."
+
 concepts:
   - title: "ConfigMaps as Environment Variables"
     content: |

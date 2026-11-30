@@ -453,8 +453,8 @@ class TestPracticeCommand:
         """Test practice shows theory mode skip message when hands-on mode is disabled."""
         with patch("kubepath.cli.check_kubectl_installed", return_value=True):
             with patch("kubepath.cli.detect_k8s_environment", return_value=None):
-                # With hands-on mode disabled (default in tests), practice is skipped
-                result = runner.invoke(app, ["practice", "1"], input="\n\nq\n")
+                with patch("kubepath.cli.get_hands_on_mode", return_value=False):
+                    result = runner.invoke(app, ["practice", "1"], input="\n\nq\n")
                 # Should show theory mode message
                 assert "theory mode" in result.stdout.lower() or "skipping" in result.stdout.lower()
 

@@ -124,6 +124,15 @@ def _validate_chapter(data: dict[str, Any], filepath: Path) -> None:
                 f"Chapter file {filepath}: concept {i} missing required 'content' field"
             )
 
+    if "chapter_summary" in data:
+        summary = data["chapter_summary"]
+        if not isinstance(summary, list) or not summary or any(
+            not isinstance(point, str) or not point.strip() for point in summary
+        ):
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: 'chapter_summary' must be a non-empty list of text points"
+            )
+
     # Validate optional command_practice section
     if "command_practice" in data:
         _validate_command_practice(data["command_practice"], filepath)
