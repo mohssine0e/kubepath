@@ -387,8 +387,8 @@ scenarios:
       - "Fix: kubectl patch svc api-svc -p '{\"spec\":{\"selector\":{\"application\":\"api\"}}}'"
     solution_validation:
       type: "command_output"
-      command: "kubectl get endpoints api-svc"
-      expected_not_contains: "<none>"
+      command: "kubectl get endpoints api-svc -o jsonpath='{.subsets[0].addresses[0].ip}'"
+      expected_nonempty: true
     points: 25
     hint_penalty: 5
 

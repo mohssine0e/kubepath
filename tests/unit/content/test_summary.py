@@ -29,3 +29,21 @@ def test_summary_renders_chapter_number_and_points():
     rendered = output.getvalue()
     assert "Chapter 20: Key Takeaways" in rendered
     assert "subPath" in rendered
+
+
+def test_chapter_20_scenario_checks_configmap_and_running_pod():
+    chapter = load_chapter(20)
+    scenario = next(item for item in chapter["scenarios"] if item["id"] == "scenario-02")
+    checks = scenario["solution_validation"]["checks"]
+    assert len(checks) == 2
+    assert all(check["expected_equals"] == "debug" for check in checks)
+    assert "configmap update-config" in checks[0]["command"]
+    assert "exec deployment/update-app" in checks[1]["command"]
+    assert len(chapter["quiz"]["questions"]) == 10
+
+
+def test_chapter_21_teaches_current_secret_model():
+    chapter = load_chapter(21)
+    points = get_chapter_takeaways(chapter)
+    assert any("not created automatically" in point for point in points)
+    assert len(chapter["quiz"]["questions"]) == 10

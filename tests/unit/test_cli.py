@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import patch, MagicMock
 from typer.testing import CliRunner
 
-from kubepath.cli import app, get_user_input, interactive_concepts, get_next_chapter, get_previous_chapter
+from kubepath.cli import app, get_user_input, interactive_concepts, get_next_chapter, get_previous_chapter, run_chapter
 
 
 runner = CliRunner()
@@ -66,6 +66,13 @@ class TestStartCommand:
         """Test that --reset flag is accepted."""
         result = runner.invoke(app, ["start", "1", "--reset"], input="q\n")
         assert result.exit_code == 0
+
+    def test_failed_quiz_does_not_complete_chapter(self):
+        with patch("kubepath.cli.interactive_quiz", return_value="failed"):
+            with patch("kubepath.cli.mark_section_completed") as completed:
+                with patch("builtins.input", return_value=""):
+                    run_chapter(20, start_section="quiz")
+        completed.assert_not_called()
 
 
 class TestListCommand:

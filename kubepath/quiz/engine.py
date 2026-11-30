@@ -1,6 +1,7 @@
 """Quiz engine for kubepath."""
 
 from dataclasses import dataclass, field
+import shlex
 from typing import Any, Optional
 
 from kubepath.utils.progress import (
@@ -69,9 +70,13 @@ class QuizEngine:
         self.max_points = 0
         self.hints_used = 0
         self.ai_hint_penalty = 2
+        self.hint_counts: dict[int, int] = {}
+        self.hint_penalty_applied = 0
 
         # Track which questions came from error bank
         self._error_bank_indices: set[int] = set()
+        self._missed_indices: set[int] = set()
+        self._wrong_recorded_indices: set[int] = set()
 
     def prepare_questions(self, error_bank_percent: int = 20) -> None:
         """Prepare questions by mixing in error bank questions.
@@ -84,13 +89,13 @@ class QuizEngine:
 
         # Calculate how many error bank questions to include
         total = len(self.questions)
-        error_count = max(1, int(total * error_bank_percent / 100)) if total > 0 else 0
+        error_count = max(1, int(total * error_bank_percent / 100)) if total > 0 and error_bank_percent > 0 else 0
 
         # Get error bank questions (excluding current chapter to avoid duplicates)
         error_questions = get_error_bank_questions(
             count=error_count,
             exclude_chapter=self.chapter,
-        )
+        ) if error_count else []
 
         if error_questions:
             import random
@@ -151,27 +156,35 @@ class QuizEngine:
         correct = self._validate_answer(question, answer)
 
         if correct:
-            # Award points (only on first correct answer)
-            if self.current_index not in self.answers:
-                self.total_points += points
+            first_try = self.current_index not in self._missed_indices
+            hint_cost = min(points, self.hint_counts.get(self.current_index, 0) * self.ai_hint_penalty)
+            eligible = first_try and self.current_index not in self.answers
+            awarded = points - hint_cost if eligible else 0
+            self.total_points += awarded
+            if eligible:
+                self.hint_penalty_applied += hint_cost
 
             self.answers[self.current_index] = {
                 "answer": answer,
                 "correct": True,
-                "points": points,
+                "points": awarded,
+                "first_try_correct": first_try,
             }
 
             # Remove from error bank if it was there and user got it right
             question_text = question.get("question", "")
-            remove_from_error_bank(question_text)
+            if first_try:
+                remove_from_error_bank(question_text)
+        else:
+            self._missed_indices.add(self.current_index)
 
         return QuizResult(
             question_index=self.current_index,
             correct=correct,
-            points_earned=points if correct else 0,
+            points_earned=awarded if correct else 0,
             max_points=points,
             user_answer=answer,
-            explanation=explanation if correct else "",
+            explanation=explanation if correct else question.get("retry_hint", ""),
         )
 
     def _validate_answer(self, question: dict[str, Any], answer: str) -> bool:
@@ -250,22 +263,37 @@ class QuizEngine:
         Returns:
             True if answer contains expected text or matches an alternative.
         """
-        answer = answer.lower().strip()
+        try:
+            answer_tokens = shlex.split(answer)
+        except ValueError:
+            return False
+        if not answer_tokens:
+            return False
 
-        # Check main expected
-        expected = question.get("expected_contains", "").lower()
-        if expected and expected in answer:
-            return True
+        candidates = list(question.get("alternatives", []))
+        expected = question.get("expected_contains", "")
+        # Short fragments in older content are hints, not sufficient answers.
+        if not candidates or len(shlex.split(expected)) >= 3:
+            candidates.append(expected)
 
-        # Check alternatives
-        # Only check if the alternative is contained in the user's answer
-        # (allowing extra flags/arguments), NOT the reverse (which would
-        # accept incomplete commands like "kubectl cluster" for "kubectl cluster-info")
-        alternatives = question.get("alternatives", [])
-        for alt in alternatives:
-            if alt.lower() in answer:
+        for candidate in candidates:
+            try:
+                tokens = shlex.split(candidate)
+            except ValueError:
+                continue
+            if not tokens or answer_tokens[:len(tokens)] != tokens:
+                continue
+            extra = answer_tokens[len(tokens):]
+            if not extra:
                 return True
-
+            # Allow additional flags and their values, not another command.
+            if any(token in {";", "&&", "||", "|", ">", "<"} for token in extra):
+                continue
+            if extra[0].startswith("-") and all(
+                token.startswith("-") or (index > 0 and extra[index - 1].startswith("-"))
+                for index, token in enumerate(extra)
+            ):
+                return True
         return False
 
     def _validate_fill_yaml(self, question: dict[str, Any], answer: str) -> bool:
@@ -296,14 +324,16 @@ class QuizEngine:
             "correct": False,
             "points": 0,
         }
+        self._missed_indices.add(self.current_index)
 
         # Add to error bank (unless it came from error bank)
-        if self.current_index not in self._error_bank_indices:
+        if self.current_index not in self._error_bank_indices and self.current_index not in self._wrong_recorded_indices:
             save_to_error_bank(
                 chapter=self.chapter,
                 question_data=question,
                 user_answer="skipped",
             )
+            self._wrong_recorded_indices.add(self.current_index)
 
         # Move to next question
         self.current_index += 1
@@ -315,7 +345,7 @@ class QuizEngine:
     def get_ai_hint(self, question: Optional[dict[str, Any]] = None) -> Optional[str]:
         """Get an AI-generated hint for the current question.
 
-        Costs ai_hint_penalty points (only deducted on success).
+        A successful hint reduces points available on this question.
 
         Args:
             question: Optional question to get hint for (uses current if not provided).
@@ -367,8 +397,8 @@ class QuizEngine:
         )
 
         if hint_text:
-            # Only deduct points and count hint if we got a successful response
-            self.total_points = max(0, self.total_points - self.ai_hint_penalty)
+            # Charge this question when it is answered, so an early hint is not free.
+            self.hint_counts[self.current_index] = self.hint_counts.get(self.current_index, 0) + 1
             self.hints_used += 1
             return hint_text[:400]
 
@@ -389,6 +419,10 @@ class QuizEngine:
             Dictionary with score, max_score, correct count, passed status, etc.
         """
         correct_count = sum(1 for a in self.answers.values() if a.get("correct", False))
+        first_try_count = sum(
+            1 for a in self.answers.values()
+            if a.get("first_try_correct", a.get("correct", False))
+        )
         percentage = int((self.total_points / self.max_points) * 100) if self.max_points > 0 else 0
         passed = percentage >= self.passing_score
 
@@ -396,11 +430,12 @@ class QuizEngine:
             "score": self.total_points,
             "max_score": self.max_points,
             "correct": correct_count,
+            "first_try_correct": first_try_count,
             "total": len(self.questions),
             "percentage": percentage,
             "passed": passed,
             "hints_used": self.hints_used,
-            "hint_penalty_total": self.hints_used * self.ai_hint_penalty,
+            "hint_penalty_total": self.hint_penalty_applied,
             "error_bank_questions": len(self._error_bank_indices),
         }
 
@@ -414,6 +449,18 @@ class QuizEngine:
         self.answers = state.get("answers", {})
         self.total_points = state.get("total_points", 0)
         self.hints_used = state.get("hints_used", 0)
+        self.hint_counts = {int(index): count for index, count in state.get("hint_counts", {}).items()}
+        self.hint_penalty_applied = state.get("hint_penalty_applied", 0)
+        if state.get("questions"):
+            self.questions = state["questions"]
+            self.max_points = sum(q.get("points", 0) for q in self.questions)
+            self._error_bank_indices = set(state.get("error_bank_indices", []))
+        self._missed_indices = set(state.get("missed_indices", []))
+        self._wrong_recorded_indices = set(state.get("wrong_recorded_indices", []))
+        self._missed_indices.update(
+            index for index, item in self.answers.items()
+            if not item.get("first_try_correct", item.get("correct", False))
+        )
 
     def get_state_for_persistence(self) -> dict[str, Any]:
         """Get current state for saving to progress file.
@@ -426,6 +473,12 @@ class QuizEngine:
             "answers": self.answers,
             "total_points": self.total_points,
             "hints_used": self.hints_used,
+            "hint_counts": self.hint_counts,
+            "hint_penalty_applied": self.hint_penalty_applied,
+            "questions": self.questions,
+            "error_bank_indices": sorted(self._error_bank_indices),
+            "missed_indices": sorted(self._missed_indices),
+            "wrong_recorded_indices": sorted(self._wrong_recorded_indices),
         }
 
     def record_wrong_answer(self, answer: str) -> None:
@@ -441,9 +494,10 @@ class QuizEngine:
             return
 
         # Add to error bank (unless it came from error bank)
-        if self.current_index not in self._error_bank_indices:
+        if self.current_index not in self._error_bank_indices and self.current_index not in self._wrong_recorded_indices:
             save_to_error_bank(
                 chapter=self.chapter,
                 question_data=question,
                 user_answer=answer,
             )
+            self._wrong_recorded_indices.add(self.current_index)

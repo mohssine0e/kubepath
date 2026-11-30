@@ -399,6 +399,12 @@ def save_quiz_state(
     answers: dict[int, dict],
     total_points: int,
     hints_used: int = 0,
+    questions: list[dict] | None = None,
+    error_bank_indices: list[int] | None = None,
+    missed_indices: list[int] | None = None,
+    wrong_recorded_indices: list[int] | None = None,
+    hint_counts: dict[int, int] | None = None,
+    hint_penalty_applied: int = 0,
 ) -> None:
     """Save quiz progress for a chapter.
 
@@ -430,6 +436,15 @@ def save_quiz_state(
         "total_points": total_points,
         "hints_used": hints_used,
     }
+    if questions is not None:
+        progress["chapters"][chapter_key]["quiz_state"].update({
+            "questions": questions,
+            "error_bank_indices": error_bank_indices or [],
+            "missed_indices": missed_indices or [],
+            "wrong_recorded_indices": wrong_recorded_indices or [],
+            "hint_counts": {str(index): count for index, count in (hint_counts or {}).items()},
+            "hint_penalty_applied": hint_penalty_applied,
+        })
 
     _write_progress(progress)
 
@@ -483,6 +498,29 @@ def clear_quiz_state(chapter: int) -> None:
         del progress["chapters"][chapter_key]["quiz_state"]
 
         _write_progress(progress)
+
+
+def record_quiz_attempt(chapter: int, score: int, passed: bool) -> int:
+    """Record an attempt and return only new points eligible for XP."""
+    progress = load_progress()
+    chapter_data = progress.setdefault("chapters", {}).setdefault(str(chapter), {})
+    chapter_data["quiz_attempts"] = chapter_data.get("quiz_attempts", 0) + 1
+    chapter_data["quiz_last_score"] = score
+    if not passed:
+        _write_progress(progress)
+        return 0
+    previous = chapter_data.get("quiz_best_score")
+    if previous is None and chapter_data.get("quiz_completed"):
+        # Old saves have no best-score field; avoid granting replay XP twice.
+        chapter_data["quiz_xp_locked_legacy"] = True
+        delta = 0
+    elif chapter_data.get("quiz_xp_locked_legacy"):
+        delta = 0
+    else:
+        delta = max(0, score - (previous or 0))
+    chapter_data["quiz_best_score"] = max(score, previous or 0)
+    _write_progress(progress)
+    return delta
 
 
 def save_to_error_bank(

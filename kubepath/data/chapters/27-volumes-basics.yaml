@@ -338,8 +338,8 @@ scenarios:
       - "Remove readOnly or set it to false"
     solution_validation:
       type: "command_output"
-      command: "kubectl exec write-pod -- touch /data/test 2>&1 || echo 'ok'"
-      expected_contains: "ok"
+      command: "kubectl exec write-pod -- sh -c 'touch /data/test && echo writable'"
+      expected_equals: "writable"
     points: 25
     hint_penalty: 5
 

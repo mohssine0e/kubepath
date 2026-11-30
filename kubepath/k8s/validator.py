@@ -1,6 +1,7 @@
 """Command and resource validation for Kubernetes."""
 
 import subprocess
+import shlex
 from dataclasses import dataclass
 
 
@@ -18,6 +19,9 @@ def validate_command_output(
     expected_contains: str | None = None,
     expected_not_contains: str | None = None,
     timeout: int = 30,
+    expected_equals: str | None = None,
+    expected_nonempty: bool = False,
+    expected_not_equals: str | None = None,
 ) -> ValidationResult:
     """Run a command and validate its output.
 
@@ -32,7 +36,7 @@ def validate_command_output(
     """
     try:
         result = subprocess.run(
-            command.split(),
+            shlex.split(command),
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -49,6 +53,21 @@ def validate_command_output(
             )
 
         # Check expected_contains
+        if expected_nonempty and not result.stdout.strip():
+            return ValidationResult(False, "Expected non-empty command output", output)
+
+        if expected_not_equals is not None and (
+            not result.stdout.strip() or result.stdout.strip() == expected_not_equals
+        ):
+            return ValidationResult(False, f"Expected a changed value, got '{result.stdout.strip()}'", output)
+
+        if expected_equals is not None and output.strip() != expected_equals:
+            return ValidationResult(
+                success=False,
+                message=f"Expected exact output '{expected_equals}', got '{output.strip()}'",
+                output=output,
+            )
+
         if expected_contains and expected_contains not in output:
             return ValidationResult(
                 success=False,
@@ -70,6 +89,8 @@ def validate_command_output(
             output=output,
         )
 
+    except ValueError as e:
+        return ValidationResult(success=False, message=f"Invalid validation command: {e}", output="")
     except subprocess.TimeoutExpired:
         return ValidationResult(
             success=False,
@@ -392,6 +413,25 @@ def validate_from_spec(validation_spec: dict) -> ValidationResult:
     timeout = validation_spec.get("timeout", 30)
     namespace = validation_spec.get("namespace", "default")
 
+    if validation_type == "all_of":
+        checks = validation_spec.get("checks", [])
+        if not checks:
+            return ValidationResult(False, "No checks configured for validation")
+        for index, check in enumerate(checks, 1):
+            result = validate_from_spec(check)
+            if not result.success:
+                return ValidationResult(False, f"Check {index} failed: {result.message}", result.output)
+        return ValidationResult(True, "All solution checks passed")
+
+    if validation_type == "any_of":
+        checks = validation_spec.get("checks", [])
+        if not checks:
+            return ValidationResult(False, "No checks configured for validation")
+        results = [validate_from_spec(check) for check in checks]
+        if any(result.success for result in results):
+            return ValidationResult(True, "A valid solution check passed")
+        return ValidationResult(False, "No solution check passed: " + "; ".join(result.message for result in results))
+
     if validation_type == "command_output":
         command = validation_spec.get("command")
         if not command:
@@ -404,6 +444,9 @@ def validate_from_spec(validation_spec: dict) -> ValidationResult:
             command=command,
             expected_contains=validation_spec.get("expected_contains"),
             expected_not_contains=validation_spec.get("expected_not_contains"),
+            expected_equals=validation_spec.get("expected_equals"),
+            expected_nonempty=validation_spec.get("expected_nonempty", False),
+            expected_not_equals=validation_spec.get("expected_not_equals"),
             timeout=timeout,
         )
 

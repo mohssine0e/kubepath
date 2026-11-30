@@ -902,6 +902,7 @@ def render_quiz_summary(
     passed: bool,
     passing_score: int = 70,
     console: Console | None = None,
+    first_try_correct: int | None = None,
 ) -> None:
     """Render the quiz completion summary.
 
@@ -930,6 +931,8 @@ def render_quiz_summary(
     console.print()
     console.print(f"Score: [points]{score}/{max_score} points ({percentage}%)[/points]")
     console.print(f"Correct: {correct_count}/{total_questions} questions")
+    if first_try_correct is not None:
+        console.print(f"Correct on first try: {first_try_correct}/{total_questions}")
 
 
 def render_quiz_navigation_help(

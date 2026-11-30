@@ -308,9 +308,9 @@ scenarios:
       - "The init container is running 'sleep 3600' (1 hour) - it will never complete"
       - "Delete and recreate with a proper init command: kubectl delete pod stuck-init"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pods"
-      expected_not_contains: "Init:0/1"
+      type: "resource_state"
+      resource: "pod/stuck-init"
+      state: "Running"
     points: 25
     hint_penalty: 5
 

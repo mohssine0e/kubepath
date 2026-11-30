@@ -13,6 +13,7 @@ from kubepath.utils.progress import (
     clear_progress,
     get_progress_dir,
     get_progress_file,
+    record_quiz_attempt,
 )
 
 
@@ -126,6 +127,17 @@ class TestSaveProgress:
                         save_progress(20, 2)
         assert progress_file.read_text() == original
         assert list(progress_dir.iterdir()) == [progress_file]
+
+    def test_quiz_xp_only_counts_new_passed_score(self, tmp_path):
+        progress_file = tmp_path / "progress.json"
+        with patch("kubepath.utils.progress.get_progress_file", return_value=progress_file):
+            assert record_quiz_attempt(20, 30, False) == 0
+            assert record_quiz_attempt(20, 40, True) == 40
+            assert record_quiz_attempt(20, 35, True) == 0
+            assert record_quiz_attempt(20, 45, True) == 5
+            data = json.loads(progress_file.read_text())
+            assert data["chapters"]["20"]["quiz_attempts"] == 4
+            assert data["chapters"]["20"]["quiz_best_score"] == 45
 
 
 class TestGetCurrentConcept:

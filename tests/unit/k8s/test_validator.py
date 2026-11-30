@@ -52,6 +52,59 @@ class TestValidateCommandOutput:
             assert "matches expected" in result.message
             assert result.output == "some output"
 
+    def test_jsonpath_quotes_are_parsed_and_exact_value_checked(self):
+        mock_result = MagicMock(returncode=0, stdout="info", stderr="")
+        with patch("subprocess.run", return_value=mock_result) as run:
+            result = validate_command_output(
+                "kubectl get configmap update-config -o jsonpath='{.data.LOG_LEVEL}'",
+                expected_equals="debug",
+            )
+        assert run.call_args.args[0][-1] == "jsonpath={.data.LOG_LEVEL}"
+        assert not result.success
+
+    def test_all_of_requires_every_observation(self):
+        spec = {
+            "type": "all_of",
+            "checks": [
+                {"type": "command_output", "command": "kubectl get configmap update-config", "expected_equals": "debug"},
+                {"type": "command_output", "command": "kubectl exec deployment/update-app -- printenv LOG_LEVEL", "expected_equals": "debug"},
+            ],
+        }
+        values = [
+            MagicMock(returncode=0, stdout="debug", stderr=""),
+            MagicMock(returncode=0, stdout="info", stderr=""),
+        ]
+        with patch("subprocess.run", side_effect=values):
+            result = validate_from_spec(spec)
+        assert not result.success
+        assert "Check 2 failed" in result.message
+
+    def test_empty_endpoint_address_cannot_pass(self):
+        spec = {
+            "type": "command_output",
+            "command": "kubectl get endpoints my-service -o jsonpath='{.subsets[0].addresses[0].ip}'",
+            "expected_nonempty": True,
+        }
+        with patch("subprocess.run", return_value=MagicMock(returncode=0, stdout="", stderr="")):
+            assert not validate_from_spec(spec).success
+        with patch("subprocess.run", return_value=MagicMock(returncode=0, stdout="10.0.0.5", stderr="")):
+            assert validate_from_spec(spec).success
+
+    def test_any_of_accepts_either_rollout_change(self):
+        spec = {
+            "type": "any_of",
+            "checks": [
+                {"type": "command_output", "command": "kubectl get deployment slow-app -o jsonpath='{.spec.strategy.rollingUpdate.maxSurge}'", "expected_not_equals": "1"},
+                {"type": "command_output", "command": "kubectl get deployment slow-app -o jsonpath='{.spec.strategy.rollingUpdate.maxUnavailable}'", "expected_not_equals": "0"},
+            ],
+        }
+        unchanged = [MagicMock(returncode=0, stdout="1", stderr=""), MagicMock(returncode=0, stdout="0", stderr="")]
+        with patch("subprocess.run", side_effect=unchanged):
+            assert not validate_from_spec(spec).success
+        faster = [MagicMock(returncode=0, stdout="1", stderr=""), MagicMock(returncode=0, stdout="2", stderr="")]
+        with patch("subprocess.run", side_effect=faster):
+            assert validate_from_spec(spec).success
+
     def test_successful_command_with_expected_contains(self):
         """Test command passes when expected text is found."""
         mock_result = MagicMock()

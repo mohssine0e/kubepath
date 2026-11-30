@@ -319,9 +319,14 @@ scenarios:
       - "Increase maxSurge or maxUnavailable for faster updates"
       - "kubectl patch deployment slow-app -p '{\"spec\":{\"strategy\":{\"rollingUpdate\":{\"maxSurge\":3,\"maxUnavailable\":2}}}}'"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get deployment slow-app -o jsonpath='{.spec.strategy.rollingUpdate.maxSurge}'"
-      expected_contains: ""
+      type: "any_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get deployment slow-app -o jsonpath='{.spec.strategy.rollingUpdate.maxSurge}'"
+          expected_not_equals: "1"
+        - type: "command_output"
+          command: "kubectl get deployment slow-app -o jsonpath='{.spec.strategy.rollingUpdate.maxUnavailable}'"
+          expected_not_equals: "0"
     points: 25
     hint_penalty: 5
 

@@ -94,6 +94,13 @@ class TestPrepareQuestions:
             assert len(engine.questions) == 4
             assert engine.max_points == 30  # 5 + 5 + 10 + 10
 
+    def test_zero_percent_does_not_mix_review_questions(self, sample_quiz_data):
+        with patch("kubepath.quiz.engine.get_error_bank_questions") as review:
+            engine = QuizEngine(chapter=1, quiz_data=sample_quiz_data)
+            engine.prepare_questions(error_bank_percent=0)
+        review.assert_not_called()
+        assert engine.questions == sample_quiz_data["questions"]
+
     def test_prepare_with_error_bank(self, sample_quiz_data):
         """Test prepare questions with error bank questions."""
         error_question = {
@@ -376,19 +383,21 @@ class TestAIHints:
         # hints_used should NOT increment since no hint was given
         assert engine.hints_used == 0
 
-    def test_hint_deducts_points(self, sample_quiz_data):
-        """Test AI hint deducts points only on success."""
+    def test_hint_reduces_current_question_points(self, sample_quiz_data):
+        """An early hint reduces the points earned for that question."""
         mock_gemini = MagicMock()
         mock_gemini.answer_question.return_value = "Try thinking about what kubectl get does."
 
         engine = QuizEngine(chapter=1, quiz_data=sample_quiz_data, gemini_client=mock_gemini)
         engine.prepare_questions(error_bank_percent=0)
-        engine.total_points = 10  # Start with some points
-
         hint = engine.get_ai_hint()
 
         assert hint is not None
-        assert engine.total_points == 8  # 10 - 2 penalty
+        assert engine.total_points == 0
+        result = engine.check_answer("B")
+        assert result.points_earned == 3
+        assert engine.total_points == 3
+        assert engine.get_summary()["hint_penalty_total"] == 2
         assert engine.hints_used == 1
         # Verify answer_question was called with correct params
         mock_gemini.answer_question.assert_called_once()
@@ -450,10 +459,10 @@ class TestStatePersistence:
 
 
 class TestUnlimitedRetries:
-    """Tests for unlimited retry functionality."""
+    """Retries teach the answer but do not turn a miss into first-try mastery."""
 
-    def test_retry_no_point_penalty(self, sample_quiz_data):
-        """Test that retrying doesn't deduct points."""
+    def test_retry_learns_without_first_try_points(self, sample_quiz_data):
+        """A correct retry advances but earns no first-try points."""
         engine = QuizEngine(chapter=1, quiz_data=sample_quiz_data)
         engine.prepare_questions(error_bank_percent=0)
 
@@ -465,10 +474,13 @@ class TestUnlimitedRetries:
         # Retry with correct answer
         result2 = engine.check_answer("B")
         assert result2.correct is True
-        assert engine.total_points == 5  # Full points
+        assert engine.total_points == 0
+        assert result2.points_earned == 0
+        assert engine.answers[0]["first_try_correct"] is False
+        assert engine.get_summary()["first_try_correct"] == 0
 
-    def test_multiple_retries_full_points(self, sample_quiz_data):
-        """Test multiple retries still give full points."""
+    def test_multiple_retries_cannot_guess_to_full_score(self, sample_quiz_data):
+        """Repeated guesses do not make a failed item count as mastered."""
         engine = QuizEngine(chapter=1, quiz_data=sample_quiz_data)
         engine.prepare_questions(error_bank_percent=0)
 
@@ -480,4 +492,26 @@ class TestUnlimitedRetries:
         # Finally correct
         result = engine.check_answer("B")
         assert result.correct is True
-        assert engine.total_points == 5  # Still full points
+        assert engine.total_points == 0
+        assert engine.get_summary()["passed"] is False
+
+    def test_resume_keeps_question_order_and_missed_item(self, sample_quiz_data):
+        engine = QuizEngine(chapter=1, quiz_data=sample_quiz_data)
+        engine.prepare_questions(error_bank_percent=0)
+        engine.check_answer("A")
+        state = engine.get_state_for_persistence()
+
+        resumed = QuizEngine(chapter=1, quiz_data=sample_quiz_data)
+        resumed.prepare_questions(error_bank_percent=0)
+        resumed.restore_state(state)
+        assert resumed.questions == engine.questions
+        assert resumed.get_current_question()["question"] == "What is a Pod?"
+        assert resumed.check_answer("B").points_earned == 0
+
+    def test_short_command_fragment_is_not_an_answer(self, sample_quiz_data):
+        sample_quiz_data["questions"][2]["expected_contains"] = "get"
+        engine = QuizEngine(chapter=1, quiz_data=sample_quiz_data)
+        engine.prepare_questions(error_bank_percent=0)
+        engine.current_index = 2
+        assert not engine.check_answer("get").correct
+        assert engine.check_answer("kubectl get po").correct

@@ -368,17 +368,10 @@ scenarios:
   - id: "scenario-02"
     title: "ConfigMap Not Updating"
     description: |
-      You updated a ConfigMap but the application isn't picking up the changes.
-
-      ```
-      $ kubectl edit configmap app-config
-      # Changed LOG_LEVEL from "info" to "debug"
-
-      $ kubectl exec app-pod -- printenv | grep LOG
-      LOG_LEVEL=info  ← Still shows old value!
-      ```
-
-      Your mission: Make the pod see the updated config!
+      A Deployment reads LOG_LEVEL from a ConfigMap. It currently sees "info".
+      Change the ConfigMap to "debug", replace the running pod through the
+      Deployment, and confirm the new pod reads "debug". Updating the
+      ConfigMap alone does not refresh environment variables in a running pod.
     manifest: |
       apiVersion: v1
       kind: ConfigMap
@@ -388,27 +381,41 @@ scenarios:
         LOG_LEVEL: info
       ---
       apiVersion: v1
-      kind: Pod
+      kind: Deployment
       metadata:
-        name: update-pod
+        name: update-app
       spec:
-        containers:
-        - name: app
-          image: nginx
-          env:
-          - name: LOG_LEVEL
-            valueFrom:
-              configMapKeyRef:
-                name: update-config
-                key: LOG_LEVEL
+        replicas: 1
+        selector:
+          matchLabels:
+            app: update-app
+        template:
+          metadata:
+            labels:
+              app: update-app
+          spec:
+            containers:
+            - name: app
+              image: nginx
+              env:
+              - name: LOG_LEVEL
+                valueFrom:
+                  configMapKeyRef:
+                    name: update-config
+                    key: LOG_LEVEL
     hints:
-      - "Environment variables are set at pod start time"
-      - "Unlike volume mounts, env vars don't auto-update"
-      - "You need to restart the pod: kubectl delete pod update-pod"
+      - "Check the ConfigMap value and the value inside the running container separately."
+      - "Environment variables are read when a pod starts; updating the ConfigMap is only the first step."
+      - "After setting LOG_LEVEL=debug, use kubectl rollout restart deployment/update-app."
     solution_validation:
-      type: "command_output"
-      command: "kubectl get configmap update-config -o yaml"
-      expected_contains: "LOG_LEVEL"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get configmap update-config -o jsonpath='{.data.LOG_LEVEL}'"
+          expected_equals: "debug"
+        - type: "command_output"
+          command: "kubectl exec deployment/update-app -- printenv LOG_LEVEL"
+          expected_equals: "debug"
     points: 25
     hint_penalty: 5
 
@@ -497,3 +504,32 @@ quiz:
       correct: false
       explanation: "Env vars are set at pod startup. You must restart the pod to pick up changes."
       points: 5
+
+    - type: "multiple_choice"
+      question: |
+        A Deployment's ConfigMap now has LOG_LEVEL=debug, but its running pod
+        still prints LOG_LEVEL=info. What is the next useful action?
+      options:
+        - "Wait for the environment variable to update automatically"
+        - "Run kubectl rollout restart deployment/update-app, then verify the new pod"
+        - "Delete the ConfigMap and wait for it to be recreated"
+        - "Change the ConfigMap key name to LOG_LEVEL_NEW"
+      correct: 1
+      retry_hint: "Check when an environment variable is read: at pod start or continuously."
+      explanation: "Environment variables are captured when a pod starts. A Deployment rollout creates replacement pods that read the new ConfigMap value."
+      points: 10
+
+    - type: "multiple_choice"
+      question: |
+        A ConfigMap is mounted at /etc/app/settings.yaml using subPath. The
+        ConfigMap changed, but the file in the running pod did not. Which
+        explanation and repair fit the evidence?
+      options:
+        - "subPath mounts do not receive live ConfigMap updates; use a normal directory mount or replace the pod"
+        - "ConfigMap volume mounts never update; switch to an environment variable"
+        - "The app must use envFrom before any ConfigMap volume can update"
+        - "The file will update only after changing the ConfigMap name"
+      correct: 0
+      retry_hint: "The subPath behavior differs from a normal projected ConfigMap directory."
+      explanation: "A ConfigMap projected through a normal volume updates eventually; a subPath mount does not. Replace the pod or change the mount design."
+      points: 10

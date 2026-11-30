@@ -63,6 +63,11 @@ this file before changing installations. For test runs, set
 `KUBEPATH_PROGRESS_DIR` to a temporary directory. Set `KUBEPATH_NO_UPDATE=1`
 while working on a local checkout so the built-in updater leaves it alone.
 
+Quiz retries remain available for learning, but only a correct first attempt
+earns points. A quiz below its passing score stays open for a later retry.
+See [the improvement tracker](KUBEPATH_IMPROVEMENT_PLAN.md) for the content and
+reliability work still in progress.
+
 **Start without a cluster!** You can learn concepts and take quizzes immediately. Set up the hands-on environment when you're ready for practice.
 
 ### Gamification

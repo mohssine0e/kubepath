@@ -125,6 +125,16 @@ command_practice:
 | `resource_exists` | Check if a K8s resource exists |
 | `resource_state` | Check resource status (Running, Ready, etc.) |
 | `resource_state_stable` | Check state is stable for N seconds |
+| `all_of` | Require every nested `checks` validation to succeed (scenario solutions) |
+| `any_of` | Accept any one of several valid solution checks |
+
+For `command_output`, `expected_equals` requires the entire trimmed output to match.
+`expected_nonempty: true` requires non-empty standard output, useful for a
+targeted JSONPath result such as a Service endpoint address.
+`expected_not_equals` requires a non-empty value different from the original,
+for cases where several valid values can solve the task.
+Use a positive expectation for a scenario solution. A command that only exits
+successfully does not prove the learner fixed the problem.
 
 ---
 

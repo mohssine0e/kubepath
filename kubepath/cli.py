@@ -64,6 +64,7 @@ from kubepath.utils import (
     save_quiz_state,
     load_quiz_state,
     clear_quiz_state,
+    record_quiz_attempt,
     get_course_progress,
     get_chapter_progress,
     estimate_course_time_remaining,
@@ -893,8 +894,7 @@ def prompt_gemini_setup() -> bool:
     console.print()
     console.print("[info]🤖 AI Assistant Setup[/info]")
     console.print()
-    console.print("[success]✓ 100% FREE - No credit card required![/success]")
-    console.print("[hint]kubepath uses only the free tier of Google's Gemini API.[/hint]")
+    console.print("[hint]AI help is optional. Check Google's current availability and limits before creating a key.[/hint]")
     console.print()
     console.print("[info]How to get your free API key (takes ~1 minute):[/info]")
     console.print()
@@ -903,10 +903,7 @@ def prompt_gemini_setup() -> bool:
     console.print("  3. Click 'Create API Key' → Select any project")
     console.print("  4. Copy the generated key")
     console.print()
-    console.print("[info]Free quota (more than enough for learning!):[/info]")
-    console.print("  • 50-250 requests per day")
-    console.print("  • 15 requests per minute")
-    console.print("  • No billing or payment setup needed")
+    console.print("[hint]Questions and exercise context are sent to the AI provider when you ask for help.[/hint]")
     console.print()
     console.print("[hint]Paste your API key here (or 'q' to skip):[/hint]")
 
@@ -1254,7 +1251,8 @@ def interactive_quiz(
         chapter_meta: Chapter metadata dictionary.
 
     Returns:
-        - "completed": User completed the quiz
+        - "passed": User met the passing score
+        - "failed": User completed the attempt below the passing score
         - "quit": User quit
     """
     console = get_console()
@@ -1262,6 +1260,7 @@ def interactive_quiz(
     # Create quiz engine
     gemini = GeminiClient() if GEMINI_AVAILABLE and is_gemini_configured() else None
     engine = QuizEngine(chapter_num, quiz_data, gemini_client=gemini)
+    engine.prepare_questions(error_bank_percent=20)
 
     # Load saved state if resuming
     saved_state = load_quiz_state(chapter_num)
@@ -1269,9 +1268,6 @@ def interactive_quiz(
         engine.restore_state(saved_state)
         console.print("[info]Resuming quiz from where you left off.[/info]")
         input("\nPress Enter to continue...")
-
-    # Prepare questions (80% current + 20% error bank)
-    engine.prepare_questions(error_bank_percent=20)
 
     # Set active session
     set_active_session(chapter_num, "quiz")
@@ -1321,7 +1317,7 @@ def interactive_quiz(
             f"[hint]Score: {engine.total_points} pts[/hint]",
         ]
         if engine.hints_used > 0:
-            status_parts.append(f"[warning]AI Hints: {engine.hints_used} (-{engine.hints_used * engine.ai_hint_penalty} pts)[/warning]")
+            status_parts.append(f"[warning]AI Hints: {engine.hints_used} (up to {engine.hints_used * engine.ai_hint_penalty} pts)[/warning]")
         console.print("  ".join(status_parts))
 
         # Navigation help
@@ -1342,13 +1338,7 @@ def interactive_quiz(
         if answer.lower() in ("q", "quit", "exit"):
             # Save state before quitting
             state = engine.get_state_for_persistence()
-            save_quiz_state(
-                chapter_num,
-                state["current_index"],
-                state["answers"],
-                state["total_points"],
-                state["hints_used"],
-            )
+            save_quiz_state(chapter_num, **state)
             console.print(f"\n[info]Quiz progress saved. Resume anytime.[/info]")
             return "quit"
 
@@ -1379,7 +1369,7 @@ def interactive_quiz(
             hint = engine.get_ai_hint(question)
             if hint:
                 console.print()
-                console.print(f"[info]🤖 AI Hint (-{engine.ai_hint_penalty} pts):[/info]")
+                console.print(f"[info]🤖 AI Hint (up to -{engine.ai_hint_penalty} pts on this question):[/info]")
                 console.print()
                 console.print(f"   {hint}")
             else:
@@ -1417,13 +1407,7 @@ def interactive_quiz(
 
         # Save progress after each action
         state = engine.get_state_for_persistence()
-        save_quiz_state(
-            chapter_num,
-            state["current_index"],
-            state["answers"],
-            state["total_points"],
-            state["hints_used"],
-        )
+        save_quiz_state(chapter_num, **state)
 
     # Quiz complete
     clear_screen()
@@ -1439,6 +1423,7 @@ def interactive_quiz(
         passed=summary["passed"],
         passing_score=passing_score,
         console=console,
+        first_try_correct=summary["first_try_correct"],
     )
 
     # Show additional stats
@@ -1448,9 +1433,10 @@ def interactive_quiz(
     if summary["error_bank_questions"] > 0:
         console.print(f"[hint]Review questions included: {summary['error_bank_questions']}[/hint]")
 
-    # Update gamification
-    if summary["score"] > 0:
-        gamification_result = update_gamification_data(summary["score"])
+    # Failed attempts remain in the review bank and do not grant XP.
+    new_points = record_quiz_attempt(chapter_num, summary["score"], summary["passed"])
+    if new_points > 0:
+        gamification_result = update_gamification_data(new_points)
         if gamification_result.get("level_up"):
             input("\nPress Enter to continue...")
             clear_screen()
@@ -1468,7 +1454,7 @@ def interactive_quiz(
     clear_quiz_state(chapter_num)
 
     input("\nPress Enter to continue...")
-    return "completed"
+    return "passed" if summary["passed"] else "failed"
 
 
 def run_chapter(chapter_num: int, start_section: str | None = None):
@@ -1655,9 +1641,12 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
 
             if result == "quit":
                 return
-            elif result == "completed":
+            elif result == "passed":
                 mark_section_completed(chapter_num, "quiz")
                 section = "completed"
+            elif result == "failed":
+                console.print("[hint]Review missed questions and retry this chapter's quiz when ready.[/hint]")
+                return
 
         elif section == "completed":
             # Show chapter completion
