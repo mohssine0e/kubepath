@@ -14,6 +14,13 @@ from kubepath.utils.progress import (
     get_progress_dir,
     get_progress_file,
     record_quiz_attempt,
+    record_section_points,
+    get_chapter_mastery,
+    mark_section_completed,
+    save_to_error_bank,
+    get_due_review_count,
+    record_review_success,
+    get_error_bank_questions,
 )
 
 
@@ -138,6 +145,40 @@ class TestSaveProgress:
             data = json.loads(progress_file.read_text())
             assert data["chapters"]["20"]["quiz_attempts"] == 4
             assert data["chapters"]["20"]["quiz_best_score"] == 45
+
+    def test_skipped_stage_advances_without_mastery(self, tmp_path):
+        progress_file = tmp_path / "progress.json"
+        with patch("kubepath.utils.progress.get_progress_file", return_value=progress_file):
+            for section in ("concepts", "practice", "scenarios", "quiz"):
+                mark_section_completed(20, section, outcome="skipped" if section == "practice" else "passed")
+            assert not get_chapter_mastery(20)
+            data = json.loads(progress_file.read_text())
+            assert data["chapters"]["20"]["section"] == "completed"
+            assert data["chapters"]["20"]["section_outcomes"]["practice"] == "skipped"
+
+    def test_replaying_scenario_only_awards_improved_score(self, tmp_path):
+        progress_file = tmp_path / "progress.json"
+        with patch("kubepath.utils.progress.get_progress_file", return_value=progress_file):
+            assert record_section_points(20, "scenarios", 25) == 25
+            assert record_section_points(20, "scenarios", 25) == 0
+            assert record_section_points(20, "scenarios", 40) == 15
+
+    def test_wrong_question_requires_later_review(self, tmp_path):
+        progress_file = tmp_path / "progress.json"
+        question = {"type": "true_false", "question": "Pods update env vars automatically?", "correct": False, "points": 5}
+        with patch("kubepath.utils.progress.get_progress_file", return_value=progress_file):
+            save_to_error_bank(20, question, "true")
+            assert get_due_review_count() == 0
+            assert get_error_bank_questions(1) == []
+            assert not record_review_success(question["question"])
+            data = json.loads(progress_file.read_text())
+            data["error_bank"][0]["next_review"] = "2000-01-01"
+            progress_file.write_text(json.dumps(data))
+            assert get_due_review_count() == 1
+            assert get_error_bank_questions(1)[0]["_source_chapter"] == 20
+            assert record_review_success(question["question"])
+            assert get_due_review_count() == 0
+            assert len(json.loads(progress_file.read_text())["review_history"]) == 1
 
 
 class TestGetCurrentConcept:

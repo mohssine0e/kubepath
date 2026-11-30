@@ -27,6 +27,33 @@ class TestCLIApp:
         assert result.exit_code == 0
         assert "Interactive CLI application for learning Kubernetes" in result.stdout
 
+    def test_stats_command_is_read_only(self, tmp_path):
+        result = runner.invoke(app, ["stats"])
+        assert result.exit_code == 0
+        assert "Chapters completed" in result.stdout
+        assert "Chapters mastered" in result.stdout
+        assert not (tmp_path / ".kubepath" / "progress.json").exists()
+
+    def test_review_does_not_change_active_chapter(self, tmp_path):
+        import json
+        from kubepath.utils.progress import save_to_error_bank, set_active_session, load_progress
+
+        question = {"type": "true_false", "question": "Do pod env vars update live?", "correct": False,
+                    "explanation": "Pod environment variables are fixed at startup.", "points": 5}
+        set_active_session(20, "scenarios")
+        save_to_error_bank(20, question, "true")
+        progress_file = tmp_path / ".kubepath" / "progress.json"
+        data = json.loads(progress_file.read_text())
+        data["error_bank"][0]["next_review"] = "2000-01-01"
+        progress_file.write_text(json.dumps(data))
+
+        result = runner.invoke(app, ["review"], input="false\n")
+        assert result.exit_code == 0
+        assert "weak item is cleared" in result.stdout
+        assert load_progress()["active_chapter"] == 20
+        assert load_progress()["active_section"] == "scenarios"
+        assert load_progress()["error_bank"] == []
+
 
 class TestStartCommand:
     """Tests for the start command."""
@@ -73,6 +100,18 @@ class TestStartCommand:
                 with patch("builtins.input", return_value=""):
                     run_chapter(20, start_section="quiz")
         completed.assert_not_called()
+
+    def test_theory_mode_records_skipped_hands_on_sections(self):
+        from kubepath.utils.progress import load_progress
+
+        with patch("kubepath.cli.get_hands_on_mode", return_value=False):
+            with patch("kubepath.cli.interactive_quiz", return_value="failed"):
+                with patch("builtins.input", return_value=""):
+                    run_chapter(20, start_section="practice")
+        outcomes = load_progress()["chapters"]["20"]["section_outcomes"]
+        assert outcomes["practice"] == "skipped"
+        assert outcomes["scenarios"] == "skipped"
+        assert "quiz" not in outcomes
 
 
 class TestListCommand:
@@ -583,8 +622,8 @@ class TestInteractivePractice:
                     mock_console.return_value = MagicMock()
                     with patch("builtins.input", return_value=""):
                         result = interactive_practice(1, practices, chapter_meta)
-                        # Returns "completed" because output contains "hello"
-                        assert result == "completed"
+                        # All practice items were solved, so the stage passed.
+                        assert result == "passed"
 
     def test_previous_goes_back(self):
         """Test that 'p' goes to previous practice."""

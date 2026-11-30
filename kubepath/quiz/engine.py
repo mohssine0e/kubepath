@@ -7,7 +7,7 @@ from typing import Any, Optional
 from kubepath.utils.progress import (
     get_error_bank_questions,
     save_to_error_bank,
-    remove_from_error_bank,
+    record_review_success,
 )
 
 
@@ -171,10 +171,10 @@ class QuizEngine:
                 "first_try_correct": first_try,
             }
 
-            # Remove from error bank if it was there and user got it right
+            # A weak item clears only when recalled later from the due review mix.
             question_text = question.get("question", "")
-            if first_try:
-                remove_from_error_bank(question_text)
+            if first_try and question.get("_from_error_bank"):
+                record_review_success(question_text)
         else:
             self._missed_indices.add(self.current_index)
 

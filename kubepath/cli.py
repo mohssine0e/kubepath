@@ -58,6 +58,14 @@ from kubepath.utils import (
     clear_active_session,
     get_chapter_section,
     mark_section_completed,
+    record_section_points,
+    get_chapter_mastery,
+    load_progress,
+    load_error_bank,
+    get_error_bank_questions,
+    get_due_review_count,
+    record_review_success,
+    save_to_error_bank,
     save_scenario_state,
     load_scenario_state,
     clear_scenario_state,
@@ -730,7 +738,7 @@ def interactive_practice(
                 if len(completed) < total:
                     console.print(f"\n[hint]Skipping remaining practice(s). No points awarded for skipped items.[/hint]")
                     input("\nPress Enter...")
-                return "completed"
+                return "passed" if len(completed) == total else "skipped"
             continue
 
         if user_command.lower() in ("p", "prev", "previous"):
@@ -845,8 +853,9 @@ def interactive_practice(
                 console.print(f"[points]Total: {total_points} points[/points]")
 
                 # Update gamification
-                if total_points > 0:
-                    gamification_result = update_gamification_data(total_points)
+                new_points = record_section_points(chapter_num, "practice", total_points)
+                if new_points > 0:
+                    gamification_result = update_gamification_data(new_points)
                     if gamification_result.get("level_up"):
                         input("\nPress Enter to continue...")
                         clear_screen()
@@ -861,7 +870,7 @@ def interactive_practice(
                         _handle_share_prompt(level_up["level"], level_up["name"], console)
 
                 input("\nPress Enter to continue...")
-                return "completed"
+                return "passed"
             else:
                 input("\nPress Enter...")
         else:
@@ -1209,17 +1218,20 @@ def interactive_scenarios(
                     command_history=engine.get_command_history_for_persistence(),
                 )
 
-    # All scenarios done
-    mark_section_completed(chapter_num, "scenarios")
-    clear_scenario_state(chapter_num)  # Clean up saved scenario state
+    # The route can finish with skipped items; keep that separate from mastery.
+    outcome = "passed" if len(completed) == total else "skipped"
 
     console.print()
-    console.print(f"[success]All scenarios completed![/success]")
+    console.print(f"[info]Scenarios solved: {len(completed)}/{total}[/info]")
     if total_points > 0:
         console.print(f"[points]Total: {total_points} points[/points]")
 
         # Update gamification
-        gamification_result = update_gamification_data(total_points)
+        new_points = record_section_points(chapter_num, "scenarios", total_points)
+        if new_points > 0:
+            gamification_result = update_gamification_data(new_points)
+        else:
+            gamification_result = {}
         if gamification_result.get("level_up"):
             input("\nPress Enter to continue...")
             clear_screen()
@@ -1235,7 +1247,9 @@ def interactive_scenarios(
 
     input("\nPress Enter to continue...")
 
-    return "completed"
+    clear_scenario_state(chapter_num)
+
+    return outcome
 
 
 def interactive_quiz(
@@ -1521,6 +1535,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 render_section_transition("concepts", "practice", chapter_meta, console)
                 render_chapter_summary(chapter_data, console)
                 console.print()
+                mark_section_completed(chapter_num, "concepts")
 
                 # Check K8s environment before proceeding to practice
                 practices = chapter_data.get("command_practice", [])
@@ -1528,12 +1543,11 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                     # Only check environment if there are practices
                     if not check_k8s_environment_interactive():
                         # User chose to skip practice - go to scenarios (which will route to quiz if skipped)
+                        mark_section_completed(chapter_num, "practice", outcome="skipped")
                         section = "scenarios"
                         continue
                     env_check_passed = True  # Mark that env check passed
 
-                # Mark concepts completed ONLY after user commits to proceeding
-                mark_section_completed(chapter_num, "concepts")
                 section = "practice"
 
         elif section == "practice":
@@ -1541,6 +1555,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
 
             if not practices:
                 # No practice, go to scenarios
+                mark_section_completed(chapter_num, "practice", outcome="skipped")
                 section = "scenarios"
                 continue
 
@@ -1549,7 +1564,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 render_hands_on_skip_message("practice", console)
                 console.print("[hint]Press Enter to continue...[/hint]")
                 input()
-                mark_section_completed(chapter_num, "practice")
+                mark_section_completed(chapter_num, "practice", outcome="skipped")
                 section = "scenarios"
                 continue
 
@@ -1557,6 +1572,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
             if not env_check_passed:
                 if not check_k8s_environment_interactive():
                     # User skipped practice - go to scenarios
+                    mark_section_completed(chapter_num, "practice", outcome="skipped")
                     section = "scenarios"
                     continue
                 env_check_passed = True
@@ -1569,8 +1585,8 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
 
             if result == "quit":
                 return
-            elif result == "completed":
-                mark_section_completed(chapter_num, "practice")
+            elif result in ("passed", "skipped"):
+                mark_section_completed(chapter_num, "practice", outcome=result)
                 section = "scenarios"
 
         elif section == "scenarios":
@@ -1578,6 +1594,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
 
             if not scenarios:
                 # No scenarios, go to quiz
+                mark_section_completed(chapter_num, "scenarios", outcome="skipped")
                 section = "quiz"
                 continue
 
@@ -1588,7 +1605,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 render_hands_on_skip_message("scenarios", console)
                 console.print("[hint]Press Enter to continue...[/hint]")
                 input()
-                mark_section_completed(chapter_num, "scenarios")
+                mark_section_completed(chapter_num, "scenarios", outcome="skipped")
                 section = "quiz"
                 continue
 
@@ -1601,6 +1618,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
             # Check K8s environment before scenarios
             if not check_k8s_environment_interactive():
                 # User skipped scenarios - go to quiz
+                mark_section_completed(chapter_num, "scenarios", outcome="skipped")
                 section = "quiz"
                 continue
 
@@ -1612,8 +1630,8 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
 
             if result == "quit":
                 return
-            elif result == "completed":
-                mark_section_completed(chapter_num, "scenarios")
+            elif result in ("passed", "skipped"):
+                mark_section_completed(chapter_num, "scenarios", outcome=result)
                 section = "quiz"
 
         elif section == "quiz":
@@ -1621,7 +1639,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
 
             if not quiz_data or not quiz_data.get("questions"):
                 # No quiz, go directly to completed
-                mark_section_completed(chapter_num, "quiz")
+                mark_section_completed(chapter_num, "quiz", outcome="skipped")
                 section = "completed"
                 continue
 
@@ -2119,6 +2137,63 @@ def main(ctx: typer.Context):
 
 
 # Keep existing commands for power users
+@app.command()
+def stats():
+    """Show course completion, verified mastery, and review needs."""
+    console = get_console()
+    progress = load_progress()
+    chapter_numbers = get_available_chapters()
+    records = progress.get("chapters", {})
+    completed = [number for number in chapter_numbers if records.get(str(number), {}).get("section") == "completed"]
+    mastered = [number for number in completed if get_chapter_mastery(number)]
+    skipped = [number for number in completed if "skipped" in records.get(str(number), {}).get("section_outcomes", {}).values()]
+    legacy = [number for number in completed if not records.get(str(number), {}).get("section_outcomes")]
+    console.print(f"[info]Chapters completed:[/info] {len(completed)}/{len(chapter_numbers)}")
+    console.print(f"[success]Chapters mastered:[/success] {len(mastered)}/{len(chapter_numbers)}")
+    console.print(f"[hint]Completed with a skipped stage: {len(skipped)}[/hint]")
+    console.print(f"[hint]Legacy completions without mastery evidence: {len(legacy)}[/hint]")
+    console.print(f"[hint]Questions in review bank: {len(load_error_bank())} (due: {get_due_review_count()})[/hint]")
+    if progress.get("active_chapter"):
+        console.print(f"[chapter]Resume: Chapter {progress['active_chapter']} · {progress.get('active_section', 'concepts')}[/chapter]")
+
+
+@app.command()
+def review():
+    """Recall due weak questions without moving chapter progress."""
+    console = get_console()
+    questions = get_error_bank_questions(count=10)
+    if not questions:
+        console.print("[info]No weak questions are due today.[/info]")
+        return
+    engine = QuizEngine(-1, {"questions": questions})
+    engine.prepare_questions(error_bank_percent=0)
+    for index, question in enumerate(engine.questions, 1):
+        source = question.get("_source_chapter")
+        console.print(f"[chapter]Review {index}/{len(engine.questions)}[/chapter]")
+        render_quiz_question(question, index, len(engine.questions), console)
+        if isinstance(source, int) and source > 0:
+            console.print(f"[hint]From chapter {source}. Type 'lesson' for its key takeaways.[/hint]")
+        while True:
+            answer = input("> ").strip()
+            if answer.lower() in {"q", "quit", "exit"}:
+                return
+            if answer.lower() == "lesson" and isinstance(source, int) and source > 0:
+                render_chapter_summary(load_chapter(source), console)
+                continue
+            if answer.lower() in {"s", "skip"}:
+                console.print(f"[hint]{question.get('explanation', 'Review this topic and try again later.')}[/hint]")
+                break
+            if engine._validate_answer(question, answer):
+                record_review_success(question.get("question", ""))
+                console.print("[success]Correct. This weak item is cleared.[/success]")
+                console.print(f"[hint]{question.get('explanation', '')}[/hint]")
+                break
+            question_data = {key: value for key, value in question.items() if not key.startswith("_")}
+            save_to_error_bank(source if isinstance(source, int) else -1, question_data, answer)
+            console.print("[warning]Not yet. This question will return in a later review.[/warning]")
+            break
+
+
 @app.command()
 def summary(
     chapter: int = typer.Argument(..., help="Chapter number to review"),

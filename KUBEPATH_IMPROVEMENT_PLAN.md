@@ -24,7 +24,8 @@ Updated 2026-11-30. This is the tracker for bringing the proven ActionsPath idea
   See [the per-scenario audit](docs/CONTENT_AUDIT.md) for IDs and repair direction.
 - [ ] Audit all scenario manifests for deployability on a disposable cluster. Notably chapters 26 and 38 include resources that may fail at scenario setup; comments-only Helm scenarios need explicit prerequisites and measurable goals.
 - [ ] Review practice grading: the current route can accept unrelated successful commands that happen to print an expected substring. Add task-specific checks and safe command boundaries without breaking the intended hands-on route.
-- [ ] Prevent duplicate XP from replaying practice and scenario sections, and store completed item IDs so interrupted sessions resume exactly.
+- [x] Prevent duplicate XP from replaying practice and scenario sections by awarding only score improvements. Legacy completed sections are XP locked when replayed.
+- [ ] Store completed practice item IDs so interrupted sessions resume exactly. Scenario item indices are already saved, but scenario content changes still need an ID-based migration.
 - [ ] Add versioned progress backup and recovery for a damaged main file, without discarding a newer save.
 
 ## P1: learning and content
@@ -35,13 +36,16 @@ Updated 2026-11-30. This is the tracker for bringing the proven ActionsPath idea
 - [ ] Review each chapter's objectives, prerequisites, worked example, practice, scenarios, quiz and explanation against one another. Record objective-to-item mapping before changing item IDs or order.
 - [ ] Graduate every quiz from foundation to application to transfer. Keep meaningful items; add questions only where they test a distinct skill. Start with chapters 1–3 and 19–21, then expand by module. Trial difficulty with a learner.
 - [ ] Make wrong-answer feedback specific without revealing the answer before retry. Provide worked explanations after a final answer or skip.
-- [ ] Add delayed review with due dates and direct links back to the relevant concept. Existing error-bank mixing is random and can clear a weakness too soon.
-- [ ] Separate chapter completion from skill mastery. A skipped practice or scenario may advance the route, but it must not imply practical mastery.
+- [x] Add next-day due dates and a `review` command. Normal quiz retries keep weak questions in the bank; correct later recall clears them. Review shows the source chapter recap without changing navigation.
+- [ ] Add a direct link to the most relevant concept and a transfer task after successful review; chapter recap is the current route back.
+- [x] Separate chapter completion from skill mastery. New saves record passed/skipped outcomes, and `stats` counts only four passed sections as mastered. Legacy completions remain unverified rather than being called mastered.
 - [ ] Add optional end-of-module challenges only after the 76 existing scenarios are validated. Do not require a new cluster capability to complete theory and quiz.
 
 ## P2: UX and release
 
-- [ ] Show chapter progress, failed quiz status, weak topics and due review clearly in `list` and a new `stats` view.
+- [x] Add a read-only `stats` command for completed, mastered, skipped and legacy chapters plus error-bank size.
+- [x] Show due review count in `stats`.
+- [ ] Show failed quiz status and due review in `list`.
 - [x] Remove fixed AI pricing/quota claims from setup text and state that optional AI help sends exercise context to the provider. A detailed privacy review of command history remains open.
 - [ ] Audit terminal widths, interrupted input, unavailable kubectl/cluster, and updater behavior with a modified checkout.
 - [ ] Run content lint, focused regressions, the full suite, a real chapter 20 session on a disposable cluster, and Python 3.14 smoke tests before switching the installed environment. Never test by resetting the learner's save.

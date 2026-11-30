@@ -228,7 +228,7 @@ def get_chapter_section(chapter: int) -> str:
     return chapter_data.get("section", "concepts")
 
 
-def mark_section_completed(chapter: int, section: str) -> None:
+def mark_section_completed(chapter: int, section: str, outcome: str = "passed") -> None:
     """Mark a section as completed and advance to next section.
 
     Args:
@@ -246,6 +246,10 @@ def mark_section_completed(chapter: int, section: str) -> None:
 
     if chapter_key not in progress["chapters"]:
         progress["chapters"][chapter_key] = {}
+
+    if outcome not in {"passed", "skipped"}:
+        raise ValueError(f"Invalid section outcome: {outcome}")
+    progress["chapters"][chapter_key].setdefault("section_outcomes", {})[section] = outcome
 
     if section == "concepts":
         progress["chapters"][chapter_key]["concepts_completed"] = True
@@ -267,6 +271,30 @@ def mark_section_completed(chapter: int, section: str) -> None:
         progress.pop("active_section", None)
 
     _write_progress(progress)
+
+
+def record_section_points(chapter: int, section: str, points: int) -> int:
+    """Return new XP only, preserving legacy completed sections on replay."""
+    if section not in {"practice", "scenarios"}:
+        raise ValueError(f"Unsupported point section: {section}")
+    progress = load_progress()
+    chapter_data = progress.setdefault("chapters", {}).setdefault(str(chapter), {})
+    key = f"{section}_best_score"
+    previous = chapter_data.get(key)
+    if previous is None and chapter_data.get(f"{section}_completed"):
+        chapter_data[f"{section}_xp_locked_legacy"] = True
+    delta = 0 if chapter_data.get(f"{section}_xp_locked_legacy") else max(0, points - (previous or 0))
+    chapter_data[key] = max(points, previous or 0)
+    _write_progress(progress)
+    return delta
+
+
+def get_chapter_mastery(chapter: int) -> bool:
+    """A legacy completion without section evidence is not called mastery."""
+    progress = load_progress()
+    data = progress.get("chapters", {}).get(str(chapter), {})
+    outcomes = data.get("section_outcomes", {})
+    return all(outcomes.get(section) == "passed" for section in ("concepts", "practice", "scenarios", "quiz"))
 
 
 def is_section_completed(chapter: int, section: str) -> bool:
@@ -535,7 +563,7 @@ def save_to_error_bank(
         question_data: Full question dictionary from chapter YAML.
         user_answer: The answer the user gave (or "skipped").
     """
-    from datetime import datetime
+    from datetime import datetime, timedelta, timezone
 
     progress_dir = get_progress_dir()
     progress_dir.mkdir(parents=True, exist_ok=True)
@@ -547,11 +575,14 @@ def save_to_error_bank(
 
     # Check if this exact question already exists (avoid duplicates)
     question_text = question_data.get("question", "")
+    now = datetime.now(timezone.utc)
+    next_review = (now.date() + timedelta(days=1)).isoformat()
     for existing in progress["error_bank"]:
         if existing.get("question_data", {}).get("question") == question_text:
             # Update existing entry
             existing["user_answer"] = user_answer
-            existing["added_at"] = datetime.now().isoformat()
+            existing["added_at"] = now.isoformat()
+            existing["next_review"] = next_review
             existing["attempt_count"] = existing.get("attempt_count", 1) + 1
             _write_progress(progress)
             return
@@ -561,7 +592,8 @@ def save_to_error_bank(
         "question_data": question_data,
         "source_chapter": chapter,
         "user_answer": user_answer,
-        "added_at": datetime.now().isoformat(),
+        "added_at": now.isoformat(),
+        "next_review": next_review,
         "attempt_count": 1,
     })
 
@@ -585,6 +617,7 @@ def load_error_bank() -> list[dict[str, Any]]:
 def get_error_bank_questions(
     count: int,
     exclude_chapter: int | None = None,
+    due_only: bool = True,
 ) -> list[dict[str, Any]]:
     """Get random questions from error bank for 20% mix.
 
@@ -598,6 +631,11 @@ def get_error_bank_questions(
     import random
 
     error_bank = load_error_bank()
+
+    if due_only:
+        from datetime import datetime, timezone
+        today = datetime.now(timezone.utc).date().isoformat()
+        error_bank = [entry for entry in error_bank if entry.get("next_review", today) <= today]
 
     # Filter out questions from excluded chapter if specified
     if exclude_chapter is not None:
@@ -613,7 +651,38 @@ def get_error_bank_questions(
     selected = random.sample(error_bank, min(count, len(error_bank)))
 
     # Return just the question_data for mixing into quiz
-    return [e["question_data"] for e in selected]
+    return [{**e["question_data"], "_source_chapter": e.get("source_chapter")} for e in selected]
+
+
+def get_due_review_count() -> int:
+    """Count weak questions due today; old entries without dates are due now."""
+    from datetime import datetime, timezone
+    today = datetime.now(timezone.utc).date().isoformat()
+    return sum(entry.get("next_review", today) <= today for entry in load_error_bank())
+
+
+def record_review_success(question_text: str) -> bool:
+    """Retire a weak question only after it becomes due."""
+    from datetime import datetime, timezone
+    progress = load_progress()
+    today = datetime.now(timezone.utc).date().isoformat()
+    remaining = []
+    retired = False
+    for entry in progress.get("error_bank", []):
+        if (entry.get("question_data", {}).get("question") == question_text
+                and entry.get("next_review", today) <= today):
+            retired = True
+            progress.setdefault("review_history", []).append({
+                "question": question_text,
+                "source_chapter": entry.get("source_chapter"),
+                "reviewed_at": datetime.now(timezone.utc).isoformat(),
+            })
+        else:
+            remaining.append(entry)
+    if retired:
+        progress["error_bank"] = remaining
+        _write_progress(progress)
+    return retired
 
 
 def remove_from_error_bank(question_text: str) -> None:

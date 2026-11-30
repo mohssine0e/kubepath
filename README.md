@@ -65,6 +65,10 @@ while working on a local checkout so the built-in updater leaves it alone.
 
 Quiz retries remain available for learning, but only a correct first attempt
 earns points. A quiz below its passing score stays open for a later retry.
+Use `kubepath stats` to distinguish completed chapters from verified mastery;
+skipping hands-on stages advances the course without claiming practical mastery.
+Missed questions become due the next day. Use `kubepath review` to recall them
+without changing your active chapter; `lesson` shows the source chapter recap.
 See [the improvement tracker](KUBEPATH_IMPROVEMENT_PLAN.md) for the content and
 reliability work still in progress.
 
