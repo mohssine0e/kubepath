@@ -1,12 +1,12 @@
 # Kubepath learning and reliability improvement plan
 
-Updated 2026-11-30. This is the tracker for bringing the proven ActionsPath ideas into Kubepath while retaining the concepts → command practice → scenarios → quiz flow and existing chapter numbers. Changes happen in reviewable slices; a checked box requires evidence.
+Updated 2026-12-01. This is the tracker for bringing the proven ActionsPath ideas into Kubepath while retaining the concepts → command practice → scenarios → quiz flow and existing chapter numbers. Changes happen in reviewable slices; a checked box requires evidence.
 
 ## Baseline and learner data
 
 - Source checkout: upstream `e2e017e`, local recap and progress safety commit `0d676a6`.
 - 38 chapters, 113 concepts, 113 command practices, 76 scenarios, 293 quiz questions. Chapters 1–3 have 6–7 questions; most later chapters have 8.
-- Current learner save is chapter 20, scenarios. Keep `~/.kubepath/progress.json` intact. A dated backup exists outside the checkout. Tests use per-test isolated progress and config directories.
+- The learner save was at chapter 20 when work began. Keep `~/.kubepath/progress.json` intact. Dated backups exist outside the checkout. Tests use per-test isolated progress and config directories.
 - Existing save fields and chapter/scenario IDs remain readable. Add new fields as optional extensions. Never reset an old chapter to migrate it.
 
 ## P0: correctness and data integrity
@@ -20,20 +20,20 @@ Updated 2026-11-30. This is the tracker for bringing the proven ActionsPath idea
 - [x] Reject fragment-only command quiz answers when complete alternatives exist.
 - [x] Charge AI hints against the current quiz question when answered, so a hint on the first question is not free; preserve the count on resume.
 - [x] Parse quoted validator commands correctly; support an `all_of` outcome check and exact output.
-- [ ] Audit and repair all scenario validators. The 19 static blockers have drafted repairs and `content.quality --strict` now reports zero findings. Each starter, wrong, and solution state still needs a disposable-cluster trial before the scenario is verified.
+- [ ] Audit and repair all scenario validators. The 19 static blockers have drafted repairs and `content.quality --strict` now reports zero findings. Ten scenarios in chapters 12, 17, 20, 26, 29, 32 and 38 passed starter, wrong-state, solution and cleanup checks on a disposable Kind cluster. The rest still need cluster trials.
   See [the per-scenario audit](docs/CONTENT_AUDIT.md) for IDs and repair direction.
-- [x] Add a read-only content audit command. Strict mode now passes static checks for all 38 chapters, including Pod starter API versions and required images. The scan also found and repaired three scenarios in chapters 6–7 that previously failed during setup.
-- [ ] Audit all scenario manifests for deployability on a disposable cluster. Chapter 26 and 38 starters were made deployable; Chapter 29 uses deterministic static PV fixtures; Chapter 32 has a bundled Helm chart and measurable outcomes. These still need cluster tests.
-- [ ] Review practice grading: the current route can accept unrelated successful commands that happen to print an expected substring. Add task-specific checks and safe command boundaries without breaking the intended hands-on route.
+- [x] Add a read-only content audit command. Strict mode now passes static checks for all 38 chapters, including Pod and workload starter API versions and required Pod images. The scan found and repaired three scenarios in chapters 6–7; a Chapter 20 cluster trial found and repaired another invalid Deployment starter.
+- [x] Check all authored scenario starters against a disposable cluster. All 64 YAML starters pass server or client dry run after repairing a rejected Deployment, an invalid API version, and a namespace ordering mistake. Dry runs do not verify the remaining learner solution flows.
+- [ ] Review practice grading: the legacy route can accept unrelated successful commands that print an expected substring. Chapter 32 now requires the requested Helm command and meaningful output, using the bundled chart without a remote repository. Extend this to the remaining practice items after fixing their authored checks.
 - [x] Prevent duplicate XP from replaying practice and scenario sections by awarding only score improvements. Legacy completed sections are XP locked when replayed.
-- [ ] Store completed practice item IDs so interrupted sessions resume exactly. Scenario item indices are already saved, but scenario content changes still need an ID-based migration.
+- [x] Store completed practice item IDs and the current ID so interrupted sessions resume after content reordering. Scenario item indices are already saved, but scenario content changes still need an ID-based migration.
 - [ ] Add versioned progress backup and recovery for a damaged main file, without discarding a newer save.
-- [x] Track learner-created scenario resources for cleanup, refuse a preexisting matching resource, and delete dependents before their definitions. A cluster cleanup trial is still required.
+- [x] Track learner-created scenario resources for cleanup, refuse preexisting matching resources, and delete dependents before their definitions. The disposable cluster exposed and verified a PVC-before-PV cleanup correction. Manifest setup now runs an appropriate dry run before applying any document, refuses an existing starter resource, and cleans resources reported as newly created if the later apply fails.
 
 ## P1: learning and content
 
 - [x] Add chapter recap and read-only `summary` command. Chapter 20 has an authored recap; other chapters use existing key points pending review.
-- [x] Rewrite Chapter 20's ConfigMap update scenario to require a real value change in a Deployment Pod; add two transfer quiz questions with retry hints. Technical behavior checked against current Kubernetes documentation.
+- [x] Rewrite Chapter 20's ConfigMap update scenario to require a real value change in a Deployment Pod; add two transfer quiz questions with retry hints. The starter, original wrong state, ConfigMap-only wrong state, corrected rollout and cleanup passed on a disposable Kind cluster.
 - [x] Correct Chapter 21's Secret access model and obsolete automatic ServiceAccount token Secret claim; add an authored recap and two transfer questions. Checked against current Kubernetes Secrets and ServiceAccount documentation.
 - [ ] Review each chapter's objectives, prerequisites, worked example, practice, scenarios, quiz and explanation against one another. Record objective-to-item mapping before changing item IDs or order.
 - [ ] Graduate every quiz from foundation to application to transfer. Keep meaningful items; add questions only where they test a distinct skill. Start with chapters 1–3 and 19–21, then expand by module. Trial difficulty with a learner.
@@ -50,14 +50,14 @@ Updated 2026-11-30. This is the tracker for bringing the proven ActionsPath idea
 - [ ] Show failed quiz status and due review in `list`.
 - [x] Remove fixed AI pricing/quota claims from setup text and state that optional AI help sends exercise context to the provider. A detailed privacy review of command history remains open.
 - [ ] Audit terminal widths, interrupted input, unavailable kubectl/cluster, and updater behavior with a modified checkout.
-- [ ] Run content lint, focused regressions, the full suite, a real chapter 20 session on a disposable cluster, and Python 3.14 smoke tests before switching the installed environment. Static lint, the full suite and a wheel build now pass; cluster trials remain. Never test by resetting the learner's save.
+- [ ] Run content lint, focused regressions, the full suite, a real chapter 20 session on a disposable cluster, and Python 3.14 smoke tests before switching the installed environment. Static lint reports zero findings, 647 tests pass, the wheel builds with its Helm chart, Python 3.14 `summary`/`stats` smoke checks pass, and the Chapter 20 scenario 2 trial passed. A full interactive chapter run and the remaining scenario solution trials remain. Never test by resetting the learner's save.
 
 ## Current slice acceptance
 
 1. A wrong answer followed by a correct retry earns no first-try points; a failed quiz leaves the chapter at quiz and can be retried.
 2. A saved quiz resumes the same questions, including the same error-bank positions.
 3. `exec` alone cannot answer Chapter 20's command question.
-4. Chapter 20 scenario 2 fails when only the ConfigMap changed and passes only when both ConfigMap and running Deployment Pod expose `debug`.
+4. Chapter 20 scenario 2 fails when only the ConfigMap changed and passes only when both ConfigMap and running Deployment Pod expose `debug`. Verified on the disposable cluster.
 5. Existing chapter 20 progress remains readable and unchanged by read-only checks.
 
 Reference for Chapter 20 behavior: [Kubernetes ConfigMaps](https://kubernetes.io/docs/concepts/configuration/configmap/), [updating configuration via a ConfigMap](https://kubernetes.io/docs/tutorials/configuration/updating-configuration-via-a-configmap/), and [kubectl exec](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_exec/). Checked 2026-11-30.

@@ -51,11 +51,35 @@ def _check_validation(chapter: int, item: str, spec: dict) -> list[ContentIssue]
 
 
 def _check_starter_manifest(chapter: int, item: str, manifest: str) -> list[ContentIssue]:
-    """Catch Pod fixtures that Kubernetes rejects before a learner can start."""
+    """Catch common starter fixtures that Kubernetes rejects before a learner can start."""
     issues = []
     try:
-        for resource in yaml.safe_load_all(manifest):
-            if not isinstance(resource, dict) or resource.get("kind") != "Pod":
+        resources = [resource for resource in yaml.safe_load_all(manifest)
+                     if isinstance(resource, dict)]
+        namespaces = {resource.get("metadata", {}).get("name"): index
+                      for index, resource in enumerate(resources)
+                      if resource.get("kind") == "Namespace"}
+        accounts = {(resource.get("metadata", {}).get("namespace", "default"),
+                     resource.get("metadata", {}).get("name")): index
+                    for index, resource in enumerate(resources)
+                    if resource.get("kind") == "ServiceAccount"}
+        for index, resource in enumerate(resources):
+            if not isinstance(resource, dict):
+                continue
+            metadata = resource.get("metadata", {})
+            resource_namespace = metadata.get("namespace", "default")
+            if (resource.get("kind") != "Namespace"
+                    and resource_namespace in namespaces
+                    and index < namespaces[resource_namespace]):
+                issues.append(ContentIssue(chapter, item, "Namespace appears after a dependent resource"))
+            if resource.get("kind") == "Pod":
+                account = resource.get("spec", {}).get("serviceAccountName")
+                if account and (resource_namespace, account) in accounts and index < accounts[(resource_namespace, account)]:
+                    issues.append(ContentIssue(chapter, item, "ServiceAccount appears after its Pod"))
+            if resource.get("kind") in {"Deployment", "StatefulSet", "DaemonSet", "ReplicaSet"}:
+                if resource.get("apiVersion") != "apps/v1":
+                    issues.append(ContentIssue(chapter, item, "workload starter uses an invalid API version"))
+            if resource.get("kind") != "Pod":
                 continue
             if resource.get("apiVersion") != "v1":
                 issues.append(ContentIssue(chapter, item, "Pod starter uses an invalid API version"))

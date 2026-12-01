@@ -558,6 +558,35 @@ class TestPracticeCommand:
 class TestInteractivePractice:
     """Tests for interactive_practice function."""
 
+    def test_resumes_completed_items_by_id_after_reordering(self):
+        from kubepath.cli import interactive_practice
+        from kubepath.k8s.validator import ValidationResult
+        from kubepath.utils.progress import load_practice_state, load_progress
+
+        first = {"id": "one", "title": "One", "instructions": "One",
+                 "command_hint": "echo one",
+                 "validation": {"expected_contains": "one"}, "points": 10}
+        second = {"id": "two", "title": "Two", "instructions": "Two",
+                  "command_hint": "echo two",
+                  "validation": {"expected_contains": "two"}, "points": 15}
+        chapter_meta = {"number": 1, "title": "Test Chapter"}
+
+        with patch("kubepath.cli.get_console", return_value=MagicMock()), \
+             patch("kubepath.cli.execute_command",
+                   side_effect=lambda command, timeout=30: ValidationResult(True, "OK", command)), \
+             patch("builtins.input", return_value=""):
+            with patch("kubepath.cli.get_command_input", side_effect=["echo one", "q"]):
+                assert interactive_practice(1, [first, second], chapter_meta) == "quit"
+            assert load_practice_state(1) == {
+                "current_id": "two", "completed_ids": ["one"],
+                "earned_points": {"one": 10},
+            }
+            with patch("kubepath.cli.get_command_input", side_effect=["echo two", "n"]):
+                assert interactive_practice(1, [second, {**first, "points": 100}], chapter_meta) == "passed"
+
+        assert load_practice_state(1) is None
+        assert load_progress()["chapters"]["1"]["practice_best_score"] == 25
+
     def test_quits_on_q(self):
         """Test that 'q' quits the practice loop."""
         from kubepath.cli import interactive_practice

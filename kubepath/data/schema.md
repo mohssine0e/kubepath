@@ -110,12 +110,22 @@ command_practice:
       - "Not having kubectl configured correctly"
     validation:
       type: "command_output"          # Validation type
-      command: "kubectl cluster-info" # Command to run for validation
+      command: "kubectl cluster-info" # Reference command for this practice
       expected_contains: "Kubernetes" # Text that must appear in output
       expected_not_contains: "error"  # Optional: text that must NOT appear
+      required_command_prefix: "kubectl cluster-info" # Optional: check the learner's command too
       timeout: 30                     # Optional: timeout in seconds (default 30)
     points: 10                        # Points awarded on success
 ```
+
+Practice checks normally inspect the learner command's output. An optional
+`required_command_prefix` also checks the command the learner actually ran;
+it rejects shell chaining and answer-printing commands. For a bundled Helm
+chart, use `{helm_chart}` in the practice hint and validation fields; the CLI
+replaces it with the installed chart's absolute path. Legacy practice items
+without a required prefix keep their previous output-only behavior until
+their instructions and checks are reviewed. For practice items, the `command`
+field documents the reference command; it is not executed by the grader.
 
 ### Validation Types
 

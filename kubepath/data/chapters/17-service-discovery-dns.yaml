@@ -279,8 +279,14 @@ scenarios:
       ** server can't find database: NXDOMAIN
       ```
 
-      Your mission: Figure out why DNS isn't working!
+      Your mission: Find the Service's namespace and run a successful lookup
+      using its full Kubernetes DNS name.
     manifest: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: backend
+      ---
       apiVersion: v1
       kind: Service
       metadata:
@@ -308,11 +314,6 @@ scenarios:
             value: secret
       ---
       apiVersion: v1
-      kind: Namespace
-      metadata:
-        name: backend
-      ---
-      apiVersion: v1
       kind: Pod
       metadata:
         name: app-pod
@@ -321,15 +322,16 @@ scenarios:
         containers:
         - name: app
           image: busybox
+          imagePullPolicy: IfNotPresent
           command: ["sleep", "3600"]
     hints:
       - "The service is in 'backend' namespace but the app is in 'default'"
       - "Cross-namespace lookup needs: database.backend or database.backend.svc.cluster.local"
-      - "Test with: kubectl exec app-pod -- nslookup database.backend"
+      - "Test with: kubectl exec app-pod -- nslookup database.backend.svc.cluster.local"
     solution_validation:
-      type: "command_output"
-      command: "kubectl exec app-pod -- nslookup database.backend"
-      expected_contains: "Address"
+      type: "history_output"
+      command_prefix: "kubectl exec app-pod -- nslookup database.backend.svc.cluster.local"
+      expected_contains: "database.backend.svc.cluster.local"
     points: 25
     hint_penalty: 5
 

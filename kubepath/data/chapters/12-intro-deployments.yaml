@@ -290,15 +290,10 @@ scenarios:
   - id: "scenario-02"
     title: "Deployment Selector Mismatch"
     description: |
-      A deployment was created but shows 0/3 ready pods:
+      Kubernetes rejects this Deployment before creating any pods because
+      its selector does not match the pod template labels:
 
-      ```
-      NAME    READY   UP-TO-DATE   AVAILABLE
-      broken  0/3     0            0
-      ```
-
-      The selector doesn't match the pod template labels!
-    manifest: |
+      ```yaml
       apiVersion: apps/v1
       kind: Deployment
       metadata:
@@ -315,15 +310,31 @@ scenarios:
           spec:
             containers:
             - name: nginx
-              image: nginx
+              image: nginx:alpine
+      ```
+
+      Apply a corrected Deployment named `broken` with three ready replicas.
+      Keep `app: myapp` in both the selector and pod template labels.
+    manifest: ""
+    cleanup_resources:
+      - kind: Deployment
+        name: broken
     hints:
-      - "Check the deployment: kubectl describe deployment broken"
-      - "The selector says 'app=myapp' but template labels say 'app=wrongapp'"
-      - "Delete and recreate with matching labels, or edit: kubectl edit deployment broken"
+      - "Compare spec.selector.matchLabels with spec.template.metadata.labels in the rejected manifest."
+      - "Both labels should say app: myapp before you apply the corrected Deployment."
+      - "Use kubectl apply -f <your-file.yaml>, then kubectl rollout status deployment/broken."
     solution_validation:
-      type: "command_output"
-      command: "kubectl get deployment broken"
-      expected_contains: "3/3"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get deployment broken -o jsonpath='{.spec.selector.matchLabels.app}'"
+          expected_equals: "myapp"
+        - type: "command_output"
+          command: "kubectl get deployment broken -o jsonpath='{.spec.template.metadata.labels.app}'"
+          expected_equals: "myapp"
+        - type: "resource_state"
+          resource: "deployment/broken"
+          state: "Ready"
     points: 25
     hint_penalty: 5
 

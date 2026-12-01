@@ -49,6 +49,7 @@ from kubepath.content import (
     render_hands_on_skip_message,
     render_hands_on_toggle_menu,
 )
+from kubepath.content.practice import prepare_practice, grade_practice_attempt
 from kubepath.utils import (
     get_current_concept,
     save_progress,
@@ -57,6 +58,9 @@ from kubepath.utils import (
     set_active_session,
     clear_active_session,
     get_chapter_section,
+    save_practice_state,
+    load_practice_state,
+    clear_practice_state,
     mark_section_completed,
     record_section_points,
     get_chapter_mastery,
@@ -634,6 +638,9 @@ def get_practice_hint(practice: dict, result) -> str:
     if "hint" in practice:
         return practice["hint"]
 
+    if result.message.startswith("Run the requested command"):
+        return "Use the command shown above for this task; printing its expected output is not enough."
+
     # Generate basic hints based on validation result
     validation = practice.get("validation", {})
     expected = validation.get("expected_contains", "")
@@ -679,7 +686,47 @@ def interactive_practice(
     current_index = 0
     completed = set()
     total_points = 0
+    earned_points = {}
     command_history = []  # Track all commands for AI context
+
+    practice_ids = [str(practice.get("id") or f"index:{index}")
+                    for index, practice in enumerate(practices)]
+    saved_state = load_practice_state(chapter_num)
+    if saved_state:
+        saved_completed = saved_state.get("completed_ids", [])
+        if isinstance(saved_completed, list):
+            completed = {index for index, item_id in enumerate(practice_ids)
+                         if item_id in saved_completed}
+        current_id = saved_state.get("current_id")
+        if current_id in practice_ids:
+            current_index = practice_ids.index(current_id)
+        saved_points = saved_state.get("earned_points", {})
+        if not isinstance(saved_points, dict):
+            saved_points = {}
+        earned_points = {practice_ids[index]: saved_points.get(practice_ids[index], practices[index].get("points", 0))
+                         for index in completed}
+        total_points = sum(earned_points.values())
+
+    def save_checkpoint() -> None:
+        save_practice_state(chapter_num, practice_ids[current_index],
+                            [practice_ids[index] for index in sorted(completed)], earned_points)
+
+    def finish_passed() -> str:
+        new_points = record_section_points(chapter_num, "practice", total_points)
+        clear_practice_state(chapter_num)
+        if new_points > 0:
+            gamification_result = update_gamification_data(new_points)
+            if gamification_result.get("level_up"):
+                input("\nPress Enter to continue...")
+                clear_screen()
+                print_banner()
+                level_up = gamification_result["level_up"]
+                render_level_up_celebration(
+                    level_up["level"], level_up["name"],
+                    level_up["total_score"], console,
+                )
+                _handle_share_prompt(level_up["level"], level_up["name"], console)
+        return "passed"
 
     # Set active session
     set_active_session(chapter_num, "practice")
@@ -705,7 +752,7 @@ def interactive_practice(
 
         console.print("[info]Command Practice[/info]\n")
 
-        practice = practices[current_index]
+        practice = prepare_practice(practices[current_index])
         render_command_practice(practice, current_index + 1, total, console)
 
         # Show completion status
@@ -727,23 +774,29 @@ def interactive_practice(
 
         # Handle special inputs
         if user_command.lower() in ("q", "quit", "exit"):
+            save_checkpoint()
             console.print(f"\n[info]Progress: {len(completed)}/{total} practices completed.[/info]")
             return "quit"
 
         if user_command.lower() in ("s", "skip", "n", "next"):
             if current_index < total - 1:
                 current_index += 1
+                save_checkpoint()
             else:
                 # Last practice - allow completing section even with skips
                 if len(completed) < total:
                     console.print(f"\n[hint]Skipping remaining practice(s). No points awarded for skipped items.[/hint]")
                     input("\nPress Enter...")
-                return "passed" if len(completed) == total else "skipped"
+                if len(completed) == total:
+                    return finish_passed()
+                save_checkpoint()
+                return "skipped"
             continue
 
         if user_command.lower() in ("p", "prev", "previous"):
             if current_index > 0:
                 current_index -= 1
+                save_checkpoint()
             continue
 
         if not user_command:
@@ -818,7 +871,7 @@ def interactive_practice(
             continue
 
         # Execute the user's command
-        result = execute_command(user_command)
+        result = execute_command(user_command, timeout=practice.get("validation", {}).get("timeout", 30))
         command_history.append({
             "command": user_command,
             "output": result.output[:300] if result.output else "",
@@ -829,11 +882,10 @@ def interactive_practice(
         console.print()
         render_command_output(result.output, console)
 
-        # Validate the output
-        validation_spec = practice.get("validation", {})
-        expected_contains = validation_spec.get("expected_contains", "")
+        # Validate both the command intent and its output when authored.
+        verdict = grade_practice_attempt(practice, user_command, result)
 
-        if result.success and validate_output(result.output, expected_contains):
+        if verdict.success:
             # Success!
             points = practice.get("points", 0)
             console.print()
@@ -842,33 +894,20 @@ def interactive_practice(
                 console.print(f"[points]+{points} points earned![/points]")
 
             completed.add(current_index)
+            earned_points[practice_ids[current_index]] = points
             total_points += points
+            save_checkpoint()
 
             if current_index < total - 1:
                 console.print("\n[hint]Press Enter to continue...[/hint]")
                 input()
                 current_index += 1
+                save_checkpoint()
             elif len(completed) == total:
                 console.print("\n[success]All practices completed![/success]")
                 console.print(f"[points]Total: {total_points} points[/points]")
 
-                # Update gamification
-                new_points = record_section_points(chapter_num, "practice", total_points)
-                if new_points > 0:
-                    gamification_result = update_gamification_data(new_points)
-                    if gamification_result.get("level_up"):
-                        input("\nPress Enter to continue...")
-                        clear_screen()
-                        print_banner()
-                        level_up = gamification_result["level_up"]
-                        render_level_up_celebration(
-                            level_up["level"],
-                            level_up["name"],
-                            level_up["total_score"],
-                            console,
-                        )
-                        _handle_share_prompt(level_up["level"], level_up["name"], console)
-
+                finish_passed()
                 input("\nPress Enter to continue...")
                 return "passed"
             else:
@@ -876,15 +915,10 @@ def interactive_practice(
         else:
             # Failed - show error and hint
             console.print()
-            if not result.success:
-                console.print(f"[error]✗ {result.message}[/error]")
-            elif expected_contains:
-                console.print(f"[error]✗ Output doesn't contain '{expected_contains}'[/error]")
-            else:
-                console.print("[error]✗ Command output doesn't match expected criteria.[/error]")
+            console.print(f"[error]✗ {verdict.message}[/error]")
 
             # Show hint
-            hint_text = get_practice_hint(practice, result)
+            hint_text = get_practice_hint(practice, verdict)
             render_hint(hint_text, console)
 
             console.print()

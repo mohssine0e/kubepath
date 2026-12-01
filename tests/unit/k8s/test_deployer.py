@@ -112,6 +112,50 @@ metadata:
 class TestDeployManifest:
     """Tests for deploy_manifest function."""
 
+    def test_dry_run_rejects_invalid_later_document_without_applying(self):
+        manifest = "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: first\n---\napiVersion: v1\nkind: Deployment\nmetadata:\n  name: invalid"
+        dry_run = MagicMock(returncode=1, stdout="", stderr="no matches for kind Deployment")
+        with patch("subprocess.run", return_value=dry_run) as run:
+            result = deploy_manifest(manifest)
+        assert not result.success
+        assert "no matches" in result.message
+        assert run.call_count == 1
+        assert "--dry-run=server" in run.call_args.args[0]
+
+    def test_dry_run_refuses_preexisting_scenario_resource(self):
+        dry_run = MagicMock(returncode=0, stdout="pod/test configured (server dry run)", stderr="")
+        with patch("subprocess.run", return_value=dry_run) as run:
+            result = deploy_manifest("apiVersion: v1\nkind: Pod\nmetadata:\n  name: test")
+        assert not result.success
+        assert "already exists" in result.message
+        assert run.call_count == 1
+
+    def test_inline_namespace_uses_client_dry_run(self):
+        manifest = "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: practice\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: test\n  namespace: practice"
+        response = MagicMock(returncode=0, stdout="namespace/practice created\npod/test created", stderr="")
+        with patch("subprocess.run", return_value=response) as run:
+            assert deploy_manifest(manifest).success
+        assert "--dry-run=client" in run.call_args_list[0].args[0]
+
+    def test_failed_apply_cleans_only_reported_new_resources(self):
+        manifest = "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: first\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: second"
+        dry_run = MagicMock(returncode=0, stdout="configmap/first created (server dry run)\nconfigmap/second created (server dry run)", stderr="")
+        apply = MagicMock(returncode=1, stdout="configmap/first created\n", stderr="second failed")
+        with patch("subprocess.run", side_effect=[dry_run, apply]), \
+             patch("kubepath.k8s.deployer.delete_resources") as cleanup:
+            result = deploy_manifest(manifest)
+        assert not result.success
+        assert cleanup.call_args.args[0] == [DeployedResource("ConfigMap", "first")]
+
+    def test_failed_apply_recognizes_grouped_workload_output(self):
+        manifest = "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: first"
+        dry_run = MagicMock(returncode=0, stdout="deployment.apps/first created (server dry run)", stderr="")
+        apply = MagicMock(returncode=1, stdout="deployment.apps/first created\n", stderr="later failure")
+        with patch("subprocess.run", side_effect=[dry_run, apply]), \
+             patch("kubepath.k8s.deployer.delete_resources") as cleanup:
+            assert not deploy_manifest(manifest).success
+        assert cleanup.call_args.args[0] == [DeployedResource("Deployment", "first")]
+
     def test_successful_deployment(self):
         """Test successful manifest deployment."""
         mock_result = MagicMock()
@@ -247,6 +291,16 @@ class TestDeleteResources:
         with patch("subprocess.run", return_value=mock_result):
             result = delete_resources(resources)
             assert result.success is True
+
+    def test_claim_is_deleted_before_learner_created_volume(self):
+        resources = [
+            DeployedResource(kind="PersistentVolumeClaim", name="claim"),
+            DeployedResource(kind="PersistentVolume", name="volume"),
+        ]
+        with patch("subprocess.run", return_value=MagicMock(returncode=0, stdout="deleted")) as run:
+            assert delete_resources(resources).success
+        assert run.call_args_list[0].args[0][2:4] == ["persistentvolumeclaim", "claim"]
+        assert run.call_args_list[1].args[0][2:4] == ["persistentvolume", "volume"]
 
     def test_delete_empty_list(self):
         """Test deleting empty list."""

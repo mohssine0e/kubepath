@@ -41,3 +41,33 @@ spec:
         "Pod starter uses an invalid API version",
         "Pod starter has a container without an image",
     }
+
+
+def test_invalid_deployment_api_is_reported_before_cluster_setup():
+    issues = _check_starter_manifest(20, "scenario-02", """
+apiVersion: v1
+kind: Deployment
+metadata:
+  name: update-app
+""")
+    assert [issue.message for issue in issues] == [
+        "workload starter uses an invalid API version",
+    ]
+
+
+def test_inline_namespace_must_precede_its_resources():
+    issues = _check_starter_manifest(17, "scenario-01", """
+apiVersion: v1
+kind: Service
+metadata:
+  name: database
+  namespace: backend
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: backend
+""")
+    assert [issue.message for issue in issues] == [
+        "Namespace appears after a dependent resource",
+    ]

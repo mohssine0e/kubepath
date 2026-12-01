@@ -228,6 +228,37 @@ def get_chapter_section(chapter: int) -> str:
     return chapter_data.get("section", "concepts")
 
 
+def save_practice_state(
+    chapter: int, current_id: str, completed_ids: list[str],
+    earned_points: dict[str, int] | None = None,
+) -> None:
+    """Save command practice by stable item ID so a restart keeps earned work."""
+    progress = load_progress()
+    chapter_data = progress.setdefault("chapters", {}).setdefault(str(chapter), {})
+    chapter_data["practice_state"] = {
+        "current_id": current_id,
+        "completed_ids": list(dict.fromkeys(completed_ids)),
+        "earned_points": earned_points or {},
+    }
+    _write_progress(progress)
+
+
+def load_practice_state(chapter: int) -> dict[str, Any] | None:
+    """Return an optional practice checkpoint from a new or older save."""
+    progress = load_progress()
+    state = progress.get("chapters", {}).get(str(chapter), {}).get("practice_state")
+    return state if isinstance(state, dict) else None
+
+
+def clear_practice_state(chapter: int) -> None:
+    """Remove a checkpoint after every practice item has passed."""
+    progress = load_progress()
+    chapter_data = progress.get("chapters", {}).get(str(chapter), {})
+    if "practice_state" in chapter_data:
+        del chapter_data["practice_state"]
+        _write_progress(progress)
+
+
 def mark_section_completed(chapter: int, section: str, outcome: str = "passed") -> None:
     """Mark a section as completed and advance to next section.
 

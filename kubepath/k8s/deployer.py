@@ -101,10 +101,32 @@ def deploy_manifest(
         temp_file.write(manifest_yaml)
         temp_file.close()
 
-        # Run kubectl apply
+        # Validate every document before applying any of them. A multi-document
+        # apply can otherwise create the first resource and fail on a later one.
         cmd = ["kubectl", "apply", "-f", temp_file.name]
         if namespace != "default":
             cmd.extend(["-n", namespace])
+
+        # Server dry run processes documents independently: a Pod can report
+        # a missing Namespace or ServiceAccount even when an earlier document
+        # creates it. Use client dry run for those inline prerequisites.
+        inline_prerequisites = any(resource.kind in {"Namespace", "ServiceAccount"}
+                                   for resource in resources) and len(resources) > 1
+        dry_run_mode = "client" if inline_prerequisites else "server"
+        dry_run_cmd = ["kubectl", "apply", f"--dry-run={dry_run_mode}", "-f", temp_file.name]
+        if namespace != "default":
+            dry_run_cmd.extend(["-n", namespace])
+        dry_run = subprocess.run(
+            dry_run_cmd, capture_output=True, text=True, timeout=timeout,
+        )
+        if dry_run.returncode != 0:
+            return DeploymentResult(False, f"Manifest validation failed: {dry_run.stderr}",
+                                    [], dry_run.stderr)
+        if any(" configured" in line or " unchanged" in line
+               for line in dry_run.stdout.splitlines()):
+            return DeploymentResult(False,
+                                    "A scenario resource already exists; use a clean practice cluster",
+                                    [], dry_run.stdout)
 
         result = subprocess.run(
             cmd,
@@ -121,6 +143,20 @@ def deploy_manifest(
                 output=result.stdout,
             )
         else:
+            # The API server may still fail after a successful dry run (for
+            # example, due to a concurrent change). Remove only resources
+            # kubectl explicitly reported as newly created in this apply.
+            created_ids = set()
+            for line in result.stdout.splitlines():
+                parts = line.split()
+                if len(parts) >= 2 and parts[1] == "created" and "/" in parts[0]:
+                    created_ids.add(parts[0])
+            created = [resource for resource in resources
+                       if any(identifier.split("/", 1)[0].split(".", 1)[0] == resource.kind.lower()
+                              and identifier.split("/", 1)[1] == resource.name
+                              for identifier in created_ids)]
+            if created:
+                delete_resources(created, timeout=timeout)
             return DeploymentResult(
                 success=False,
                 message=f"Deployment failed: {result.stderr}",
@@ -255,9 +291,19 @@ def delete_resources(
     messages = []
     outputs = []
 
-    # Delete dependents before their storage and API definitions. Manifests
-    # are normally applied in dependency order, so cleanup reverses it.
-    for resource in reversed(resources):
+    # Delete claims before their PVs and StorageClasses, regardless of whether
+    # the learner created the PV after the starter PVC. Reverse other resources
+    # because manifests are normally applied in dependency order.
+    def cleanup_priority(resource: DeployedResource) -> int:
+        kind = resource.kind.lower()
+        if kind in {"persistentvolume", "pv"}:
+            return 1
+        if kind in {"storageclass", "sc", "customresourcedefinition", "crd"}:
+            return 2
+        return 0
+
+    ordered = sorted(enumerate(resources), key=lambda pair: (cleanup_priority(pair[1]), -pair[0]))
+    for _, resource in ordered:
         result = delete_resource(resource, timeout=timeout, force=force)
         if not result.success:
             all_success = False

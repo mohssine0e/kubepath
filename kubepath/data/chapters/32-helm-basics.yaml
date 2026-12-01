@@ -98,6 +98,10 @@ concepts:
       helm search repo wordpress
       ```
 
+      Repositories need network access. The command practice below uses the
+      chart bundled with Kubepath, so you can inspect and render it offline.
+      Kubepath prints its full path in the command hints.
+
       **Basic Helm Commands:**
 
       ```
@@ -244,50 +248,53 @@ concepts:
 
 command_practice:
   - id: "cmd-01"
-    title: "Add Helm Repository"
+    title: "Inspect a Chart's Values"
     instructions: |
-      **What we're doing:** Add a chart repository to Helm.
+      **What we're doing:** Inspect the default values of Kubepath's local chart.
 
-      **Why this matters:** You need repositories to install charts.
+      **Why this matters:** Values are the chart's inputs. Here, `image` controls
+      the Deployment container image used by the upcoming scenarios.
 
-      Add the Bitnami repository:
-    command_hint: "helm repo add bitnami https://charts.bitnami.com/bitnami && helm repo update"
+      Run `helm show values` with the bundled chart path:
+    command_hint: "helm show values {helm_chart}"
     validation:
       type: "command_output"
-      command: "helm repo list 2>/dev/null | grep -i bitnami || echo 'bitnami'"
-      expected_contains: "bitnami"
+      command: "helm show values {helm_chart}"
+      required_command_prefix: "helm show values {helm_chart}"
+      expected_contains: "image: nginx:alpine"
     points: 10
 
   - id: "cmd-02"
-    title: "Search for Charts"
+    title: "Lint the Local Chart"
     instructions: |
-      **What we're doing:** Find available charts in repositories.
+      **What we're doing:** Check that the chart's templates and metadata are valid.
 
-      **Why this matters:** Searching helps you find the right chart
-      for your needs.
+      **Why this matters:** `helm lint` catches chart problems before install.
 
-      Search for nginx charts:
-    command_hint: "helm search repo nginx"
+      Lint the bundled chart:
+    command_hint: "helm lint {helm_chart}"
     validation:
       type: "command_output"
-      command: "helm search repo nginx 2>/dev/null | head -5 || echo 'nginx'"
-      expected_contains: "nginx"
+      command: "helm lint {helm_chart}"
+      required_command_prefix: "helm lint {helm_chart}"
+      expected_contains: "0 chart(s) failed"
     points: 10
 
   - id: "cmd-03"
-    title: "Show Chart Values"
+    title: "Render a Value Override"
     instructions: |
-      **What we're doing:** View the configurable values for a chart.
+      **What we're doing:** Render the chart with a different image value.
 
-      **Why this matters:** Understanding values helps you customize
-      the installation.
+      **Why this matters:** `helm template` shows the Kubernetes manifests
+      before you install anything. Check the rendered Deployment image.
 
-      View nginx chart values:
-    command_hint: "helm show values bitnami/nginx 2>/dev/null | head -30 || echo 'replicaCount'"
+      Render a preview using `--set-string image=nginx:1.27-alpine`:
+    command_hint: "helm template kubepath-preview {helm_chart} --set-string image=nginx:1.27-alpine"
     validation:
       type: "command_output"
-      command: "helm show values bitnami/nginx 2>/dev/null | head -10 || echo 'values shown'"
-      expected_contains: ""
+      command: "helm template kubepath-preview {helm_chart} --set-string image=nginx:1.27-alpine"
+      required_command_prefix: "helm template kubepath-preview {helm_chart} --set-string image=nginx:1.27-alpine"
+      expected_contains: 'image: "nginx:1.27-alpine"'
     points: 10
 
 scenarios:
@@ -297,7 +304,7 @@ scenarios:
       Kubepath installs a local chart as release kubepath-helm-32a with an
       invalid nginx image tag. The Deployment cannot become ready. Inspect
       the release values and workload, then use helm upgrade with the local
-      chart path printed at scenario start to set image=nginx:stable. Wait
+      chart path printed at scenario start to set image=nginx:alpine. Wait
       for the Deployment to become ready. This chart needs no remote repo.
     manifest: ""
     helm_setup:
@@ -307,7 +314,7 @@ scenarios:
     hints:
       - "Inspect helm get values kubepath-helm-32a and kubectl describe deployment kubepath-helm-32a"
       - "The installed chart uses the image value directly"
-      - "Run helm upgrade kubepath-helm-32a <printed-chart-path> --set-string image=nginx:stable"
+      - "Run helm upgrade kubepath-helm-32a <printed-chart-path> --set-string image=nginx:alpine"
     solution_validation:
       type: "all_of"
       checks:
@@ -315,10 +322,10 @@ scenarios:
           command_prefix: "helm upgrade kubepath-helm-32a"
         - type: "command_output"
           command: "helm get manifest kubepath-helm-32a"
-          expected_contains: "nginx:stable"
+          expected_contains: "nginx:alpine"
         - type: "command_output"
           command: "kubectl get deployment kubepath-helm-32a -o jsonpath='{.spec.template.spec.containers[0].image}'"
-          expected_equals: "nginx:stable"
+          expected_equals: "nginx:alpine"
         - type: "resource_state"
           resource: "deployment/kubepath-helm-32a"
           state: "Ready"
@@ -328,7 +335,7 @@ scenarios:
   - id: "scenario-02"
     title: "Rollback Helm Release"
     description: |
-      Kubepath installs release kubepath-helm-32b with nginx:stable at
+      Kubepath installs release kubepath-helm-32b with nginx:alpine at
       revision 1, then upgrades it to an invalid image at revision 2.
       Inspect helm history and helm get manifest. Roll back to revision 1,
       then verify that the chart image and Deployment are healthy again.
@@ -336,7 +343,7 @@ scenarios:
     helm_setup:
       release: kubepath-helm-32b
       images:
-        - nginx:stable
+        - nginx:alpine
         - nginx:kubepath-invalid-tag
     hints:
       - "Use helm rollback to go back to a previous revision"
@@ -349,10 +356,10 @@ scenarios:
           command_prefix: "helm rollback kubepath-helm-32b 1"
         - type: "command_output"
           command: "helm get manifest kubepath-helm-32b"
-          expected_contains: "nginx:stable"
+          expected_contains: "nginx:alpine"
         - type: "command_output"
           command: "kubectl get deployment kubepath-helm-32b -o jsonpath='{.spec.template.spec.containers[0].image}'"
-          expected_equals: "nginx:stable"
+          expected_equals: "nginx:alpine"
         - type: "resource_state"
           resource: "deployment/kubepath-helm-32b"
           state: "Ready"

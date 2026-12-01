@@ -228,7 +228,7 @@ class ScenarioEngine:
 
             # Improve error message for kubectl PATH issues
             message = deploy_result.message
-            if "not found" in message.lower() or "command not found" in message.lower():
+            if message.lower().startswith("kubectl not found"):
                 message = (
                     "kubectl not found. If you just installed kubectl, "
                     "close this terminal and open a new one to update your PATH."

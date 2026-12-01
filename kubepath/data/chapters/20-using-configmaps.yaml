@@ -380,7 +380,7 @@ scenarios:
       data:
         LOG_LEVEL: info
       ---
-      apiVersion: v1
+      apiVersion: apps/v1
       kind: Deployment
       metadata:
         name: update-app
@@ -396,7 +396,7 @@ scenarios:
           spec:
             containers:
             - name: app
-              image: nginx
+              image: nginx:alpine
               env:
               - name: LOG_LEVEL
                 valueFrom:
