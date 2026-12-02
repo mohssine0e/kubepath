@@ -589,6 +589,7 @@ def render_command_prompt(
         console.print(f"[hint]Hint: {hint}[/hint]")
         console.print()
     console.print("[info]Enter your command (or 's' to skip, '?' to ask AI, 'q' to quit):[/info]")
+    console.print("[dim]↑ recalls the shown command; ↓ returns to your draft; ←/→ move the cursor.[/dim]")
 
 
 # =============================================================================

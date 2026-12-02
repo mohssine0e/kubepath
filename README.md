@@ -95,6 +95,10 @@ solution, and cleanup trials on an isolated Kind cluster. Chapter 32
 uses a bundled local Helm chart and requires Helm for its two scenarios.
 All 113 command-practice hints and graders also passed in chapter order on a
 disposable Kind cluster after timing and output-format repairs.
+In an interactive terminal, press Up to recall the displayed practice command
+or recent commands. After an AI hint lists suggested commands, Up/Down cycles
+through them. Left/Right moves the cursor so you can edit before pressing Enter;
+the preview alone never runs a command.
 
 **Start without a cluster!** You can learn concepts and take quizzes immediately. Set up the hands-on environment when you're ready for practice.
 
@@ -109,9 +113,10 @@ disposable Kind cluster after timing and output-format repairs.
 
 Stuck on a debugging scenario? Get intelligent, contextual hints powered by Google Gemini that guide you to the solution without giving away the answer.
 
-### Auto-Updates
+### Updates
 
-Kubepath automatically checks for updates when you launch it and keeps itself current via Git.
+To update an installed release, install the wheel for the newer version. A
+local source checkout can update from Git when its working tree is clean.
 
 ---
 
@@ -126,7 +131,7 @@ You can start learning Kubernetes concepts **immediately** without setting up a 
 | Tool | Why You Need It |
 |------|-----------------|
 | **Python 3.12+** | Kubepath runs on Python |
-| **git** | To clone and receive auto-updates |
+| **git** | To clone the source; the release wheel does not require it |
 
 **Check Python:**
 ```bash
@@ -199,7 +204,7 @@ This may take a few minutes the first time as it downloads the Kubernetes compon
 
 ### Installation
 
-#### Install this project from GitHub
+#### Install this project's release
 
 ```bash
 # Create a virtual environment
@@ -209,7 +214,7 @@ python3.12 -m venv ~/kubepath-env
 source ~/kubepath-env/bin/activate
 
 # Install this project's version
-pip install git+https://github.com/mohssine0e/kubepath.git
+pip install https://github.com/mohssine0e/kubepath/releases/download/v0.2.0/kubepath-0.2.0-py3-none-any.whl
 
 # Start learning!
 kubepath
@@ -220,6 +225,12 @@ kubepath
 source ~/kubepath-env/bin/activate
 kubepath
 ```
+
+To update later, use the wheel URL from the
+[latest release](https://github.com/mohssine0e/kubepath/releases/latest) with
+`pip install --upgrade`.
+The plain `pip install kubepath` command may install a different distribution;
+use the GitHub URL above for this project.
 
 #### Install a local checkout for development
 
@@ -392,7 +403,7 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 **Ready to master Kubernetes?** Start your journey today:
 
 ```bash
-python3.12 -m venv ~/kubepath-env && source ~/kubepath-env/bin/activate && pip install git+https://github.com/mohssine0e/kubepath.git && kubepath
+python3.12 -m venv ~/kubepath-env && source ~/kubepath-env/bin/activate && pip install https://github.com/mohssine0e/kubepath/releases/download/v0.2.0/kubepath-0.2.0-py3-none-any.whl && kubepath
 ```
 
 Happy learning!

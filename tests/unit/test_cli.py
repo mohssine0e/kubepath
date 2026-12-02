@@ -690,7 +690,7 @@ class TestInteractivePractice:
         # Skip first, then quit
         inputs = iter(["s", "q"])
 
-        with patch("kubepath.cli.get_command_input", side_effect=lambda: next(inputs)):
+        with patch("kubepath.cli.get_command_input", side_effect=lambda *_: next(inputs)):
             with patch("kubepath.cli.get_console") as mock_console:
                 mock_console.return_value = MagicMock()
                 result = interactive_practice(1, practices, chapter_meta)
@@ -716,7 +716,7 @@ class TestInteractivePractice:
         mock_result.output = "hello world"
         mock_result.message = "OK"
 
-        with patch("kubepath.cli.get_command_input", side_effect=lambda: next(inputs)):
+        with patch("kubepath.cli.get_command_input", side_effect=lambda *_: next(inputs)):
             with patch("kubepath.cli.execute_command", return_value=mock_result):
                 with patch("kubepath.cli.get_console") as mock_console:
                     mock_console.return_value = MagicMock()
@@ -738,7 +738,7 @@ class TestInteractivePractice:
         # Skip to second, go back, then quit
         inputs = iter(["s", "p", "q"])
 
-        with patch("kubepath.cli.get_command_input", side_effect=lambda: next(inputs)):
+        with patch("kubepath.cli.get_command_input", side_effect=lambda *_: next(inputs)):
             with patch("kubepath.cli.get_console") as mock_console:
                 mock_console.return_value = MagicMock()
                 result = interactive_practice(1, practices, chapter_meta)

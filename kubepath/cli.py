@@ -1,7 +1,11 @@
 """CLI application for kubepath."""
 
 import re
+import sys
 import typer
+
+from prompt_toolkit import PromptSession
+from prompt_toolkit.history import InMemoryHistory
 
 from kubepath.console import get_console, print_banner, clear_screen
 from kubepath.content import (
@@ -190,10 +194,26 @@ def get_user_input() -> str:
         return "q"
 
 
-def get_command_input() -> str:
-    """Get command input from user with $ prompt."""
+_recent_commands: list[str] = []
+
+
+def get_command_input(preview_commands: list[str] | None = None) -> str:
+    """Read an editable command, with displayed commands available on Up/Down."""
     try:
-        first = input("$ ").strip()
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            history = InMemoryHistory()
+            for command in _recent_commands[-20:]:
+                history.append_string(command)
+            # History is newest first on Up. Match the order shown to learners.
+            for command in reversed(preview_commands or []):
+                if command and "\n" not in command:
+                    history.append_string(command)
+            first = PromptSession(history=history).prompt("$ ").strip()
+        else:
+            first = input("$ ").strip()
+        if first and first.lower() not in {"q", "quit", "s", "skip", "n", "next", "p", "prev", "previous", "h", "hint", "v", "verify", "?"}:
+            _recent_commands.append(first)
+            del _recent_commands[:-20]
         marker = re.search(r"<<-?['\"]?([A-Za-z_][A-Za-z_0-9]*)['\"]?\s*$", first)
         if not marker:
             return first
@@ -756,7 +776,7 @@ def interactive_practice(
         render_command_prompt(hint, console)
 
         # Get command input from user
-        user_command = get_command_input()
+        user_command = get_command_input([hint] if hint else None)
 
         # Handle special inputs
         if user_command.lower() in ("q", "quit", "exit"):
@@ -1090,6 +1110,8 @@ def interactive_scenarios(
             console.print("[info]Resuming scenario - your previous progress is restored.[/info]")
             resumed_scenario_state = None  # Only restore once
 
+        preview_commands: list[str] = []
+
         # Main scenario loop
         while True:
             # Show navigation
@@ -1108,7 +1130,8 @@ def interactive_scenarios(
             # Show command prompt
             console.print()
             console.print("[hint]Enter a kubectl or Helm command, or use navigation keys:[/hint]")
-            user_input = get_command_input()
+            console.print("[dim]↑/↓ browse recent and suggested commands; ←/→ edit.[/dim]")
+            user_input = get_command_input(preview_commands)
 
             # Handle navigation keys
             if user_input.lower() in ("q", "quit"):
@@ -1220,6 +1243,7 @@ def interactive_scenarios(
                     console.print()
                     console.print(f"[info]🤖 AI Hint:[/info] {ai_hint.hint_text}")
                     if ai_hint.suggested_commands:
+                        preview_commands = ai_hint.suggested_commands[:3]
                         console.print()
                         console.print("[hint]Try these commands:[/hint]")
                         for cmd in ai_hint.suggested_commands[:3]:

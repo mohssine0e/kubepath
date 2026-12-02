@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.2.0 — 2026-12-02
+
+First independently maintained Kubepath release by mohssine0e, based on the
+original [Kubepath](https://github.com/nithin-nk/kubepath) by Nithin K Anil.
+
+- Added three-point chapter takeaways, transfer questions, next-day review,
+  mastery status, and optional module review circuits.
+- Repaired quiz scoring, retries, progress recovery, scenario cleanup, and
+  command-practice grading while preserving existing learner saves.
+- Verified all 76 scenarios and all 113 practice items on disposable Kind
+  clusters; all 668 automated tests passed before release.
+- Updated project links and installation instructions for this repository.
+- Added editable terminal command input: arrow keys recall displayed and
+  suggested commands, browse recent input, and move the cursor before running.
+
+The release wheel installs directly from the GitHub release page. The package
+name remains `kubepath` for CLI and save compatibility; `pip install kubepath`
+from a package index does not identify this GitHub release.
