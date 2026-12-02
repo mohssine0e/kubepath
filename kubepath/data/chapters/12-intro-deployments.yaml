@@ -3,6 +3,11 @@ chapter:
   title: "Introduction to Deployments"
   description: "Learn how Deployments manage and maintain your pods"
 
+chapter_summary:
+  - A Deployment manages replica count and replacement through ReplicaSets.
+  - Its selector must match the labels on its Pod template.
+  - Deleting a managed Pod triggers replacement; verify that the desired replicas become Ready.
+
 concepts:
   - title: "Why Deployments?"
     content: |
@@ -200,6 +205,8 @@ command_practice:
     command_hint: "kubectl create deployment web --image=nginx --replicas=3"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl create deployment web --image=nginx --replicas=3"
       command: "kubectl get deployment web"
       expected_contains: "3/3"
     points: 10
@@ -221,6 +228,7 @@ command_practice:
     command_hint: "kubectl describe deployment web"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl describe deployment web"
       command: "kubectl describe deployment web"
       expected_contains: "Replicas"
     points: 10
@@ -246,6 +254,7 @@ command_practice:
     command_hint: "kubectl get pods -l app=web"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get pods -l app=web"
       command: "kubectl get pods -l app=web"
       expected_contains: "Running"
     points: 10
@@ -281,9 +290,14 @@ scenarios:
       - "Delete one pod: kubectl delete pod <pod-name>"
       - "Watch the deployment recover: kubectl get pods -l app=healer -w"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get deployment healing-demo"
-      expected_contains: "3/3"
+      type: "all_of"
+      checks:
+        - type: "history_output"
+          command_prefix: "kubectl delete pod"
+          expected_contains: "healing-demo-"
+        - type: "command_output"
+          command: "kubectl get deployment healing-demo"
+          expected_contains: "3/3"
     points: 25
     hint_penalty: 5
 
@@ -418,3 +432,18 @@ quiz:
       expected: "replicas"
       explanation: "The 'replicas' field specifies how many pods to maintain."
       points: 10
+
+    - type: multiple_choice
+      question: A Deployment manifest is rejected because spec.selector.matchLabels says app=api but its Pod
+        template says app=web. What repair preserves the intended app selection?
+      options:
+      - Align the template label with the selector
+      - Delete the selector
+      - Add a second container
+      - Change only the Deployment name
+      correct: 0
+      retry_hint: The controller must recognize the Pods it creates.
+      explanation: A Deployment's selector must match its Pod template labels, so make both identify the same
+        app.
+      points: 5
+      difficulty: transfer

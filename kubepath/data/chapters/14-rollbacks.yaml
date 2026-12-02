@@ -3,6 +3,11 @@ chapter:
   title: "Rollbacks"
   description: "Learn how to undo deployments when things go wrong"
 
+chapter_summary:
+  - Rollout history tracks Deployment template revisions and supports targeted undo.
+  - Confirm the intended revision and watch rollout status after a rollback.
+  - Independently changed ConfigMaps and other dependencies need separate verification.
+
 concepts:
   - title: "Why Rollbacks?"
     content: |
@@ -192,6 +197,8 @@ command_practice:
     command_hint: "kubectl create deployment rollback-demo --image=nginx:1.19 && sleep 5 && kubectl set image deployment/rollback-demo nginx=nginx:1.20 && sleep 5 && kubectl set image deployment/rollback-demo nginx=nginx:1.21"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl rollout history deployment/rollback-demo"
       expected_contains: "REVISION"
     points: 10
@@ -213,6 +220,7 @@ command_practice:
     command_hint: "kubectl rollout history deployment/rollback-demo"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl rollout history deployment/rollback-demo"
       command: "kubectl rollout history deployment/rollback-demo"
       expected_contains: "REVISION"
     points: 10
@@ -233,23 +241,21 @@ command_practice:
     command_hint: "kubectl rollout undo deployment/rollback-demo"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl rollout undo deployment/rollback-demo"
       command: "kubectl rollout status deployment/rollback-demo"
       expected_contains: "successfully"
     points: 10
 
 scenarios:
   - id: "scenario-01"
-    title: "Bad Image Deployed"
+    title: "Undo a Failed Image Rollout"
     description: |
-      Someone deployed a broken image and pods are crashing:
+      This lab begins with a healthy revision 1. Change the nginx image to
+      nginx:doesnotexist with kubectl set image, observe the failed rollout,
+      then use kubectl rollout undo to restore the working revision.
 
-      ```
-      NAME                         READY   STATUS             RESTARTS
-      bad-deploy-7d9f4b5f8-abc12   0/1     ImagePullBackOff   0
-      bad-deploy-7d9f4b5f8-def34   0/1     ImagePullBackOff   0
-      ```
-
-      Your mission: Rollback to fix the broken deployment!
+      Your mission: Prove the previous image and both replicas are healthy.
     manifest: |
       apiVersion: apps/v1
       kind: Deployment
@@ -267,15 +273,24 @@ scenarios:
           spec:
             containers:
             - name: nginx
-              image: nginx:doesnotexist
+              image: nginx:1.27-alpine
     hints:
-      - "Check the current status: kubectl get pods -l app=bad"
-      - "View the history: kubectl rollout history deployment/bad-deploy"
-      - "Rollback: kubectl rollout undo deployment/bad-deploy"
+      - "Run kubectl set image deployment/bad-deploy nginx=nginx:doesnotexist and inspect the new Pods."
+      - "View the revisions with kubectl rollout history deployment/bad-deploy."
+      - "Run kubectl rollout undo deployment/bad-deploy, then verify the image and Ready replicas."
     solution_validation:
-      type: "command_output"
-      command: "kubectl get deployment bad-deploy"
-      expected_contains: "2/2"
+      type: "all_of"
+      checks:
+        - type: "history_command"
+          command_prefix: "kubectl set image deployment/bad-deploy nginx=nginx:doesnotexist"
+        - type: "history_command"
+          command_prefix: "kubectl rollout undo deployment/bad-deploy"
+        - type: "command_output"
+          command: "kubectl get deployment bad-deploy -o jsonpath='{.spec.template.spec.containers[0].image}'"
+          expected_equals: "nginx:1.27-alpine"
+        - type: "resource_state"
+          resource: "deployment/bad-deploy"
+          state: "Ready"
     points: 25
     hint_penalty: 5
 
@@ -284,11 +299,12 @@ scenarios:
     description: |
       You need to rollback to revision 1, not just the previous version.
 
-      Current: Revision 3
-      Previous: Revision 2 (also has issues)
-      Target: Revision 1 (the known good version)
+      This lab starts at revision 1 with REVISION=1. Use `kubectl set env`
+      to update REVISION to 2 and then 3, waiting for each rollout. Now
+      pretend revision 2 also has a problem.
 
-      Your mission: Rollback to revision 1!
+      Your mission: Roll back specifically to revision 1 and verify the
+      Deployment template again has REVISION=1.
     manifest: |
       apiVersion: apps/v1
       kind: Deployment
@@ -306,15 +322,26 @@ scenarios:
           spec:
             containers:
             - name: nginx
-              image: nginx:1.19
+              image: nginx:1.27-alpine
+              env:
+              - name: REVISION
+                value: "1"
     hints:
-      - "Check revision history: kubectl rollout history deployment/multi-revision"
-      - "Use --to-revision flag to specify exact revision"
-      - "Command: kubectl rollout undo deployment/multi-revision --to-revision=1"
+      - "Create revision 2 with `kubectl set env deployment/multi-revision REVISION=2`, then wait for rollout status."
+      - "Create revision 3 with REVISION=3 and inspect `kubectl rollout history deployment/multi-revision`."
+      - "Use `kubectl rollout undo deployment/multi-revision --to-revision=1` to target revision 1."
     solution_validation:
-      type: "command_output"
-      command: "kubectl describe deployment multi-revision"
-      expected_contains: "nginx:1.19"
+      type: "all_of"
+      checks:
+        - type: "history_command"
+          command_prefix: "kubectl set env deployment/multi-revision REVISION=2"
+        - type: "history_command"
+          command_prefix: "kubectl set env deployment/multi-revision REVISION=3"
+        - type: "history_command"
+          command_prefix: "kubectl rollout undo deployment/multi-revision --to-revision=1"
+        - type: "command_output"
+          command: "kubectl get deployment multi-revision -o jsonpath='{.spec.template.spec.containers[0].env[0].value}'"
+          expected_equals: "1"
     points: 25
     hint_penalty: 5
 
@@ -395,3 +422,18 @@ quiz:
       correct: 1
       explanation: "Rollback when the new version is broken. It's faster than debugging."
       points: 5
+
+    - type: multiple_choice
+      question: You rolled back a Deployment image, but the application still fails because an external ConfigMap
+        was also changed. What should you verify next?
+      options:
+      - Only the Deployment revision number
+      - The ConfigMap value and the environment seen by the new Pods
+      - Only the number of nodes
+      - The CLI theme
+      correct: 1
+      retry_hint: A rollout history covers the Deployment template, not every dependency.
+      explanation: A Deployment rollback does not automatically restore an independently edited ConfigMap.
+        Verify its value and what the running Pods read.
+      points: 5
+      difficulty: transfer

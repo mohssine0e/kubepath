@@ -15,8 +15,9 @@ def test_chapter_20_uses_authored_takeaways():
     assert any("subPath" in point for point in points)
 
 
-def test_other_chapters_fall_back_to_concept_key_points():
+def test_legacy_chapter_without_authored_summary_falls_back_to_key_points():
     chapter = load_chapter(1)
+    chapter.pop("chapter_summary")
     points = get_chapter_takeaways(chapter)
     assert len(points) == len(chapter["concepts"])
     assert points[0] == chapter["concepts"][0]["key_points"][0]

@@ -3,6 +3,11 @@ chapter:
   title: "API Deprecations & Custom Resources"
   description: "Navigate API versions and extend Kubernetes with CRDs"
 
+chapter_summary:
+  - Discover served API versions before applying old manifests after an upgrade.
+  - Migrate deprecated manifests before their API version is removed.
+  - CRDs extend the API with new resource types and schemas that kubectl can inspect.
+
 concepts:
   - title: "API Versions and Deprecation"
     content: |
@@ -248,6 +253,7 @@ command_practice:
     command_hint: "kubectl api-versions"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl api-versions"
       command: "kubectl api-versions | head -5"
       expected_contains: "v1"
     points: 10
@@ -263,6 +269,7 @@ command_practice:
     command_hint: "kubectl api-resources --api-group=apps"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl api-resources --api-group=apps"
       command: "kubectl api-resources --api-group=apps"
       expected_contains: "Deployment"
     points: 10
@@ -278,8 +285,9 @@ command_practice:
     command_hint: "kubectl get crds"
     validation:
       type: "command_output"
-      command: "kubectl get crds 2>/dev/null || echo 'No CRDs or checked'"
-      expected_contains: ""
+      required_command_prefix: "kubectl get crds"
+      command: "kubectl get crds"
+      expected_nonempty: true
     points: 10
 
 scenarios:
@@ -432,3 +440,18 @@ quiz:
       correct: 1
       explanation: "Update manifests BEFORE upgrading to avoid failures."
       points: 5
+
+    - type: multiple_choice
+      question: After a cluster upgrade, an old Deployment manifest using a removed API version is rejected.
+        What should you do before reapplying it?
+      options:
+      - Migrate to a served API version and satisfy that version's schema
+      - Keep retrying the same removed version
+      - Delete all cluster nodes
+      - Change only the manifest filename
+      correct: 0
+      retry_hint: A removed API cannot be restored by repeating the request.
+      explanation: Update the manifest to a currently served Deployment API, including required selector and
+        Pod template fields, then validate it before applying.
+      points: 5
+      difficulty: transfer

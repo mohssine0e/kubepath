@@ -3,6 +3,11 @@ chapter:
   title: "What is Kubernetes?"
   description: "Understand what Kubernetes is and why it matters"
 
+chapter_summary:
+  - Containers package an application; Kubernetes schedules and manages its running copies.
+  - Declare the desired state, then let controllers reconcile actual state toward it.
+  - A node is a machine in the cluster; Pods are the units scheduled onto nodes.
+
 concepts:
   - title: "The Container Problem"
     content: |
@@ -36,14 +41,15 @@ concepts:
          machine..."                   Works EVERYWHERE
       ```
 
-      A **container** packages your app with everything it needs. It runs the
-      same way on your laptop, on a server, or in the cloud.
+      A **container** packages your app with its runtime dependencies. It runs
+      more consistently across compatible machines. It still needs the right
+      CPU architecture, container runtime, network access, and external services.
 
       **Key insight:** Containers solve "works on my machine" by packaging
       everything together.
     key_points:
       - "Containers package apps with all their dependencies"
-      - "Containers run the same everywhere"
+      - "Containers run consistently on compatible hosts when external dependencies are available"
       - "Think of containers like shipping containers for software"
 
   - title: "What is Kubernetes?"
@@ -153,6 +159,7 @@ command_practice:
     command_hint: "kubectl version --client"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl version --client"
       command: "kubectl version --client"
       expected_contains: "Client Version"
     points: 10
@@ -171,6 +178,7 @@ command_practice:
     command_hint: "kubectl cluster-info"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl cluster-info"
       command: "kubectl cluster-info"
       expected_contains: "Kubernetes"
     points: 10
@@ -197,39 +205,49 @@ command_practice:
     command_hint: "kubectl get nodes"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get nodes"
       command: "kubectl get nodes"
       expected_contains: "Ready"
     points: 10
 
 scenarios:
   - id: "scenario-01"
-    title: "Cluster Connection Failed"
+    title: "Check a Reported Connection Failure"
     description: |
-      You're trying to check your cluster, but kubectl isn't responding correctly.
+      A teammate reports that kubectl cannot connect to their cluster. Their
+      current context may point at the wrong cluster. Do not change your own
+      context for this exercise.
 
-      Your mission: Figure out what's wrong and fix the connection!
+      Your mission: Inspect your current context and confirm that your own
+      cluster API is reachable. Explain which context your commands use.
 
-      First, try running: `kubectl cluster-info`
+      Start with `kubectl config current-context`, then `kubectl cluster-info`.
     manifest: |
       # No manifest needed - this is a kubectl configuration issue
       # The scenario tests understanding of kubectl config
     hints:
       - "The error message mentions 'context' - what does that mean?"
       - "Try running `kubectl config get-contexts` to see available contexts"
-      - "Use `kubectl config use-context <context-name>` to switch to the right cluster"
+      - "Use `kubectl config current-context` to see the selected cluster without changing it"
     solution_validation:
-      type: "command_output"
-      command: "kubectl cluster-info"
-      expected_contains: "Kubernetes"
+      type: "all_of"
+      checks:
+        - type: "history_command"
+          command_prefix: "kubectl config current-context"
+        - type: "history_output"
+          command_prefix: "kubectl cluster-info"
+          expected_contains: "Kubernetes"
     points: 25
     hint_penalty: 5
 
   - id: "scenario-02"
-    title: "Node Not Ready"
+    title: "Investigate Node Readiness"
     description: |
-      Your cluster is running, but when you list nodes, one shows "NotReady".
+      A teammate shows you a node marked "NotReady" on another cluster.
+      Your own practice cluster may have only Ready nodes.
 
-      Your mission: Investigate why the node isn't ready!
+      Your mission: Check the status of your nodes and inspect node conditions
+      to learn where a real NotReady diagnosis would start.
 
       Run `kubectl get nodes` to see the current state.
     manifest: |
@@ -240,10 +258,14 @@ scenarios:
       - "Look at the 'Conditions' section - what's the status of each condition?"
       - "Check the 'Events' section at the bottom for recent issues"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get nodes"
-      expected_contains: "Ready"
-      expected_not_contains: "NotReady"
+      type: "all_of"
+      checks:
+        - type: "history_output"
+          command_prefix: "kubectl get nodes"
+          expected_contains: "Ready"
+        - type: "history_output"
+          command_prefix: "kubectl describe node"
+          expected_contains: "Conditions:"
     points: 25
     hint_penalty: 5
 
@@ -260,12 +282,14 @@ quiz:
       correct: 1
       explanation: "Containers package an app with all its dependencies, solving the 'works on my machine' problem."
       points: 5
+      retry_hint: "Think about what a container carries when an app moves between machines."
 
     - type: "true_false"
       question: "Kubernetes only works with Docker containers."
       correct: false
       explanation: "Kubernetes works with multiple container runtimes including containerd, CRI-O, and Docker."
       points: 5
+      retry_hint: "Kubernetes talks to container runtimes through an interface; consider whether one vendor is required."
 
     - type: "multiple_choice"
       question: "What does 'declarative' mean in Kubernetes?"
@@ -277,6 +301,7 @@ quiz:
       correct: 2
       explanation: "Declarative means you say WHAT you want (e.g., '3 replicas'), not HOW to get there. Kubernetes handles the how."
       points: 5
+      retry_hint: "Compare describing an end state with writing a step-by-step repair script."
 
     - type: "command_challenge"
       question: "Write the command to check if your cluster is accessible"
@@ -286,6 +311,7 @@ quiz:
       hint: "Think: I want to get info about my cluster"
       explanation: "`kubectl cluster-info` shows the cluster's API server and DNS addresses."
       points: 10
+      retry_hint: "Choose a command that contacts the cluster, not one that only reports your local client version."
 
     - type: "multiple_choice"
       question: "What is a 'node' in Kubernetes?"
@@ -297,9 +323,37 @@ quiz:
       correct: 1
       explanation: "A node is a worker machine in Kubernetes. It can be a physical server or a virtual machine."
       points: 5
+      retry_hint: "Place this term in the diagram: control plane, machines, and running Pods."
 
     - type: "true_false"
       question: "Kubernetes can automatically restart a container if it crashes."
       correct: true
       explanation: "Self-healing is a core feature. K8s monitors containers and restarts them if they fail."
       points: 5
+      retry_hint: "Think about how Kubernetes responds when a Pod's container exits unexpectedly."
+
+    - type: "multiple_choice"
+      difficulty: "transfer"
+      question: "Your desired state is three app replicas. One Pod crashes, but enough node capacity remains. What should Kubernetes do?"
+      options:
+        - "Keep two replicas until a person runs kubectl again"
+        - "Create a replacement so actual state returns to three replicas"
+        - "Delete the whole cluster because one Pod failed"
+        - "Change the image without checking the workload definition"
+      correct: 1
+      explanation: "A controller reconciles actual state with the desired replica count. With capacity available, a replacement Pod is scheduled."
+      retry_hint: "Compare the declared replica count with the current count, then think about reconciliation."
+      points: 10
+
+    - type: "multiple_choice"
+      difficulty: "transfer"
+      question: "A container starts on another compatible machine but cannot reach its external database. What does this show?"
+      options:
+        - "Container packaging does not supply external network services"
+        - "Kubernetes changes the application's database password automatically"
+        - "The container image must contain an entire database server"
+        - "Containers cannot run outside a developer laptop"
+      correct: 0
+      explanation: "The image carries application dependencies, but the database and network path remain external requirements."
+      retry_hint: "Separate what is inside the image from the services it connects to at runtime."
+      points: 10

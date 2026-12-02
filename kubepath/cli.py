@@ -1,5 +1,6 @@
 """CLI application for kubepath."""
 
+import re
 import typer
 
 from kubepath.console import get_console, print_banner, clear_screen
@@ -51,6 +52,7 @@ from kubepath.content import (
 )
 from kubepath.content.practice import prepare_practice, grade_practice_attempt
 from kubepath.utils import (
+    ProgressCorruptionError,
     get_current_concept,
     save_progress,
     clear_progress,
@@ -65,6 +67,8 @@ from kubepath.utils import (
     record_section_points,
     get_chapter_mastery,
     load_progress,
+    list_progress_backups,
+    recover_progress,
     load_error_bank,
     get_error_bank_questions,
     get_due_review_count,
@@ -72,6 +76,7 @@ from kubepath.utils import (
     save_to_error_bank,
     save_scenario_state,
     load_scenario_state,
+    resolve_scenario_state,
     clear_scenario_state,
     save_quiz_state,
     load_quiz_state,
@@ -95,7 +100,6 @@ from kubepath.k8s import (
     detect_k8s_environment,
     show_setup_guide,
     show_kubectl_install,
-    show_minikube_required_warning,
     validate_from_spec,
     execute_command,
     validate_output,
@@ -113,6 +117,7 @@ from kubepath.config import (
 )
 from kubepath.ai import GeminiClient, GEMINI_AVAILABLE
 from kubepath.content.summary import render_chapter_summary
+from kubepath.content.review_links import suggest_review_links
 
 
 def has_yaml_content(manifest: str) -> bool:
@@ -188,7 +193,16 @@ def get_user_input() -> str:
 def get_command_input() -> str:
     """Get command input from user with $ prompt."""
     try:
-        return input("$ ").strip()
+        first = input("$ ").strip()
+        marker = re.search(r"<<-?['\"]?([A-Za-z_][A-Za-z_0-9]*)['\"]?\s*$", first)
+        if not marker:
+            return first
+        lines = [first]
+        while True:
+            line = input("... ")
+            lines.append(line)
+            if line == marker.group(1):
+                return "\n".join(lines)
     except (EOFError, KeyboardInterrupt):
         return "q"
 
@@ -410,43 +424,17 @@ def check_k8s_environment_interactive() -> bool:
 
         render_env_check(os_info, kubectl_installed, cluster_env, console)
 
-        # Check if all good
+        # Any reachable Kubernetes context can run the core hands-on labs.
         if kubectl_installed and cluster_env and cluster_env.is_running:
-            # Check if it's minikube
-            if cluster_env.provider == "minikube":
-                console.print()
-                console.print("[success]Environment ready![/success]")
-                console.print()
-                console.print("[hint]Press Enter to continue...[/hint]")
+            console.print()
+            console.print(f"[success]Environment ready ({cluster_env.provider}).[/success]")
+            console.print("[hint]Some optional labs need cluster add-ons, such as metrics or policy enforcement.[/hint]")
+            console.print("[hint]Press Enter to continue...[/hint]")
+            try:
                 input()
-                return True
-            else:
-                # Non-minikube provider detected - warn the user
-                show_minikube_required_warning(cluster_env.provider)
-                console.print()
-                console.print("[hint]\\[Enter] Continue anyway  \\[m] Setup minikube  \\[s] Skip[/hint]")
-
-                try:
-                    choice = input("> ").strip().lower()
-                except (EOFError, KeyboardInterrupt):
-                    return False
-
-                if choice == "s":
-                    return False
-                elif choice == "m":
-                    # Show minikube setup instructions
-                    clear_screen()
-                    print_banner()
-                    show_setup_guide(os_info)
-                    console.print("[hint]Press Enter to retry after starting minikube...[/hint]")
-                    input()
-                    continue
-                else:
-                    # Continue with non-minikube cluster
-                    console.print()
-                    console.print("[warning]Proceeding with non-minikube cluster.[/warning]")
-                    input("\nPress Enter to continue...")
-                    return True
+            except (EOFError, KeyboardInterrupt):
+                return False
+            return True
 
         # Show install instructions
         console.print()
@@ -459,10 +447,9 @@ def check_k8s_environment_interactive() -> bool:
                     console.print("[hint]Start your minikube cluster:[/hint]")
                     console.print("  [success]$ minikube start[/success]")
                 else:
-                    # Non-minikube cluster not running - show minikube setup guide
+                    # The selected context is not responding.
                     console.print(f"[hint]Your {cluster_env.provider} cluster is not running.[/hint]")
-                    console.print()
-                    show_setup_guide(os_info)
+                    console.print("[hint]Start that cluster or select a reachable context, then retry.[/hint]")
             else:
                 show_setup_guide(os_info)
 
@@ -687,7 +674,6 @@ def interactive_practice(
     completed = set()
     total_points = 0
     earned_points = {}
-    command_history = []  # Track all commands for AI context
 
     practice_ids = [str(practice.get("id") or f"index:{index}")
                     for index, practice in enumerate(practices)]
@@ -826,22 +812,13 @@ def interactive_practice(
             console.print()
             console.print("[hint]Thinking...[/hint]")
 
-            # Build context including command history
+            # Send authored lesson context only; learner commands can include secrets.
             context = practice.get("instructions", "")
 
             # Include the command hint so AI knows what command is being taught
             cmd_hint = practice.get("command_hint", "")
             if cmd_hint:
                 context += f"\n\nCommand being taught: {cmd_hint}"
-
-            if command_history:
-                context += "\n\nCommand history (most recent last):"
-                # Show last 5 commands to keep context manageable
-                for entry in command_history[-5:]:
-                    status = "✓" if entry["success"] else "✗"
-                    context += f"\n{status} $ {entry['command']}"
-                    if entry["output"]:
-                        context += f"\n   Output: {entry['output'][:200]}"
 
             client = GeminiClient()
             answer = client.answer_question(
@@ -872,12 +849,6 @@ def interactive_practice(
 
         # Execute the user's command
         result = execute_command(user_command, timeout=practice.get("validation", {}).get("timeout", 30))
-        command_history.append({
-            "command": user_command,
-            "output": result.output[:300] if result.output else "",
-            "success": result.success,
-        })
-
         # Display command output
         console.print()
         render_command_output(result.output, console)
@@ -889,7 +860,7 @@ def interactive_practice(
             # Success!
             points = practice.get("points", 0)
             console.print()
-            console.print("[success]✓ Correct! Output matches expected criteria.[/success]")
+            console.print("[success]✓ Practice check passed.[/success]")
             if points > 0:
                 console.print(f"[points]+{points} points earned![/points]")
 
@@ -1003,14 +974,13 @@ def interactive_scenarios(
     completed = set()
     total_points = 0
 
+    scenario_ids = [str(scenario.get("id") or f"index:{index}")
+                    for index, scenario in enumerate(scenarios)]
     # Load saved state if resuming
     saved_state = load_scenario_state(chapter_num)
-    resumed_scenario_state = None
-    if saved_state:
-        current_index = saved_state.get("current_index", 0)
-        completed = set(saved_state.get("completed", []))
-        total_points = saved_state.get("total_points", 0)
-        resumed_scenario_state = saved_state.get("current_scenario")
+    current_index, completed, total_points, resumed_scenario_state = resolve_scenario_state(
+        saved_state, scenario_ids,
+    )
 
     # Create scenario engine
     engine = create_scenario_engine(enable_ai=True)
@@ -1020,6 +990,24 @@ def interactive_scenarios(
 
     # Get content counts for time estimation
     content_counts = get_chapter_content_counts(chapter_num)
+
+    def handle_start_failure(message: str) -> str:
+        console.print(f"[error]Scenario could not start: {message}[/error]")
+        console.print("[hint]Press Enter to retry, 's' to skip, or 'q' to quit and keep your place.[/hint]")
+        try:
+            choice = input("> ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            choice = "q"
+        engine.cleanup()
+        if choice in {"q", "quit"}:
+            save_scenario_state(chapter_num, current_index, completed, total_points,
+                                scenario_ids=scenario_ids)
+            return "quit"
+        if choice in {"s", "skip"}:
+            save_scenario_state(chapter_num, current_index + 1, completed, total_points,
+                                scenario_ids=scenario_ids)
+            return "skip"
+        return "retry"
 
     while current_index < total:
         clear_screen()
@@ -1067,10 +1055,12 @@ def interactive_scenarios(
             deploy_result = engine.start_scenario(scenario)
 
             if not deploy_result.success:
-                console.print(f"[error]Deployment failed: {deploy_result.message}[/error]")
-                console.print("[hint]Press Enter to skip this scenario...[/hint]")
-                input()
-                current_index += 1
+                action = handle_start_failure(deploy_result.message)
+                if action == "quit":
+                    return "quit"
+                if action == "skip":
+                    current_index += 1
+                    resumed_scenario_state = None
                 continue
 
             render_scenario_deployed(scenario, console)
@@ -1078,10 +1068,12 @@ def interactive_scenarios(
             # No manifest - start without deployment
             start_result = engine.start_scenario(scenario)
             if not start_result.success:
-                console.print(f"[error]Scenario could not start: {start_result.message}[/error]")
-                console.print("[hint]Press Enter to skip this scenario...[/hint]")
-                input()
-                current_index += 1
+                action = handle_start_failure(start_result.message)
+                if action == "quit":
+                    return "quit"
+                if action == "skip":
+                    current_index += 1
+                    resumed_scenario_state = None
                 continue
             if scenario.get("helm_setup"):
                 console.print(f"[info]{start_result.message}[/info]")
@@ -1129,6 +1121,7 @@ def interactive_scenarios(
                     hints_used=engine.current_context.hint_manager.hints_used if engine.current_context else 0,
                     ai_hints_used=engine.current_context.hint_manager.ai_hints_used if engine.current_context else 0,
                     command_history=engine.get_command_history_for_persistence(),
+                    scenario_ids=scenario_ids,
                 )
                 engine.cleanup()
                 return "quit"
@@ -1141,6 +1134,7 @@ def interactive_scenarios(
                     current_index=current_index + 1,  # Move to next
                     completed=completed,
                     total_points=total_points,
+                    scenario_ids=scenario_ids,
                 )
                 current_index += 1
                 break
@@ -1168,6 +1162,7 @@ def interactive_scenarios(
                         current_index=current_index + 1,  # Move to next
                         completed=completed,
                         total_points=total_points,
+                        scenario_ids=scenario_ids,
                     )
 
                     console.print("\n[hint]Press Enter to continue...[/hint]")
@@ -1201,6 +1196,7 @@ def interactive_scenarios(
                         hints_used=engine.current_context.hint_manager.hints_used if engine.current_context else 0,
                         ai_hints_used=engine.current_context.hint_manager.ai_hints_used if engine.current_context else 0,
                         command_history=engine.get_command_history_for_persistence(),
+                        scenario_ids=scenario_ids,
                     )
                 else:
                     console.print("[warning]No more hints available![/warning]")
@@ -1237,6 +1233,7 @@ def interactive_scenarios(
                         hints_used=engine.current_context.hint_manager.hints_used if engine.current_context else 0,
                         ai_hints_used=engine.current_context.hint_manager.ai_hints_used if engine.current_context else 0,
                         command_history=engine.get_command_history_for_persistence(),
+                        scenario_ids=scenario_ids,
                     )
                 else:
                     console.print("[warning]Could not get AI hint. Try again later.[/warning]")
@@ -1258,6 +1255,7 @@ def interactive_scenarios(
                     hints_used=engine.current_context.hint_manager.hints_used if engine.current_context else 0,
                     ai_hints_used=engine.current_context.hint_manager.ai_hints_used if engine.current_context else 0,
                     command_history=engine.get_command_history_for_persistence(),
+                    scenario_ids=scenario_ids,
                 )
 
     # The route can finish with skipped items; keep that separate from mastery.
@@ -1318,12 +1316,23 @@ def interactive_quiz(
     engine = QuizEngine(chapter_num, quiz_data, gemini_client=gemini)
     engine.prepare_questions(error_bank_percent=20)
 
+    def checkpoint() -> None:
+        save_quiz_state(chapter_num, **engine.get_state_for_persistence())
+
+    def pause(message: str = "\nPress Enter to continue...") -> bool:
+        try:
+            input(message)
+            return True
+        except (EOFError, KeyboardInterrupt):
+            return False
+
     # Load saved state if resuming
     saved_state = load_quiz_state(chapter_num)
     if saved_state:
         engine.restore_state(saved_state)
         console.print("[info]Resuming quiz from where you left off.[/info]")
-        input("\nPress Enter to continue...")
+        if not pause():
+            return "quit"
 
     # Set active session
     set_active_session(chapter_num, "quiz")
@@ -1388,13 +1397,15 @@ def interactive_quiz(
         elif q_type == "fill_yaml":
             console.print("[info]Enter the value to fill in:[/info]")
 
-        answer = input("> ").strip()
+        try:
+            answer = input("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            answer = "q"
 
         # Handle special inputs
         if answer.lower() in ("q", "quit", "exit"):
             # Save state before quitting
-            state = engine.get_state_for_persistence()
-            save_quiz_state(chapter_num, **state)
+            checkpoint()
             console.print(f"\n[info]Quiz progress saved. Resume anytime.[/info]")
             return "quit"
 
@@ -1402,7 +1413,11 @@ def interactive_quiz(
             # Skip question - 0 points, add to error bank
             engine.skip_question()
             console.print("\n[hint]Question skipped (0 points). Added to review list.[/hint]")
-            input("\nPress Enter to continue...")
+            if question.get("explanation"):
+                console.print(f"[hint]Worked explanation: {question['explanation']}[/hint]")
+            checkpoint()
+            if not pause():
+                return "quit"
             continue
 
         if answer == "?":
@@ -1411,7 +1426,8 @@ def interactive_quiz(
                 console.print()
                 console.print("[warning]AI hints require google-generativeai package.[/warning]")
                 console.print("[hint]Install: pip install google-generativeai[/hint]")
-                input("\nPress Enter to continue...")
+                if not pause():
+                    return "quit"
                 continue
 
             if not is_gemini_configured():
@@ -1431,7 +1447,9 @@ def interactive_quiz(
             else:
                 console.print("[warning]Could not get AI hint. Try again later.[/warning]")
 
-            input("\nPress Enter to continue...")
+            checkpoint()
+            if not pause():
+                return "quit"
             continue
 
         if not answer:
@@ -1454,16 +1472,24 @@ def interactive_quiz(
                 engine.record_wrong_answer(answer)
 
             console.print()
+            if not question.get("retry_hint"):
+                try:
+                    lesson = load_chapter(chapter_num)
+                    concept_index, _ = suggest_review_links(lesson, question)
+                except (ChapterNotFoundError, ChapterValidationError):
+                    concept_index = 0
+                if concept_index:
+                    title = lesson["concepts"][concept_index - 1]["title"]
+                    console.print(f"[info]Related concept: {title} — kubepath concept {chapter_num} {concept_index}[/info]")
             console.print("[hint]Try again, press \\[?] for AI hint, or \\[s] to skip[/hint]")
-            input("\nPress Enter to try again...")
         else:
             # Correct - move to next question
-            input("\nPress Enter to continue...")
             engine.advance()
 
         # Save progress after each action
-        state = engine.get_state_for_persistence()
-        save_quiz_state(chapter_num, **state)
+        checkpoint()
+        if not pause("\nPress Enter to try again..." if not result.correct else "\nPress Enter to continue..."):
+            return "quit"
 
     # Quiz complete
     clear_screen()
@@ -1494,22 +1520,22 @@ def interactive_quiz(
     if new_points > 0:
         gamification_result = update_gamification_data(new_points)
         if gamification_result.get("level_up"):
-            input("\nPress Enter to continue...")
-            clear_screen()
-            print_banner()
-            level_up = gamification_result["level_up"]
-            render_level_up_celebration(
-                level_up["level"],
-                level_up["name"],
-                level_up["total_score"],
-                console,
-            )
-            _handle_share_prompt(level_up["level"], level_up["name"], console)
+            if pause():
+                clear_screen()
+                print_banner()
+                level_up = gamification_result["level_up"]
+                render_level_up_celebration(
+                    level_up["level"],
+                    level_up["name"],
+                    level_up["total_score"],
+                    console,
+                )
+                _handle_share_prompt(level_up["level"], level_up["name"], console)
 
     # Clear quiz state
     clear_quiz_state(chapter_num)
 
-    input("\nPress Enter to continue...")
+    pause()
     return "passed" if summary["passed"] else "failed"
 
 
@@ -1980,13 +2006,16 @@ def browse_chapters():
         chapters = get_available_chapters()
         modules = load_modules()
         chapter_titles = get_chapter_titles()
+        progress = load_progress()
+        records = progress.get("chapters", {})
 
         if not chapters:
             console.print("[warning]No chapters found.[/warning]")
             input("\nPress Enter...")
             return
 
-        console.print("[info]Browse Chapters by CKAD Module[/info]\n")
+        console.print("[info]Browse Chapters by CKAD Module[/info]")
+        console.print(f"[hint]Weak questions due today: {get_due_review_count()} · run 'kubepath review'[/hint]\n")
 
         # Group chapters by module
         for module in modules:
@@ -1998,7 +2027,7 @@ def browse_chapters():
             completed_count = 0
             for ch_num in module_chapters:
                 if ch_num in chapters:
-                    section = get_chapter_section(ch_num)
+                    section = records.get(str(ch_num), {}).get("section", "concepts")
                     if section == "completed":
                         completed_count += 1
 
@@ -2019,19 +2048,24 @@ def browse_chapters():
                     continue
 
                 title = chapter_titles.get(ch_num, f"Chapter {ch_num}")
-                section = get_chapter_section(ch_num)
+                record = records.get(str(ch_num), {})
+                section = record.get("section", "concepts")
 
                 # Progress indicator
                 if section == "completed":
                     status = "[success]✓[/success]"
                 elif section in ("practice", "scenarios"):
                     status = "[hint]→[/hint]"
-                elif get_current_concept(ch_num) > 0:
+                elif record.get("current_concept", 0) > 0:
                     status = "[hint]○[/hint]"
                 else:
                     status = " "
 
-                console.print(f"    {status} [info]\\[{ch_num}][/info] {title}")
+                retry = " [warning]quiz retry due[/warning]" if (
+                    section == "quiz" and record.get("quiz_attempts", 0) > 0
+                    and not record.get("quiz_completed")
+                ) else ""
+                console.print(f"    {status} [info]\\[{ch_num}][/info] {title}{retry}")
 
             console.print()
 
@@ -2084,24 +2118,15 @@ def run_doctor():
         console.print(f"  [success]Context:[/success] {env.context}")
         console.print(f"  [success]Provider:[/success] {env.provider}")
 
-        # Check if it's minikube
-        if env.provider != "minikube":
-            console.print(f"  [warning]Recommended:[/warning] minikube")
-
         if env.is_running:
             console.print("  [success]Cluster:[/success] Running")
-            if env.provider == "minikube":
-                console.print("\n[success]Your environment is ready for kubepath![/success]")
-            else:
-                console.print("\n[warning]kubepath is designed for minikube.[/warning]")
-                console.print("[hint]Consider switching to minikube for the best experience.[/hint]")
+            console.print("\n[success]Your environment is ready for kubepath![/success]")
         else:
             console.print("  [warning]Cluster:[/warning] Not responding")
             if env.provider == "minikube":
                 console.print("\n[hint]Try: minikube start[/hint]")
             else:
-                console.print("\n[hint]Consider using minikube instead.[/hint]")
-                console.print("[hint]Install: https://minikube.sigs.k8s.io/docs/start/[/hint]")
+                console.print("\n[hint]Start the selected cluster or choose a reachable context.[/hint]")
     else:
         console.print("  [warning]Context:[/warning] Not configured")
         show_setup_guide(os_info)
@@ -2180,6 +2205,31 @@ def main(ctx: typer.Context):
 
 # Keep existing commands for power users
 @app.command()
+def backups():
+    """List local snapshots of earlier progress saves."""
+    snapshots = list_progress_backups()
+    if not snapshots:
+        get_console().print("[info]No progress snapshots yet.[/info]")
+        return
+    get_console().print("[info]Progress snapshots (newest first):[/info]")
+    for snapshot in snapshots:
+        get_console().print(f"  {snapshot.name}")
+
+
+@app.command()
+def recover(backup: str = typer.Argument(..., help="Snapshot filename from 'kubepath backups'")):
+    """Restore a snapshot when the current save is missing or damaged."""
+    try:
+        damaged = recover_progress(backup)
+    except (ValueError, FileNotFoundError, ProgressCorruptionError) as exc:
+        get_console().print(f"[error]{exc}[/error]")
+        raise typer.Exit(code=1) from exc
+    get_console().print("[success]Progress restored from the selected snapshot.[/success]")
+    if damaged:
+        get_console().print(f"[hint]Damaged original kept at {damaged}[/hint]")
+
+
+@app.command()
 def stats():
     """Show course completion, verified mastery, and review needs."""
     console = get_console()
@@ -2211,16 +2261,25 @@ def review():
     engine.prepare_questions(error_bank_percent=0)
     for index, question in enumerate(engine.questions, 1):
         source = question.get("_source_chapter")
+        chapter_data = None
+        if isinstance(source, int) and source > 0:
+            try:
+                chapter_data = load_chapter(source)
+            except (ChapterNotFoundError, ChapterValidationError):
+                pass
         console.print(f"[chapter]Review {index}/{len(engine.questions)}[/chapter]")
         render_quiz_question(question, index, len(engine.questions), console)
-        if isinstance(source, int) and source > 0:
+        if chapter_data is not None:
             console.print(f"[hint]From chapter {source}. Type 'lesson' for its key takeaways.[/hint]")
         while True:
-            answer = input("> ").strip()
+            try:
+                answer = input("> ").strip()
+            except (EOFError, KeyboardInterrupt):
+                return
             if answer.lower() in {"q", "quit", "exit"}:
                 return
-            if answer.lower() == "lesson" and isinstance(source, int) and source > 0:
-                render_chapter_summary(load_chapter(source), console)
+            if answer.lower() == "lesson" and chapter_data is not None:
+                render_chapter_summary(chapter_data, console)
                 continue
             if answer.lower() in {"s", "skip"}:
                 console.print(f"[hint]{question.get('explanation', 'Review this topic and try again later.')}[/hint]")
@@ -2229,11 +2288,88 @@ def review():
                 record_review_success(question.get("question", ""))
                 console.print("[success]Correct. This weak item is cleared.[/success]")
                 console.print(f"[hint]{question.get('explanation', '')}[/hint]")
+                if chapter_data is not None:
+                    concept_index, scenario = suggest_review_links(chapter_data, question)
+                    if concept_index:
+                        title = chapter_data["concepts"][concept_index - 1]["title"]
+                        console.print(f"[info]Revisit: {title} — kubepath concept {source} {concept_index}[/info]")
+                    if scenario:
+                        console.print(f"[info]Transfer task: {scenario['title']} — kubepath challenge {source} {scenario['id']}[/info]")
                 break
             question_data = {key: value for key, value in question.items() if not key.startswith("_")}
             save_to_error_bank(source if isinstance(source, int) else -1, question_data, answer)
             console.print("[warning]Not yet. This question will return in a later review.[/warning]")
             break
+
+
+@app.command()
+def concept(
+    chapter: int = typer.Argument(..., help="Chapter number"),
+    index: int = typer.Argument(..., help="Concept number shown in the chapter"),
+):
+    """Read one lesson concept without changing progress."""
+    try:
+        chapter_data = load_chapter(chapter)
+    except (ChapterNotFoundError, ChapterValidationError) as exc:
+        get_console().print(f"[error]{exc}[/error]")
+        raise typer.Exit(code=1) from exc
+    concepts = chapter_data["concepts"]
+    if not 1 <= index <= len(concepts):
+        get_console().print(f"[error]Chapter {chapter} has concepts 1–{len(concepts)}.[/error]")
+        raise typer.Exit(code=1)
+    render_concept(concepts[index - 1], index, len(concepts))
+
+
+@app.command()
+def challenge(
+    chapter: int = typer.Argument(..., help="Chapter number"),
+    scenario_id: str = typer.Argument(..., help="Scenario ID, such as scenario-02"),
+):
+    """Retry one scenario without changing chapter progress or earning XP."""
+    console = get_console()
+    try:
+        chapter_data = load_chapter(chapter)
+    except (ChapterNotFoundError, ChapterValidationError) as exc:
+        console.print(f"[error]{exc}[/error]")
+        raise typer.Exit(code=1) from exc
+    scenarios = chapter_data.get("scenarios", [])
+    selected = next((item for item in scenarios if item.get("id") == scenario_id), None)
+    if selected is None:
+        console.print(f"[error]Scenario {scenario_id} is not in chapter {chapter}.[/error]")
+        raise typer.Exit(code=1)
+    render_scenario(selected, scenarios.index(selected) + 1, len(scenarios), console)
+    console.print("[hint]This standalone lab does not change progress or award points.[/hint]")
+    engine = create_scenario_engine(enable_ai=False)
+    try:
+        start_result = engine.start_scenario(selected)
+        if not start_result.success:
+            console.print(f"[error]Scenario could not start: {start_result.message}[/error]")
+            raise typer.Exit(code=1)
+        console.print("[hint]Enter a kubectl or Helm command; h = hint, v = verify, q = quit.[/hint]")
+        while True:
+            command = get_command_input()
+            if command.lower() in {"q", "quit"}:
+                return
+            if command.lower() in {"h", "hint"}:
+                hint = engine.get_hint()
+                if hint:
+                    render_scenario_hint(hint["text"], hint["number"], hint["total"], hint["penalty"], console)
+                else:
+                    console.print("[hint]No more hints available.[/hint]")
+                continue
+            if command.lower() in {"v", "verify"}:
+                result = engine.validate_solution()
+                render_scenario_result(result.success, result.message, console=console)
+                if result.success:
+                    return
+                continue
+            if command:
+                result = engine.execute_learner_command(command)
+                render_command_output(result.output, console)
+                if not result.success:
+                    console.print(f"[error]{result.message}[/error]")
+    finally:
+        engine.cleanup()
 
 
 @app.command()

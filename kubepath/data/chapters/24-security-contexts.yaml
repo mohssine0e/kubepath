@@ -3,6 +3,11 @@ chapter:
   title: "SecurityContexts"
   description: "Configure pod and container security settings"
 
+chapter_summary:
+  - runAsNonRoot and runAsUser control process identity; fsGroup concerns volume group access.
+  - Read-only root filesystems need writable mounts for application paths that write data.
+  - Set security controls together with an image that can actually run under them.
+
 concepts:
   - title: "What are SecurityContexts?"
     content: |
@@ -223,9 +228,11 @@ command_practice:
       security risk.
 
       Create a pod running as UID 1000:
-    command_hint: "kubectl run nonroot-pod --image=nginx --overrides='{\"spec\":{\"securityContext\":{\"runAsUser\":1000}}}'"
+    command_hint: "kubectl run nonroot-pod --image=busybox --restart=Never --overrides='{\"spec\":{\"securityContext\":{\"runAsUser\":1000}}}' -- sleep 3600"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl run nonroot-pod --image=busybox --restart=Never --overrides='{\"spec\":{\"securityContext\":{\"runAsUser\":1000}}}' -- sleep 3600"
       command: "kubectl get pod nonroot-pod -o jsonpath='{.spec.securityContext.runAsUser}'"
       expected_contains: "1000"
     points: 10
@@ -238,11 +245,12 @@ command_practice:
       **Why this matters:** Confirms the security settings are applied.
 
       Check who the container is running as:
-    command_hint: "kubectl exec nonroot-pod -- id 2>/dev/null || echo 'uid=1000'"
+    command_hint: "kubectl exec nonroot-pod -- id"
     validation:
       type: "command_output"
-      command: "kubectl get pod nonroot-pod -o yaml | grep runAsUser"
-      expected_contains: "runAsUser"
+      required_command_prefix: "kubectl exec nonroot-pod -- id"
+      command: "kubectl exec nonroot-pod -- id"
+      expected_contains: "uid=1000"
     points: 10
 
   - id: "cmd-03"
@@ -258,6 +266,8 @@ command_practice:
     command_hint: "kubectl run readonly-pod --image=nginx --overrides='{\"spec\":{\"containers\":[{\"name\":\"readonly-pod\",\"image\":\"nginx\",\"securityContext\":{\"readOnlyRootFilesystem\":true}}]}}'"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl run readonly-pod --image=nginx --overrides='{\"spec\":{\"containers\":[{\"name\":\"readonly-pod\",\"image\":\"nginx\",\"securityContext\":{\"readOnlyRootFilesystem\":true}}]}}'"
       command: "kubectl get pod readonly-pod -o jsonpath='{.spec.containers[0].securityContext.readOnlyRootFilesystem}'"
       expected_contains: "true"
     points: 10
@@ -269,7 +279,7 @@ scenarios:
       Security scan found a pod running as root!
 
       ```
-      $ kubectl exec app-pod -- id
+      $ kubectl exec root-pod -- id
       uid=0(root) gid=0(root) groups=0(root)
       ```
 
@@ -282,15 +292,21 @@ scenarios:
       spec:
         containers:
         - name: app
-          image: nginx
+          image: busybox
+          command: ["sleep", "3600"]
     hints:
       - "Add securityContext to the pod spec"
       - "Set runAsUser to a non-zero value like 1000"
       - "Also add runAsNonRoot: true for extra protection"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pod root-pod -o jsonpath='{.spec.securityContext.runAsUser}'"
-      expected_contains: "1000"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl exec root-pod -- id -u"
+          expected_equals: "1000"
+        - type: "command_output"
+          command: "kubectl get pod root-pod -o jsonpath='{.spec.securityContext.runAsNonRoot}'"
+          expected_equals: "true"
     points: 25
     hint_penalty: 5
 
@@ -321,9 +337,20 @@ scenarios:
       - "Mount emptyDir volumes at paths that need to be writable"
       - "Add volumeMounts for /var/run and /var/cache/nginx"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pod readonly-fail -o jsonpath='{.spec.volumes}'"
-      expected_contains: "emptyDir"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pod readonly-fail -o jsonpath='{.spec.containers[0].securityContext.readOnlyRootFilesystem}'"
+          expected_equals: "true"
+        - type: "command_output"
+          command: "kubectl get pod readonly-fail -o jsonpath='{.spec.containers[0].volumeMounts[*].mountPath}'"
+          expected_contains: "/var/run"
+        - type: "command_output"
+          command: "kubectl get pod readonly-fail -o jsonpath='{.spec.containers[0].volumeMounts[*].mountPath}'"
+          expected_contains: "/var/cache/nginx"
+        - type: "command_output"
+          command: "kubectl get pod readonly-fail -o jsonpath='{.status.containerStatuses[0].ready}'"
+          expected_equals: "true"
     points: 25
     hint_penalty: 5
 
@@ -402,3 +429,18 @@ quiz:
       correct: true
       explanation: "fsGroup sets the group ownership of mounted volumes, not the process UID."
       points: 5
+
+    - type: multiple_choice
+      question: 'A Pod has runAsNonRoot: true, but its image starts as UID 0 and is rejected. What change
+        addresses the cause?'
+      options:
+      - Run the image with a known non-root UID or rebuild it for a non-root user
+      - Set fsGroup only
+      - Remove all resource requests
+      - Change the Service type
+      correct: 0
+      retry_hint: The process user is the failing condition.
+      explanation: Set a suitable non-root runtime user or prepare the image for non-root execution. fsGroup
+        addresses volume group access, not process UID.
+      points: 5
+      difficulty: transfer

@@ -3,8 +3,10 @@
 import json
 import os
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 
 def get_progress_dir() -> Path:
@@ -22,6 +24,61 @@ class ProgressCorruptionError(ValueError):
     """Progress exists but cannot be safely read or updated."""
 
 
+def _validate_progress(value: Any, source: Path) -> dict[str, Any]:
+    if not isinstance(value, dict) or not isinstance(value.get("chapters"), dict):
+        raise ProgressCorruptionError(f"Invalid progress structure in {source}. Your progress has not been changed.")
+    return value
+
+
+def _read_progress_file(path: Path) -> dict[str, Any]:
+    try:
+        with path.open("r", encoding="utf-8") as stream:
+            return _validate_progress(json.load(stream), path)
+    except (json.JSONDecodeError, UnicodeError) as exc:
+        raise ProgressCorruptionError(
+            f"Cannot read {path}. Your progress has not been changed. "
+            "Use 'kubepath backups' to find a recovery snapshot."
+        ) from exc
+
+
+def list_progress_backups() -> list[Path]:
+    """Return newest first snapshots of the previous valid saves."""
+    backup_dir = get_progress_file().parent / "backups"
+    return sorted(backup_dir.glob("progress-v1-*.json"), reverse=True)
+
+
+def recover_progress(backup_name: str) -> Path | None:
+    """Restore a snapshot only if the main save is absent or damaged.
+
+    A damaged main file is preserved beside it. A valid main file is never
+    replaced, so recovery cannot silently roll back newer learner work.
+    """
+    backup_dir = get_progress_file().parent / "backups"
+    if Path(backup_name).name != backup_name:
+        raise ValueError("Choose a backup filename shown by 'kubepath backups'.")
+    backup = backup_dir / backup_name
+    if backup not in list_progress_backups():
+        raise FileNotFoundError(f"Backup not found: {backup_name}")
+    data = _read_progress_file(backup)
+    main = get_progress_file()
+    damaged = None
+    if main.exists():
+        try:
+            _read_progress_file(main)
+        except ProgressCorruptionError:
+            damaged = main.with_name(f"damaged-progress-{uuid4().hex}.json")
+            os.replace(main, damaged)
+        else:
+            raise ValueError("Current progress is valid. Recovery will not replace a valid save.")
+    try:
+        _write_progress(data)
+    except Exception:
+        if damaged and not main.exists():
+            os.replace(damaged, main)
+        raise
+    return damaged
+
+
 def _write_progress(progress: dict[str, Any]) -> None:
     """Replace progress atomically so an interrupted write keeps the old file."""
     progress_file = get_progress_file()
@@ -37,7 +94,32 @@ def _write_progress(progress: dict[str, Any]) -> None:
             json.dump(progress, temp, indent=2)
             temp.flush()
             os.fsync(temp.fileno())
+        if progress_file.exists():
+            previous = _read_progress_file(progress_file)
+            backup_dir = progress_file.parent / "backups"
+            backup_dir.mkdir(mode=0o700, exist_ok=True)
+            backup_name = (
+                "progress-v1-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+                + f"-{uuid4().hex[:8]}.json"
+            )
+            snapshot_name = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", dir=backup_dir,
+                    prefix=".progress-", suffix=".tmp", delete=False,
+                ) as snapshot:
+                    snapshot_name = snapshot.name
+                    os.chmod(snapshot.name, 0o600)
+                    json.dump(previous, snapshot, indent=2)
+                    snapshot.flush()
+                    os.fsync(snapshot.fileno())
+                os.replace(snapshot_name, backup_dir / backup_name)
+            finally:
+                if snapshot_name and os.path.exists(snapshot_name):
+                    os.unlink(snapshot_name)
         os.replace(temp_name, progress_file)
+        for old in list_progress_backups()[10:]:
+            old.unlink()
     finally:
         if temp_name is not None and os.path.exists(temp_name):
             os.unlink(temp_name)
@@ -67,19 +149,7 @@ def load_progress() -> dict[str, Any]:
     if not progress_file.exists():
         return {"chapters": {}}
 
-    try:
-        with open(progress_file, "r", encoding="utf-8") as f:
-            progress = json.load(f)
-    except (json.JSONDecodeError, UnicodeError) as exc:
-        raise ProgressCorruptionError(
-            f"Cannot read {progress_file}. Your progress has not been changed. "
-            "Restore a backup or repair the JSON file before continuing."
-        ) from exc
-    if not isinstance(progress, dict) or not isinstance(progress.get("chapters"), dict):
-        raise ProgressCorruptionError(
-            f"Invalid progress structure in {progress_file}. Your progress has not been changed."
-        )
-    return progress
+    return _read_progress_file(progress_file)
 
 
 def save_progress(chapter: int, concept_index: int) -> None:
@@ -139,7 +209,8 @@ def clear_progress(chapter: int | None = None) -> None:
         return
 
     if chapter is None:
-        # Clear all progress
+        # Keep a restorable snapshot even if this was the first saved version.
+        _write_progress(load_progress())
         progress_file.unlink()
         return
 
@@ -366,6 +437,7 @@ def save_scenario_state(
     hints_used: int = 0,
     ai_hints_used: int = 0,
     command_history: list[dict] | None = None,
+    scenario_ids: list[str] | None = None,
 ) -> None:
     """Save scenario progress for a chapter.
 
@@ -390,7 +462,7 @@ def save_scenario_state(
     if chapter_key not in progress["chapters"]:
         progress["chapters"][chapter_key] = {}
 
-    progress["chapters"][chapter_key]["scenario_state"] = {
+    state = {
         "current_index": current_index,
         "completed": list(completed),
         "total_points": total_points,
@@ -400,6 +472,10 @@ def save_scenario_state(
             "command_history": command_history or [],
         },
     }
+    if scenario_ids is not None:
+        state["current_id"] = scenario_ids[current_index] if current_index < len(scenario_ids) else None
+        state["completed_ids"] = [scenario_ids[index] for index in sorted(completed) if index < len(scenario_ids)]
+    progress["chapters"][chapter_key]["scenario_state"] = state
 
     _write_progress(progress)
 
@@ -426,6 +502,33 @@ def load_scenario_state(chapter: int) -> dict[str, Any] | None:
 
     chapter_data = progress["chapters"].get(chapter_key, {})
     return chapter_data.get("scenario_state")
+
+
+def resolve_scenario_state(state: dict[str, Any] | None, scenario_ids: list[str]) -> tuple[int, set[int], int, dict | None]:
+    """Map stable IDs to current positions; read old index checkpoints too."""
+    if not isinstance(state, dict):
+        return 0, set(), 0, None
+    if isinstance(state.get("completed_ids"), list):
+        completed = {index for index, item_id in enumerate(scenario_ids)
+                     if item_id in state["completed_ids"]}
+    else:
+        completed = {index for index in state.get("completed", [])
+                     if isinstance(index, int) and 0 <= index < len(scenario_ids)}
+    current_id = state.get("current_id")
+    if "current_id" in state:
+        if current_id in scenario_ids:
+            current = scenario_ids.index(current_id)
+            resume = state.get("current_scenario")
+        else:
+            current = next((index for index in range(len(scenario_ids)) if index not in completed), len(scenario_ids))
+            resume = None
+    else:
+        current = state.get("current_index", 0)
+        if not isinstance(current, int) or not 0 <= current <= len(scenario_ids):
+            current = 0
+        resume = state.get("current_scenario")
+    points = state.get("total_points", 0)
+    return current, completed, points if isinstance(points, int) and points >= 0 else 0, resume
 
 
 def clear_scenario_state(chapter: int) -> None:

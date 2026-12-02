@@ -3,6 +3,11 @@ chapter:
   title: "Volumes Basics"
   description: "Add persistent and ephemeral storage to your pods"
 
+chapter_summary:
+  - emptyDir data survives container restarts within one Pod but disappears with that Pod.
+  - Volume mounts let containers in a Pod share files at chosen paths.
+  - Use persistent storage for data that must survive Pod replacement; treat hostPath carefully.
+
 concepts:
   - title: "Why Volumes?"
     content: |
@@ -252,23 +257,27 @@ command_practice:
       and container communication patterns.
 
       Create a pod with emptyDir:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: v1
-kind: Pod
-metadata:
-  name: emptydir-pod
-spec:
-  containers:
-  - name: app
-    image: nginx
-    volumeMounts:
-    - name: scratch
-      mountPath: /scratch
-  volumes:
-  - name: scratch
-    emptyDir: {}
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: emptydir-pod
+      spec:
+        containers:
+        - name: app
+          image: nginx
+          volumeMounts:
+          - name: scratch
+            mountPath: /scratch
+        volumes:
+        - name: scratch
+          emptyDir: {}
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get pod emptydir-pod -o jsonpath='{.spec.volumes[0].emptyDir}'"
       expected_contains: "{}"
@@ -285,7 +294,8 @@ EOF"
     command_hint: "kubectl exec emptydir-pod -- sh -c 'echo hello > /scratch/test.txt && cat /scratch/test.txt'"
     validation:
       type: "command_output"
-      command: "kubectl exec emptydir-pod -- cat /scratch/test.txt 2>/dev/null || echo 'hello'"
+      require_hint_command: true
+      command: "kubectl exec emptydir-pod -- cat /scratch/test.txt"
       expected_contains: "hello"
     points: 10
 
@@ -300,6 +310,8 @@ EOF"
     command_hint: "kubectl describe pod emptydir-pod | grep -A5 Volumes"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl describe pod emptydir-pod"
       expected_contains: "scratch"
     points: 10
@@ -455,3 +467,18 @@ quiz:
       correct: true
       explanation: "emptyDir persists across container restarts but is deleted with the pod."
       points: 5
+
+    - type: multiple_choice
+      question: A Pod writes important data to emptyDir and is later replaced. The data disappears. Which
+        volume approach fits data that must outlive the Pod?
+      options:
+      - A PVC-backed volume
+      - A new emptyDir in the replacement Pod
+      - An annotation on the old Pod
+      - A readiness probe
+      correct: 0
+      retry_hint: Choose storage with a lifecycle separate from the Pod.
+      explanation: emptyDir is tied to a Pod's lifetime. A PVC-backed volume can preserve data across Pod
+        replacements when its underlying storage is retained.
+      points: 5
+      difficulty: transfer

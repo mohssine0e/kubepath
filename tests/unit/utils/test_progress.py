@@ -21,6 +21,11 @@ from kubepath.utils.progress import (
     get_due_review_count,
     record_review_success,
     get_error_bank_questions,
+    list_progress_backups,
+    recover_progress,
+    save_scenario_state,
+    load_scenario_state,
+    resolve_scenario_state,
 )
 
 
@@ -72,6 +77,46 @@ class TestLoadProgress:
                 with pytest.raises(ProgressCorruptionError):
                     save_progress(20, 2)
         assert progress_file.read_text() == "broken"
+
+
+def test_rotating_backups_and_recovery_preserve_newer_save(tmp_path, monkeypatch):
+    monkeypatch.setenv("KUBEPATH_PROGRESS_DIR", str(tmp_path))
+    save_progress(20, 1)
+    save_progress(20, 2)
+    backup = list_progress_backups()[0]
+    assert json.loads(backup.read_text())["chapters"]["20"]["current_concept"] == 1
+    with pytest.raises(ValueError, match="valid save"):
+        recover_progress(backup.name)
+    assert load_progress()["chapters"]["20"]["current_concept"] == 2
+    get_progress_file().write_text("damaged JSON")
+    damaged = recover_progress(backup.name)
+    assert damaged is not None and damaged.read_text() == "damaged JSON"
+    assert load_progress()["chapters"]["20"]["current_concept"] == 1
+    for index in range(12):
+        save_progress(20, index)
+    assert len(list_progress_backups()) == 10
+
+
+def test_full_reset_keeps_a_recovery_snapshot(tmp_path, monkeypatch):
+    monkeypatch.setenv("KUBEPATH_PROGRESS_DIR", str(tmp_path))
+    save_progress(20, 7)
+    clear_progress()
+    assert not get_progress_file().exists()
+    backup = list_progress_backups()[0]
+    assert json.loads(backup.read_text())["chapters"]["20"]["current_concept"] == 7
+    recover_progress(backup.name)
+    assert get_current_concept(20) == 7
+
+
+def test_scenario_checkpoint_uses_ids_after_reordering(tmp_path, monkeypatch):
+    monkeypatch.setenv("KUBEPATH_PROGRESS_DIR", str(tmp_path))
+    save_scenario_state(8, 1, {0}, 15, scenario_ids=["first", "second"])
+    saved = load_scenario_state(8)
+    assert saved["completed_ids"] == ["first"]
+    current, completed, points, _ = resolve_scenario_state(saved, ["second", "first", "new"])
+    assert (current, completed, points) == (0, {1}, 15)
+    legacy = {"current_index": 1, "completed": [0], "total_points": 15}
+    assert resolve_scenario_state(legacy, ["first", "second"])[:3] == (1, {0}, 15)
 
 
 class TestSaveProgress:
@@ -133,7 +178,8 @@ class TestSaveProgress:
                     with pytest.raises(OSError, match="interrupted"):
                         save_progress(20, 2)
         assert progress_file.read_text() == original
-        assert list(progress_dir.iterdir()) == [progress_file]
+        assert progress_file.read_text() == original
+        assert not list((progress_dir / "backups").glob("*.tmp"))
 
     def test_quiz_xp_only_counts_new_passed_score(self, tmp_path):
         progress_file = tmp_path / "progress.json"

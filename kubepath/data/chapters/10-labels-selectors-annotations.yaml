@@ -3,6 +3,11 @@ chapter:
   title: "Labels, Selectors & Annotations"
   description: "Organize and query Kubernetes resources effectively"
 
+chapter_summary:
+  - Labels identify and select resources; annotations hold extra metadata rather than selectors.
+  - Services use label selectors to find their backend Pods.
+  - When endpoints are missing, compare the Service selector with Pod labels and readiness.
+
 concepts:
   - title: "What are Labels?"
     content: |
@@ -227,6 +232,8 @@ command_practice:
     command_hint: "kubectl run labeled-pod --image=nginx --labels='app=demo,env=test'"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl run labeled-pod --image=nginx --labels='app=demo,env=test'"
       command: "kubectl get pod labeled-pod --show-labels"
       expected_contains: "app=demo"
     points: 10
@@ -250,6 +257,7 @@ command_practice:
     command_hint: "kubectl get pods -l app=demo"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get pods -l app=demo"
       command: "kubectl get pods -l app=demo"
       expected_contains: "labeled-pod"
     points: 10
@@ -270,6 +278,7 @@ command_practice:
     command_hint: "kubectl get pods --show-labels"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get pods --show-labels"
       command: "kubectl get pods --show-labels"
       expected_contains: "LABELS"
     points: 10
@@ -372,9 +381,14 @@ scenarios:
       - "The production pods have env=production label"
       - "Command: `kubectl get pods -l env=production`"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pods -l env=production"
-      expected_contains: "prod-"
+      type: "all_of"
+      checks:
+        - type: "history_output"
+          command_prefix: "kubectl get pods -l env=production"
+          expected_contains: "prod-web"
+        - type: "history_output"
+          command_prefix: "kubectl get pods -l env=production"
+          expected_contains: "prod-api"
     points: 25
     hint_penalty: 5
 
@@ -460,3 +474,18 @@ quiz:
       hint: "There's a flag to show labels in the output"
       explanation: "`--show-labels` adds a LABELS column to the output."
       points: 10
+
+    - type: multiple_choice
+      question: A Service exists but has no endpoints. Its selector is app=web while the intended Pods have
+        app=api. What should you inspect and align?
+      options:
+      - The Service selector and Pod labels
+      - The Pod annotations only
+      - The node hostname
+      - The kubectl version
+      correct: 0
+      retry_hint: Services select Pods by one kind of metadata.
+      explanation: A Service discovers its backends through labels matching its selector. Annotations do not
+        select Pods.
+      points: 5
+      difficulty: transfer

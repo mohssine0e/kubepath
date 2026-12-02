@@ -3,6 +3,11 @@ chapter:
   title: "Building Container Images"
   description: "Learn how to build and work with container images"
 
+chapter_summary:
+  - An image name and tag identify what a container runtime attempts to pull.
+  - Dockerfile instructions create reusable layers; choose image versions deliberately.
+  - ImagePullBackOff calls for checking the image reference, registry access, and Pod events.
+
 concepts:
   - title: "What is a Container Image?"
     content: |
@@ -163,6 +168,7 @@ command_practice:
     command_hint: "docker images"
     validation:
       type: "command_output"
+      required_command_prefix: "docker images"
       command: "docker images"
       expected_contains: "REPOSITORY"
     points: 10
@@ -186,6 +192,8 @@ command_practice:
     command_hint: "docker pull nginx:alpine"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "docker pull nginx:alpine"
       command: "docker images nginx"
       expected_contains: "alpine"
     points: 10
@@ -212,6 +220,7 @@ command_practice:
     command_hint: "docker inspect nginx:alpine"
     validation:
       type: "command_output"
+      required_command_prefix: "docker inspect nginx:alpine"
       command: "docker inspect nginx:alpine"
       expected_contains: "Config"
     points: 10
@@ -251,37 +260,52 @@ scenarios:
     hint_penalty: 5
 
   - id: "scenario-02"
-    title: "Private Registry Access"
+    title: "Wire a Private Registry Secret"
     description: |
-      A pod needs to pull from a private registry but keeps failing:
+      A Pod must pull from a private registry. Its manifest refers to a
+      nonexistent imagePullSecret named wrong-creds, although a fixture Secret
+      named registry-creds exists. Inspect the Pod events and fix the reference.
 
-      ```
-      NAME         READY   STATUS             RESTARTS   AGE
-      private-app  0/1     ErrImagePull       0          1m
-      ```
-
-      Error: "unauthorized: authentication required"
-
-      Your mission: Understand why private images need special handling!
+      This lab uses a fictional registry and placeholder credentials. Success
+      means the Pod references the correctly typed Secret; an actual image pull
+      requires real registry credentials outside this lab.
     manifest: |
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: registry-creds
+        namespace: default
+      type: kubernetes.io/dockerconfigjson
+      stringData:
+        .dockerconfigjson: '{"auths":{"my-private-registry.com":{"username":"demo","password":"placeholder"}}}'
+      ---
       apiVersion: v1
       kind: Pod
       metadata:
         name: private-app
         namespace: default
       spec:
+        imagePullSecrets:
+        - name: wrong-creds
         containers:
         - name: app
           image: my-private-registry.com/app:1.0
     hints:
-      - "Private registries require authentication"
-      - "Kubernetes uses 'imagePullSecrets' to authenticate with private registries"
-      - "Create a secret with registry credentials, then reference it in the pod spec. For now, you can use a public image: kubectl delete pod private-app && kubectl run private-app --image=nginx:alpine"
+      - "Run kubectl describe pod private-app and inspect the image-pull warnings."
+      - "Compare spec.imagePullSecrets with the existing Secret name and type."
+      - "Delete and recreate the Pod with imagePullSecrets: [{name: registry-creds}]. Keep its private image reference."
     solution_validation:
-      type: "resource_state"
-      resource: "pod/private-app"
-      state: "Running"
-      timeout: 60
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pod private-app -o jsonpath='{.spec.imagePullSecrets[0].name}'"
+          expected_equals: "registry-creds"
+        - type: "command_output"
+          command: "kubectl get pod private-app -o jsonpath='{.spec.containers[0].image}'"
+          expected_equals: "my-private-registry.com/app:1.0"
+        - type: "command_output"
+          command: "kubectl get secret registry-creds -o jsonpath='{.type}'"
+          expected_equals: "kubernetes.io/dockerconfigjson"
     points: 25
     hint_penalty: 5
 
@@ -357,3 +381,18 @@ quiz:
       hint: "Use 'docker pull' with image:tag format"
       explanation: "`docker pull nginx:alpine` downloads the alpine variant, which is smaller than the default."
       points: 10
+
+    - type: multiple_choice
+      question: A Pod reports ImagePullBackOff after you changed its image from nginx:1.21 to a misspelled
+        tag. What is the best first repair?
+      options:
+      - Increase the memory limit
+      - Check the image name and tag in Pod events, then use a valid tag
+      - Add a readiness probe
+      - Restart CoreDNS
+      correct: 1
+      retry_hint: An image pull error happens before the container starts.
+      explanation: Pod events expose the image pull failure. Fix the repository or tag before investigating
+        runtime behavior.
+      points: 5
+      difficulty: transfer

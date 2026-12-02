@@ -3,6 +3,11 @@ chapter:
   title: "Service Basics"
   description: "Learn how Services provide stable networking for pods"
 
+chapter_summary:
+  - A Service provides a stable address in front of changing Pod endpoints.
+  - ClusterIP serves internal traffic; selectors connect a Service to matching Pods.
+  - A Service can exist with no usable endpoints, so inspect both labels and readiness.
+
 concepts:
   - title: "The Problem Services Solve"
     content: |
@@ -175,6 +180,8 @@ command_practice:
     command_hint: "kubectl create deployment web --image=nginx --replicas=3 && kubectl expose deployment web --port=80"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl get service web"
       expected_contains: "ClusterIP"
     points: 10
@@ -191,6 +198,7 @@ command_practice:
     command_hint: "kubectl get endpoints web"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get endpoints web"
       command: "kubectl get endpoints web"
       expected_contains: ":"
     points: 10
@@ -203,9 +211,11 @@ command_practice:
       **Why this matters:** If pods can't resolve Service names, they can't communicate.
 
       Run a DNS lookup from inside a pod:
-    command_hint: "kubectl run dns-test --image=busybox --rm -it --restart=Never -- nslookup web"
+    command_hint: "kubectl run dns-test --image=busybox --rm -it --restart=Never -- nslookup web.default.svc.cluster.local"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl run dns-test --image=busybox --rm -it --restart=Never -- nslookup web.default.svc.cluster.local"
       command: "kubectl get svc web"
       expected_contains: "ClusterIP"
     points: 10
@@ -291,9 +301,14 @@ scenarios:
       - "The targetPort should match the container port"
       - "Edit service to set targetPort: 80"
     solution_validation:
-      type: "command_output"
-      command: "kubectl describe svc port-svc"
-      expected_contains: "TargetPort:  80"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get service port-svc -o jsonpath='{.spec.ports[0].targetPort}'"
+          expected_equals: "80"
+        - type: "command_output"
+          command: "kubectl get endpoints port-svc -o jsonpath='{.subsets[0].addresses[0].ip}'"
+          expected_nonempty: true
     points: 25
     hint_penalty: 5
 
@@ -366,3 +381,17 @@ quiz:
       expected: "prod"
       explanation: "DNS format: service.namespace.svc.cluster.local"
       points: 10
+
+    - type: multiple_choice
+      question: A Service has a ClusterIP, yet its endpoints list is empty. The intended Pods are Ready. What
+        is the most likely configuration to compare?
+      options:
+      - The Service selector and Pod labels
+      - The Service name and node name
+      - The Pod image tag and shell prompt
+      - The number of namespaces and nodes
+      correct: 0
+      retry_hint: A Service needs matching backend Pods.
+      explanation: Compare Service selectors with Pod labels. A Service can exist without any selected endpoints.
+      points: 5
+      difficulty: transfer

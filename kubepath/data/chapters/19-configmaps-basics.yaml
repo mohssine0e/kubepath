@@ -3,6 +3,11 @@ chapter:
   title: "ConfigMaps Basics"
   description: "Store and manage non-sensitive configuration data"
 
+chapter_summary:
+  - Use ConfigMaps for non-sensitive configuration and Secrets for credentials.
+  - ConfigMap data values are strings; create them from literals, files, or manifests.
+  - Plan how a workload consumes configuration before changing a running application.
+
 concepts:
   - title: "Why ConfigMaps?"
     content: |
@@ -246,6 +251,8 @@ command_practice:
     command_hint: "kubectl create configmap db-config --from-literal=DB_HOST=localhost --from-literal=DB_PORT=5432"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl create configmap db-config --from-literal=DB_HOST=localhost --from-literal=DB_PORT=5432"
       command: "kubectl get configmap db-config -o yaml"
       expected_contains: "DB_HOST"
     points: 10
@@ -262,6 +269,8 @@ command_practice:
     command_hint: "echo 'log_level=debug' > /tmp/app.conf && kubectl create configmap file-config --from-file=/tmp/app.conf"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl describe configmap file-config"
       expected_contains: "log_level"
     points: 10
@@ -284,6 +293,7 @@ command_practice:
     command_hint: "kubectl get configmap db-config -o yaml"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get configmap db-config -o yaml"
       command: "kubectl get configmap db-config -o yaml"
       expected_contains: "data"
     points: 10
@@ -325,9 +335,14 @@ scenarios:
       - "The ConfigMap is 'app-setting' (singular) but pod wants 'app-settings' (plural)"
       - "Either rename the ConfigMap or update the pod reference"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pod config-pod -o jsonpath='{.status.phase}'"
-      expected_contains: "Running"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pod config-pod -o jsonpath='{.spec.containers[0].envFrom[0].configMapRef.name}'"
+          expected_nonempty: true
+        - type: "command_output"
+          command: "kubectl exec config-pod -- printenv LOG_LEVEL"
+          expected_equals: "debug"
     points: 25
     hint_penalty: 5
 
@@ -344,7 +359,9 @@ scenarios:
         TIMEOUT: 30
       ```
 
-      But the YAML is invalid because numbers aren't quoted!
+      That YAML would be rejected because ConfigMap data values must be strings.
+      The installed ConfigMap currently has only APP_NAME. Add PORT and
+      TIMEOUT as string values to it.
 
       Your mission: Fix the ConfigMap to be valid YAML!
     manifest: |
@@ -359,9 +376,14 @@ scenarios:
       - "Numbers need to be quoted: PORT: '8080'"
       - "Add the numeric values as strings: kubectl edit configmap app-numbers"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get configmap app-numbers -o yaml"
-      expected_contains: "APP_NAME"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get configmap app-numbers -o jsonpath='{.data.PORT}'"
+          expected_equals: "8080"
+        - type: "command_output"
+          command: "kubectl get configmap app-numbers -o jsonpath='{.data.TIMEOUT}'"
+          expected_equals: "30"
     points: 25
     hint_penalty: 5
 
@@ -378,6 +400,7 @@ quiz:
       correct: 1
       explanation: "ConfigMaps are for non-sensitive data. Use Secrets for anything sensitive."
       points: 5
+      retry_hint: "Decide whether the value is sensitive before choosing its Kubernetes object."
 
     - type: "command_challenge"
       question: "Write the command to create a ConfigMap named 'app-config' with LOG_LEVEL=debug"
@@ -388,6 +411,7 @@ quiz:
       hint: "Use --from-literal for key=value pairs"
       explanation: "`kubectl create configmap app-config --from-literal=LOG_LEVEL=debug`"
       points: 10
+      retry_hint: "Use the create command's literal-key option rather than a file source."
 
     - type: "fill_yaml"
       question: "Complete the ConfigMap to store a setting:"
@@ -401,12 +425,14 @@ quiz:
       expected: "data"
       explanation: "ConfigMap stores key-values in the 'data' field."
       points: 10
+      retry_hint: "Distinguish the ConfigMap metadata from the mapping that contains its values."
 
     - type: "true_false"
       question: "In a ConfigMap data field, numeric values can be stored without quotes."
       correct: false
       explanation: "All values in ConfigMap data must be strings. Numbers need quotes: PORT: '8080'"
       points: 5
+      retry_hint: "Kubernetes stores ConfigMap data as strings; think about the YAML value type."
 
     - type: "multiple_choice"
       question: "What is the maximum size of a single ConfigMap?"
@@ -418,6 +444,7 @@ quiz:
       correct: 1
       explanation: "ConfigMaps are limited to 1MB due to etcd storage constraints."
       points: 5
+      retry_hint: "Consider the API object's size limit, rather than the size of a Pod or image."
 
     - type: "command_challenge"
       question: "Write the command to create a ConfigMap from a file called config.txt"
@@ -428,6 +455,7 @@ quiz:
       hint: "Use --from-file flag"
       explanation: "`kubectl create configmap file-config --from-file=config.txt`"
       points: 10
+      retry_hint: "Choose the option that reads a local file into the ConfigMap."
 
     - type: "multiple_choice"
       question: "How do you store a multi-line config file in a ConfigMap YAML?"
@@ -439,3 +467,17 @@ quiz:
       correct: 1
       explanation: "The | character preserves line breaks for multi-line values."
       points: 5
+      retry_hint: "YAML block scalars preserve line breaks; think about where the file content belongs."
+
+    - type: "multiple_choice"
+      difficulty: "transfer"
+      question: "A service needs LOG_LEVEL=debug and an API token. How should you split these values?"
+      options:
+        - "Put both in one ConfigMap because the application reads them together"
+        - "Put LOG_LEVEL in a ConfigMap and the token in a Secret"
+        - "Put LOG_LEVEL in a Secret and the token in an annotation"
+        - "Put both in a Pod label so they are easy to query"
+      correct: 1
+      explanation: "A ConfigMap fits non-sensitive settings such as LOG_LEVEL. A Secret is the Kubernetes object for sensitive values such as API tokens."
+      retry_hint: "Classify each value by whether exposing it would reveal a credential."
+      points: 10

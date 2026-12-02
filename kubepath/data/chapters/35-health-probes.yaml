@@ -3,6 +3,11 @@ chapter:
   title: "Health Probes"
   description: "Configure liveness, readiness, and startup probes for robust applications"
 
+chapter_summary:
+  - A failed liveness probe restarts a container; failed readiness removes it from Service traffic.
+  - A startup probe gives slow applications time before liveness and readiness checks begin.
+  - Probe endpoints should reflect the signal each probe is meant to provide.
+
 concepts:
   - title: "Why Health Probes?"
     content: |
@@ -221,23 +226,27 @@ command_practice:
       won't be automatically restarted.
 
       Create a pod with a liveness probe:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: v1
-kind: Pod
-metadata:
-  name: liveness-pod
-spec:
-  containers:
-  - name: app
-    image: nginx
-    livenessProbe:
-      httpGet:
-        path: /
-        port: 80
-      initialDelaySeconds: 5
-      periodSeconds: 10
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: liveness-pod
+      spec:
+        containers:
+        - name: app
+          image: nginx
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get pod liveness-pod -o jsonpath='{.spec.containers[0].livenessProbe}'"
       expected_contains: "httpGet"
@@ -251,23 +260,27 @@ EOF"
       **Why this matters:** Ensures traffic only goes to ready pods.
 
       Create a pod with a readiness probe:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: v1
-kind: Pod
-metadata:
-  name: readiness-pod
-spec:
-  containers:
-  - name: app
-    image: nginx
-    readinessProbe:
-      httpGet:
-        path: /
-        port: 80
-      initialDelaySeconds: 5
-      periodSeconds: 5
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: readiness-pod
+      spec:
+        containers:
+        - name: app
+          image: nginx
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get pod readiness-pod -o jsonpath='{.spec.containers[0].readinessProbe}'"
       expected_contains: "httpGet"
@@ -284,6 +297,8 @@ EOF"
     command_hint: "kubectl describe pod liveness-pod | grep -A5 Liveness"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl describe pod liveness-pod"
       expected_contains: "Liveness"
     points: 10
@@ -327,9 +342,14 @@ scenarios:
       - "A liveness probe that starts before the app is ready can keep restarting it"
       - "Recreate the Pod with initialDelaySeconds of at least 35 for this exercise"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pod slow-starter -o jsonpath='{.spec.containers[0].livenessProbe.initialDelaySeconds}'"
-      expected_min_int: 35
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pod slow-starter -o jsonpath='{.spec.containers[0].livenessProbe.initialDelaySeconds}'"
+          expected_min_int: 35
+        - type: "command_output"
+          command: "kubectl get pod slow-starter -o jsonpath='{.status.containerStatuses[0].ready}'"
+          expected_equals: "true"
     points: 25
     hint_penalty: 5
 
@@ -378,9 +398,17 @@ scenarios:
       - "Either change the probe path or create the /healthz endpoint"
       - "Change httpGet path from /healthz to /"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pod not-ready-pod -o jsonpath='{.spec.containers[0].readinessProbe.httpGet.path}'"
-      expected_contains: "/"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pod not-ready-pod -o jsonpath='{.spec.containers[0].readinessProbe.httpGet.path}'"
+          expected_equals: "/"
+        - type: "command_output"
+          command: "kubectl get pod not-ready-pod -o jsonpath='{.status.containerStatuses[0].ready}'"
+          expected_equals: "true"
+        - type: "command_output"
+          command: "kubectl get endpoints my-service -o jsonpath='{.subsets[0].addresses[0].ip}'"
+          expected_nonempty: true
     points: 25
     hint_penalty: 5
 
@@ -468,3 +496,18 @@ quiz:
       correct: 2
       explanation: "Liveness checks if the app itself is healthy, not its dependencies."
       points: 5
+
+    - type: multiple_choice
+      question: A Pod stays Running and its container is never restarted, but it disappears from Service endpoints
+        whenever a dependency is unavailable. Which probe is likely failing?
+      options:
+      - Readiness probe
+      - Liveness probe
+      - Startup probe only
+      - No probe can affect endpoints
+      correct: 0
+      retry_hint: One probe controls whether a Pod receives Service traffic.
+      explanation: A failed readiness probe makes the Pod not Ready and removes it from Service endpoints
+        without restarting the container.
+      points: 5
+      difficulty: transfer

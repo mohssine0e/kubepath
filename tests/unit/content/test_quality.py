@@ -52,6 +52,7 @@ metadata:
 """)
     assert [issue.message for issue in issues] == [
         "workload starter uses an invalid API version",
+        "workload starter has a container without an image",
     ]
 
 

@@ -20,6 +20,7 @@ from kubepath.k8s.validator import (
     execute_command,
     validate_from_spec,
     validate_resource_exists,
+    has_shell_operator,
 )
 from kubepath.scenarios.cleanup import CleanupManager
 from kubepath.scenarios.hints import HintManager
@@ -375,7 +376,7 @@ class ScenarioEngine:
                 except ValueError:
                     continue
                 if (record.result.success and actual[:len(prefix)] == prefix
-                        and not any(token in {"|", "||", "&&", ";", ">"} for token in actual)
+                        and not has_shell_operator(record.command)
                         and (kind == "history_command" or expected_text in record.result.output)):
                     return ValidationResult(True, "Required diagnostic evidence found", record.result.output)
             return ValidationResult(False, f"Run {expected_command} and inspect its output")
@@ -421,15 +422,13 @@ class ScenarioEngine:
         if not client.is_available:
             return None
 
-        # Build context from command history
-        history = self.current_context.command_history.format_for_ai_context()
-
-        # Get AI hint
+        # Learner commands and output may contain credentials. AI sees only
+        # the authored scenario until the learner explicitly supplies context.
         hint = client.get_debugging_hint(
             scenario_description=self.current_context.description,
             manifest=self.current_context.manifest,
-            command_history=history,
-            current_error=current_error or self.current_context.command_history.get_last_error() or "",
+            command_history="",
+            current_error=current_error,
         )
 
         if hint:

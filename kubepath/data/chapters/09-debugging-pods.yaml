@@ -3,6 +3,11 @@ chapter:
   title: "Debugging Pods"
   description: "Master the essential debugging commands for Kubernetes"
 
+chapter_summary:
+  - Start with Pod status and events, then inspect the relevant container logs.
+  - Use kubectl logs --previous when the useful error came from a prior container instance.
+  - Use kubectl exec for a running container and verify the specific failure before changing it.
+
 concepts:
   - title: "The Debugging Toolkit"
     content: |
@@ -197,6 +202,8 @@ command_practice:
     command_hint: "kubectl run debug-test --image=nginx && kubectl get pods"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl get pods debug-test"
       expected_contains: "Running"
     points: 10
@@ -218,6 +225,7 @@ command_practice:
     command_hint: "kubectl describe pod debug-test"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl describe pod debug-test"
       command: "kubectl describe pod debug-test"
       expected_contains: "Events"
     points: 10
@@ -234,6 +242,7 @@ command_practice:
     command_hint: "kubectl logs debug-test"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl logs debug-test"
       command: "kubectl logs debug-test"
       expected_contains: ""
     points: 10
@@ -249,7 +258,8 @@ scenarios:
       crashing    0/1     CrashLoopBackOff   5          3m
       ```
 
-      Your mission: Find out why it's crashing and what the error is!
+      Your mission: Read the error in its logs, then replace the Pod with a
+      working command and verify it runs.
     manifest: |
       apiVersion: v1
       kind: Pod
@@ -260,25 +270,30 @@ scenarios:
         containers:
         - name: app
           image: busybox
-          command: ['sh', '-c', 'echo "Starting..." && exit 1']
+          command: ['sh', '-c', 'echo "ERROR: missing config file" && exit 1']
     hints:
       - "Check the pod description for events: `kubectl describe pod crashing`"
       - "Look at the container logs: `kubectl logs crashing`"
-      - "The logs show 'Starting...' then exit 1 - the command is designed to fail. Fix by using a command that keeps running"
+      - "The log identifies a missing config file. For this lab, replace the Pod with a command that stays running."
     solution_validation:
-      type: "command_output"
-      command: "kubectl logs crashing"
-      expected_contains: "Starting"
+      type: "all_of"
+      checks:
+        - type: "history_output"
+          command_prefix: "kubectl logs crashing"
+          expected_contains: "ERROR: missing config file"
+        - type: "resource_state"
+          resource: "pod/crashing"
+          state: "Running"
     points: 25
     hint_penalty: 5
 
   - id: "scenario-02"
-    title: "Debug Network Connectivity"
+    title: "Check Service DNS from a Pod"
     description: |
-      A pod can't connect to another service. You need to debug from inside
-      the container.
+      A Pod reports that it cannot find a Service by name. Test DNS from
+      inside the container using the API Service's full in-cluster name.
 
-      Your mission: Use exec to test network connectivity!
+      Your mission: Run a successful lookup and identify the returned address.
     manifest: |
       apiVersion: v1
       kind: Pod
@@ -291,13 +306,13 @@ scenarios:
           image: busybox
           command: ['sh', '-c', 'sleep 3600']
     hints:
-      - "Use `kubectl exec -it network-debug -- sh` to get a shell"
-      - "Inside the container, try: `nslookup kubernetes` to test DNS"
-      - "Use `wget -qO- http://kubernetes:443` to test HTTPS (will fail but shows connectivity)"
+      - "Use kubectl exec to run a diagnostic command inside network-debug."
+      - "The full API Service name is kubernetes.default.svc.cluster.local."
+      - "Run kubectl exec network-debug -- nslookup kubernetes.default.svc.cluster.local."
     solution_validation:
-      type: "command_output"
-      command: "kubectl exec network-debug -- nslookup kubernetes"
-      expected_contains: "Address"
+      type: "history_output"
+      command_prefix: "kubectl exec network-debug -- nslookup kubernetes.default.svc.cluster.local"
+      expected_contains: "kubernetes.default.svc.cluster.local"
     points: 25
     hint_penalty: 5
 
@@ -380,3 +395,17 @@ quiz:
       correct: true
       explanation: "Correct! `kubectl logs --tail=100` shows only the last 100 lines."
       points: 5
+
+    - type: multiple_choice
+      question: A container restarted after a crash. Its current logs are empty, and you need the error from
+        the previous run. Which command gives the most relevant evidence?
+      options:
+      - kubectl logs POD --previous
+      - kubectl get namespaces
+      - kubectl scale deployment POD --replicas=0
+      - kubectl delete pod POD
+      correct: 0
+      retry_hint: Ask kubectl for the earlier container instance.
+      explanation: kubectl logs --previous reads the prior container instance's logs when one is available.
+      points: 5
+      difficulty: transfer

@@ -3,6 +3,11 @@ chapter:
   title: "Scaling & Rolling Updates"
   description: "Scale your applications and update them without downtime"
 
+chapter_summary:
+  - Scaling changes desired replica count; rolling updates replace Pods in controlled steps.
+  - Check rollout status and new Pod events before calling an image update healthy.
+  - A stuck rollout may need an image or configuration fix before it can proceed.
+
 concepts:
   - title: "Scaling Deployments"
     content: |
@@ -190,6 +195,8 @@ command_practice:
     command_hint: "kubectl create deployment scaler --image=nginx --replicas=2 && kubectl scale deployment scaler --replicas=5"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl get deployment scaler"
       expected_contains: "5/5"
     points: 10
@@ -210,6 +217,8 @@ command_practice:
     command_hint: "kubectl set image deployment/scaler nginx=nginx:alpine"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl set image deployment/scaler nginx=nginx:alpine"
       command: "kubectl describe deployment scaler"
       expected_contains: "nginx:alpine"
     points: 10
@@ -230,6 +239,7 @@ command_practice:
     command_hint: "kubectl rollout status deployment/scaler"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl rollout status deployment/scaler"
       command: "kubectl rollout status deployment/scaler"
       expected_contains: "successfully rolled out"
     points: 10
@@ -276,10 +286,11 @@ scenarios:
   - id: "scenario-02"
     title: "Stuck Rollout"
     description: |
-      A deployment update seems stuck. The rollout status shows:
+      A Deployment update is stuck because the new image cannot be pulled.
+      The Pod is not ready, so the rollout cannot finish.
 
       ```
-      Waiting for deployment "stuck" rollout to finish: 1 old replicas pending termination...
+      Waiting for deployment "stuck" rollout to finish: 0 of 3 updated replicas are available...
       ```
 
       Your mission: Investigate and fix the stuck rollout!
@@ -300,15 +311,20 @@ scenarios:
           spec:
             containers:
             - name: app
-              image: nginx:1.19
+              image: nginx:not-a-real-tag-kubepath
     hints:
       - "Check the deployment events: kubectl describe deployment stuck"
       - "Check if new pods are running: kubectl get pods -l app=stuck"
-      - "The update might need more resources or have an image issue. Check pod status."
+      - "The image tag is invalid. Set a working nginx image, then wait for three ready replicas."
     solution_validation:
-      type: "command_output"
-      command: "kubectl rollout status deployment/stuck"
-      expected_contains: "successfully"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get deployment stuck -o jsonpath='{.spec.template.spec.containers[0].image}'"
+          expected_not_equals: "nginx:not-a-real-tag-kubepath"
+        - type: "command_output"
+          command: "kubectl get deployment stuck -o jsonpath='{.status.readyReplicas}'"
+          expected_min_int: 3
     points: 25
     hint_penalty: 5
 
@@ -391,3 +407,18 @@ quiz:
       correct: 1
       explanation: "Changing the image with 'set image' triggers a rolling update."
       points: 5
+
+    - type: multiple_choice
+      question: After updating a Deployment image, rollout status stays incomplete and new Pods show ImagePullBackOff.
+        What should you investigate first?
+      options:
+      - The new image reference and Pod events
+      - Only the old Pods' CPU usage
+      - The Service's ClusterIP
+      - The namespace count
+      correct: 0
+      retry_hint: The new Pods fail before their containers start.
+      explanation: Inspect rollout status and new Pod events, then correct the image reference or registry
+        access before retrying the rollout.
+      points: 5
+      difficulty: transfer

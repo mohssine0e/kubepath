@@ -3,6 +3,11 @@ chapter:
   title: "Exposing Services"
   description: "Learn NodePort and LoadBalancer service types for external access"
 
+chapter_summary:
+  - NodePort exposes a Service through node ports; LoadBalancer also needs provider support.
+  - A pending external IP can be an environment capability issue rather than a broken Pod.
+  - Choose an exposure method that matches the cluster and verify its backend endpoints.
+
 concepts:
   - title: "NodePort Services"
     content: |
@@ -220,6 +225,8 @@ command_practice:
     command_hint: "kubectl create deployment nodeport-demo --image=nginx && kubectl expose deployment nodeport-demo --port=80 --type=NodePort"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl get svc nodeport-demo"
       expected_contains: "NodePort"
     points: 10
@@ -243,6 +250,8 @@ command_practice:
     command_hint: "kubectl get svc nodeport-demo -o wide"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl get svc nodeport-demo -o wide"
       command: "kubectl get svc nodeport-demo"
       expected_contains: "80:"
     points: 10
@@ -259,6 +268,8 @@ command_practice:
     command_hint: "kubectl create service nodeport specific-port --tcp=80:80 --node-port=30100 --dry-run=client -o yaml | kubectl apply -f -"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl get svc specific-port"
       expected_contains: "30100"
     points: 10
@@ -333,7 +344,8 @@ scenarios:
       my-lb   LoadBalancer   10.96.0.101    <pending>     80:30090/TCP
       ```
 
-      Your mission: Understand why and find a workaround!
+      Your mission: Switch my-lb to NodePort so it can be reached through a
+      node address without a cloud load balancer. Verify the allocated port.
     manifest: |
       apiVersion: apps/v1
       kind: Deployment
@@ -369,9 +381,14 @@ scenarios:
       - "On minikube: run 'minikube tunnel' in another terminal"
       - "Alternative: Change to NodePort if you don't have load balancer support"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get svc my-lb"
-      expected_contains: "LoadBalancer"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get svc my-lb -o jsonpath='{.spec.type}'"
+          expected_equals: "NodePort"
+        - type: "command_output"
+          command: "kubectl get svc my-lb -o jsonpath='{.spec.ports[0].nodePort}'"
+          expected_min_int: 30000
     points: 25
     hint_penalty: 5
 
@@ -446,3 +463,18 @@ quiz:
       correct: 2
       explanation: "ClusterIP is for internal-only access, perfect for service-to-service communication."
       points: 5
+
+    - type: multiple_choice
+      question: A LoadBalancer Service has EXTERNAL-IP pending on a local cluster without a load balancer
+        implementation. What is a practical next step for local access?
+      options:
+      - Use a NodePort or install a supported load balancer implementation
+      - Wait for a public IP without changing the cluster
+      - Change the Pod's restartPolicy
+      - Disable readiness probes
+      correct: 0
+      retry_hint: The Service type needs supporting infrastructure.
+      explanation: A local cluster may not provide an external load balancer. NodePort or a supported local
+        implementation provides a usable access path.
+      points: 5
+      difficulty: transfer

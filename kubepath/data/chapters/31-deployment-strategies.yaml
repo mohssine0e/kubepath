@@ -3,6 +3,11 @@ chapter:
   title: "Deployment Strategies"
   description: "Learn advanced deployment patterns like blue-green and canary"
 
+chapter_summary:
+  - RollingUpdate trades surge capacity against temporary unavailability; Recreate replaces all Pods.
+  - Blue-green and canary releases depend on deliberate traffic routing and verification.
+  - Choose rollout settings with the cluster's available capacity in mind.
+
 concepts:
   - title: "Rolling Update Strategy"
     content: |
@@ -244,6 +249,8 @@ command_practice:
     command_hint: "kubectl create deployment strategy-demo --image=nginx && kubectl get deployment strategy-demo -o yaml | grep -A5 strategy"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl get deployment strategy-demo"
       expected_contains: "strategy-demo"
     points: 10
@@ -259,6 +266,8 @@ command_practice:
     command_hint: "kubectl patch deployment strategy-demo -p '{\"spec\":{\"strategy\":{\"type\":\"RollingUpdate\",\"rollingUpdate\":{\"maxSurge\":1,\"maxUnavailable\":0}}}}'"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl patch deployment strategy-demo -p '{\"spec\":{\"strategy\":{\"type\":\"RollingUpdate\",\"rollingUpdate\":{\"maxSurge\":1,\"maxUnavailable\":0}}}}'"
       command: "kubectl get deployment strategy-demo -o jsonpath='{.spec.strategy.rollingUpdate.maxUnavailable}'"
       expected_contains: "0"
     points: 10
@@ -274,6 +283,8 @@ command_practice:
     command_hint: "kubectl create deployment app-blue --image=nginx && kubectl label deployment app-blue version=blue && kubectl create deployment app-green --image=nginx && kubectl label deployment app-green version=green"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl get deployments -l version"
       expected_contains: "blue"
     points: 10
@@ -319,14 +330,19 @@ scenarios:
       - "Increase maxSurge or maxUnavailable for faster updates"
       - "kubectl patch deployment slow-app -p '{\"spec\":{\"strategy\":{\"rollingUpdate\":{\"maxSurge\":3,\"maxUnavailable\":2}}}}'"
     solution_validation:
-      type: "any_of"
+      type: "all_of"
       checks:
-        - type: "command_output"
-          command: "kubectl get deployment slow-app -o jsonpath='{.spec.strategy.rollingUpdate.maxSurge}'"
-          expected_not_equals: "1"
-        - type: "command_output"
-          command: "kubectl get deployment slow-app -o jsonpath='{.spec.strategy.rollingUpdate.maxUnavailable}'"
-          expected_not_equals: "0"
+        - type: "any_of"
+          checks:
+            - type: "command_output"
+              command: "kubectl get deployment slow-app -o jsonpath='{.spec.strategy.rollingUpdate.maxSurge}'"
+              expected_min_int: 2
+            - type: "command_output"
+              command: "kubectl get deployment slow-app -o jsonpath='{.spec.strategy.rollingUpdate.maxUnavailable}'"
+              expected_min_int: 1
+        - type: "resource_state"
+          resource: "deployment/slow-app"
+          state: "Ready"
     points: 25
     hint_penalty: 5
 
@@ -393,9 +409,17 @@ scenarios:
       - "Change the selector to point to version: green"
       - "kubectl patch svc bgapp-svc -p '{\"spec\":{\"selector\":{\"version\":\"green\"}}}'"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get svc bgapp-svc -o jsonpath='{.spec.selector.version}'"
-      expected_contains: "green"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get svc bgapp-svc -o jsonpath='{.spec.selector.app}'"
+          expected_equals: "bgapp"
+        - type: "command_output"
+          command: "kubectl get svc bgapp-svc -o jsonpath='{.spec.selector.version}'"
+          expected_equals: "green"
+        - type: "command_output"
+          command: "kubectl get endpoints bgapp-svc -o jsonpath='{.subsets[0].addresses[0].ip}'"
+          expected_nonempty: true
     points: 25
     hint_penalty: 5
 
@@ -479,3 +503,18 @@ quiz:
       hint: "Use kubectl rollout pause"
       explanation: "`kubectl rollout pause` stops the rollout for inspection."
       points: 10
+
+    - type: multiple_choice
+      question: A rolling Deployment update requires zero unavailable replicas, but its surge Pod cannot schedule
+        because the cluster is full. What should you address first?
+      options:
+      - Provide capacity for the extra Pod or choose an availability tradeoff
+      - Change only the Service DNS name
+      - Delete all existing replicas
+      - Disable the Deployment controller
+      correct: 0
+      retry_hint: The rollout needs room for an extra Pod.
+      explanation: With maxUnavailable set to zero, the rollout may need surge capacity. Add capacity or deliberately
+        relax the availability target.
+      points: 5
+      difficulty: transfer

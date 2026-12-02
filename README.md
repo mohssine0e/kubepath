@@ -53,13 +53,16 @@ Quiz         ->    Test your knowledge                          [No cluster need
 
 After the concepts, Kubepath shows a short chapter recap. Review any chapter at
 any time with `kubepath summary 20`; this command does not change your progress.
-Chapter authors can add `chapter_summary` to the YAML file. Older chapters use
-one existing key point per concept until an authored recap is available.
+All 38 chapters have authored three-point recaps. Each chapter quiz ends with a
+question that applies the lesson to a new troubleshooting or design situation.
 
 Progress remains in `~/.kubepath/progress.json`, including when running from a
 different checkout or virtual environment. Saves replace the file atomically;
 if it is malformed, Kubepath stops rather than silently starting over. Back up
-this file before changing installations. For test runs, set
+this file before changing installations. Kubepath also keeps the ten most recent
+valid earlier saves in `~/.kubepath/backups`. Use `kubepath backups` to list them
+and `kubepath recover SNAPSHOT_NAME` if the main save is missing or damaged.
+Recovery refuses to replace a valid current save. For test runs, set
 `KUBEPATH_PROGRESS_DIR` to a temporary directory. Set `KUBEPATH_NO_UPDATE=1`
 while working on a local checkout so the built-in updater leaves it alone.
 
@@ -69,11 +72,16 @@ Use `kubepath stats` to distinguish completed chapters from verified mastery;
 skipping hands-on stages advances the course without claiming practical mastery.
 Missed questions become due the next day. Use `kubepath review` to recall them
 without changing your active chapter; `lesson` shows the source chapter recap.
+After a correct review answer, Kubepath suggests one related concept and a
+standalone scenario. `kubepath concept 20 1` reads one concept;
+`kubepath challenge 20 scenario-02` retries one scenario without changing
+chapter progress or awarding XP. Standalone scenarios use your selected cluster
+and clean up the resources they created when you leave.
 See [the improvement tracker](KUBEPATH_IMPROVEMENT_PLAN.md) for the content and
 reliability work still in progress.
 Course authors can run `python -m kubepath.content.quality --strict` for a
-read-only content report. It currently passes the static scenario checks;
-cluster behavior still needs an isolated practice-cluster trial. Chapter 32
+read-only content report. All 76 scenarios passed start, wrong-state,
+solution, and cleanup trials on an isolated Kind cluster. Chapter 32
 uses a bundled local Helm chart and requires Helm for its two scenarios.
 
 **Start without a cluster!** You can learn concepts and take quizzes immediately. Set up the hands-on environment when you're ready for practice.

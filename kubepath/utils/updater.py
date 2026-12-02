@@ -6,6 +6,7 @@ Checks GitHub for updates on app startup and silently updates via git pull.
 import os
 import shutil
 import subprocess
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -36,21 +37,26 @@ def get_local_version() -> str:
 
 
 def get_repo_root() -> Optional[Path]:
-    """Get the root directory of the git repository.
+    """Get the Kubepath source checkout containing this imported package.
 
     Returns:
         Path to repo root, or None if not in a git repo.
     """
+    source_root = Path(__file__).resolve().parents[2]
+    project_file = source_root / "pyproject.toml"
     try:
+        if tomllib.loads(project_file.read_text(encoding="utf-8")).get("project", {}).get("name") != "kubepath":
+            return None
         result = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
+            cwd=source_root,
             capture_output=True,
             text=True,
             timeout=10,
         )
-        if result.returncode == 0:
-            return Path(result.stdout.strip())
-    except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
+        if result.returncode == 0 and Path(result.stdout.strip()).resolve() == source_root:
+            return source_root
+    except (subprocess.TimeoutExpired, FileNotFoundError, OSError, ValueError):
         pass
     return None
 
@@ -161,9 +167,11 @@ def perform_git_pull(repo_root: Path) -> tuple[bool, str]:
     Returns:
         Tuple of (success: bool, message: str)
     """
+    if not is_worktree_clean(repo_root):
+        return False, "Local changes present; automatic update skipped"
     try:
         result = subprocess.run(
-            ["git", "pull", "--quiet"],
+            ["git", "pull", "--ff-only", "--quiet"],
             cwd=repo_root,
             capture_output=True,
             text=True,
@@ -188,6 +196,18 @@ def perform_git_pull(repo_root: Path) -> tuple[bool, str]:
         return False, "Git not found"
     except OSError as e:
         return False, f"OS error: {e}"
+
+
+def is_worktree_clean(repo_root: Path) -> bool:
+    """Allow automatic updates only when no local files would be mixed in."""
+    try:
+        result = subprocess.run(
+            ["git", "status", "--porcelain"], cwd=repo_root,
+            capture_output=True, text=True, timeout=10,
+        )
+        return result.returncode == 0 and not result.stdout.strip()
+    except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
+        return False
 
 
 def check_and_update() -> UpdateResult:

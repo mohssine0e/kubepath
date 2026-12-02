@@ -3,6 +3,11 @@ chapter:
   title: "Persistent Volumes"
   description: "Provision and use persistent storage that outlives pods"
 
+chapter_summary:
+  - A PVC requests storage; a PV represents storage that can satisfy the claim.
+  - Class, capacity, and access requirements affect whether a PVC binds.
+  - Reclaim policy determines what happens to underlying storage after a claim is deleted.
+
 concepts:
   - title: "PV and PVC Concepts"
     content: |
@@ -236,22 +241,26 @@ command_practice:
       **Why this matters:** PVs are the foundation for persistent storage.
 
       Create a PV:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: practice-pv
-spec:
-  capacity:
-    storage: 1Gi
-  accessModes:
-    - ReadWriteOnce
-  persistentVolumeReclaimPolicy: Retain
-  storageClassName: manual
-  hostPath:
-    path: /tmp/practice-pv
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: PersistentVolume
+      metadata:
+        name: practice-pv
+      spec:
+        capacity:
+          storage: 1Gi
+        accessModes:
+          - ReadWriteOnce
+        persistentVolumeReclaimPolicy: Retain
+        storageClassName: manual
+        hostPath:
+          path: /tmp/practice-pv
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get pv practice-pv"
       expected_contains: "Available"
@@ -265,20 +274,24 @@ EOF"
       **Why this matters:** PVCs are how applications request storage.
 
       Create a PVC that binds to the PV:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: practice-pvc
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 500Mi
-  storageClassName: manual
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: practice-pvc
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 500Mi
+        storageClassName: manual
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get pvc practice-pvc"
       expected_contains: "Bound"
@@ -295,6 +308,8 @@ EOF"
     command_hint: "kubectl run pvc-user --image=nginx --overrides='{\"spec\":{\"volumes\":[{\"name\":\"data\",\"persistentVolumeClaim\":{\"claimName\":\"practice-pvc\"}}],\"containers\":[{\"name\":\"pvc-user\",\"image\":\"nginx\",\"volumeMounts\":[{\"name\":\"data\",\"mountPath\":\"/data\"}]}]}}'"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl run pvc-user --image=nginx --overrides='{\"spec\":{\"volumes\":[{\"name\":\"data\",\"persistentVolumeClaim\":{\"claimName\":\"practice-pvc\"}}],\"containers\":[{\"name\":\"pvc-user\",\"image\":\"nginx\",\"volumeMounts\":[{\"name\":\"data\",\"mountPath\":\"/data\"}]}]}}'"
       command: "kubectl get pod pvc-user -o jsonpath='{.spec.volumes[0].persistentVolumeClaim.claimName}'"
       expected_contains: "practice-pvc"
     points: 10
@@ -382,9 +397,14 @@ scenarios:
       - "You need to remove the claimRef to make it Available"
       - "kubectl patch pv released-pv --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/claimRef\"}]'"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pv released-pv -o jsonpath='{.status.phase}'"
-      expected_contains: "Available"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pv released-pv -o jsonpath='{.spec.claimRef.name}'"
+          expected_equals: ""
+        - type: "command_output"
+          command: "kubectl get pv released-pv -o jsonpath='{.status.phase}'"
+          expected_equals: "Available"
     points: 25
     hint_penalty: 5
 
@@ -472,3 +492,18 @@ quiz:
       correct: 1
       explanation: "Bound status indicates the PV is claimed by a PVC."
       points: 5
+
+    - type: multiple_choice
+      question: A retained PersistentVolume shows Released after its old PVC was deleted. You need its data.
+        What is the careful next step?
+      options:
+      - Inspect the retained data and reclaim or rebind the PV deliberately
+      - Delete the PV immediately without checking data
+      - Assume a new PVC will always bind automatically
+      - Change the Pod's CPU request
+      correct: 0
+      retry_hint: Retain leaves the storage for an administrator to handle.
+      explanation: A Retain policy preserves the underlying data but the Released PV needs deliberate recovery
+        or rebind steps. Inspect data before changing claim references.
+      points: 5
+      difficulty: transfer

@@ -3,6 +3,11 @@ chapter:
   title: "Helm Basics"
   description: "Learn the Kubernetes package manager for deploying applications"
 
+chapter_summary:
+  - A Helm chart is a template package; a release is an installed chart with values.
+  - Use lint and template to inspect a chart before changing the cluster.
+  - Helm upgrades create revisions, and rollback restores a chosen release revision.
+
 concepts:
   - title: "What is Helm?"
     content: |
@@ -443,3 +448,18 @@ quiz:
       hint: "Use helm repo add"
       explanation: "`helm repo add myrepo https://example.com/charts`"
       points: 10
+
+    - type: multiple_choice
+      question: Before upgrading a Helm release, you want to inspect the Kubernetes manifests generated with
+        a new values file without changing the cluster. Which command type fits?
+      options:
+      - helm template with the chart and values file
+      - helm uninstall
+      - kubectl delete deployment
+      - helm rollback
+      correct: 0
+      retry_hint: Render locally before applying.
+      explanation: helm template renders chart templates with the supplied values so you can inspect the result
+        before an upgrade.
+      points: 5
+      difficulty: transfer

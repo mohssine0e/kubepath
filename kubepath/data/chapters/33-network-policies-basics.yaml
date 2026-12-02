@@ -3,6 +3,11 @@ chapter:
   title: "Network Policies Basics"
   description: "Control traffic flow between pods with network policies"
 
+chapter_summary:
+  - NetworkPolicies select Pods and allow stated ingress or egress traffic.
+  - A default-deny egress policy can also block DNS unless DNS is allowed.
+  - Policy enforcement depends on the cluster networking implementation.
+
 concepts:
   - title: "Why Network Policies?"
     content: |
@@ -256,17 +261,21 @@ command_practice:
       **Why this matters:** This is the foundation of zero-trust networking.
 
       Create a deny-all ingress policy:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: deny-all-ingress
-spec:
-  podSelector: {}
-  policyTypes:
-  - Ingress
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: deny-all-ingress
+      spec:
+        podSelector: {}
+        policyTypes:
+        - Ingress
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get networkpolicy deny-all-ingress"
       expected_contains: "deny-all-ingress"
@@ -280,24 +289,28 @@ EOF"
       **Why this matters:** After deny-all, you need explicit allows.
 
       Create an allow policy:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-frontend-to-backend
-spec:
-  podSelector:
-    matchLabels:
-      app: backend
-  ingress:
-  - from:
-    - podSelector:
-        matchLabels:
-          app: frontend
-    ports:
-    - port: 8080
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-frontend-to-backend
+      spec:
+        podSelector:
+          matchLabels:
+            app: backend
+        ingress:
+        - from:
+          - podSelector:
+              matchLabels:
+                app: frontend
+          ports:
+          - port: 8080
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get networkpolicy allow-frontend-to-backend"
       expected_contains: "allow-frontend-to-backend"
@@ -314,24 +327,21 @@ EOF"
     command_hint: "kubectl get networkpolicies"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get networkpolicies"
       command: "kubectl get networkpolicies"
       expected_contains: "POLICY"
     points: 10
 
 scenarios:
   - id: "scenario-01"
-    title: "Pods Can't Communicate"
+    title: "Correct an Ingress Peer Selector"
     description: |
-      After applying a network policy, frontend can't reach backend:
+      A policy selects backend Pods but allows sources labeled app=api.
+      The intended source Pod is labeled app=frontend. Correct the peer
+      selector while keeping the backend selection.
 
-      ```
-      $ kubectl exec frontend-pod -- curl backend-svc:8080
-      Connection timed out
-      ```
-
-      But they could communicate before the policy!
-
-      Your mission: Fix the network policy to allow this traffic!
+      This lab checks the policy manifest. Actual traffic enforcement requires
+      a networking plugin that implements NetworkPolicy.
     manifest: |
       apiVersion: v1
       kind: Pod
@@ -376,9 +386,14 @@ scenarios:
       - "Check pod labels: kubectl get pods --show-labels"
       - "Update policy to allow from app=frontend"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get networkpolicy backend-policy -o yaml"
-      expected_contains: "frontend"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get networkpolicy backend-policy -o jsonpath='{.spec.podSelector.matchLabels.app}'"
+          expected_equals: "backend"
+        - type: "command_output"
+          command: "kubectl get networkpolicy backend-policy -o jsonpath='{.spec.ingress[0].from[0].podSelector.matchLabels.app}'"
+          expected_equals: "frontend"
     points: 25
     hint_penalty: 5
 
@@ -409,9 +424,23 @@ scenarios:
       - "DNS runs in kube-system namespace"
       - "Add egress rule allowing UDP/TCP 53 to kube-system"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get networkpolicy strict-egress -o yaml"
-      expected_contains: "53"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get networkpolicy strict-egress -o jsonpath='{.spec.egress[0].ports[0].port}'"
+          expected_equals: "53"
+        - type: "command_output"
+          command: "kubectl get networkpolicy strict-egress -o jsonpath='{.spec.egress[0].ports[0].protocol}'"
+          expected_equals: "UDP"
+        - type: "command_output"
+          command: "kubectl get networkpolicy strict-egress -o jsonpath='{.spec.egress[0].ports[1].port}'"
+          expected_equals: "53"
+        - type: "command_output"
+          command: "kubectl get networkpolicy strict-egress -o jsonpath='{.spec.egress[0].ports[1].protocol}'"
+          expected_equals: "TCP"
+        - type: "command_output"
+          command: "kubectl get networkpolicy strict-egress -o jsonpath='{.spec.egress[0].to[0].namespaceSelector.matchLabels}'"
+          expected_contains: "kube-system"
     points: 25
     hint_penalty: 5
 
@@ -495,3 +524,18 @@ quiz:
       correct: true
       explanation: "DNS uses egress. If blocked, you need to explicitly allow port 53."
       points: 5
+
+    - type: multiple_choice
+      question: A default-deny egress NetworkPolicy protects an app, but the app can no longer resolve Service
+        names. What should you allow deliberately?
+      options:
+      - Egress to the cluster DNS service on its DNS ports
+      - All traffic to every namespace
+      - Only ingress from the app itself
+      - No egress because DNS is always exempt
+      correct: 0
+      retry_hint: DNS queries are outbound traffic from the Pod.
+      explanation: A deny egress policy can block DNS. Add a narrow rule for the cluster DNS destination and
+        the required DNS ports.
+      points: 5
+      difficulty: transfer

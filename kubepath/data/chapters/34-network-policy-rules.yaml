@@ -3,6 +3,11 @@ chapter:
   title: "Network Policy Rules"
   description: "Master complex network policy selectors and rules"
 
+chapter_summary:
+  - Selectors inside one NetworkPolicy peer combine conditions; separate peers are alternatives.
+  - namespaceSelector, podSelector, and ipBlock express different source or destination sets.
+  - Verify the policy's namespace, selected Pods, ports, and actual connectivity.
+
 concepts:
   - title: "Ingress Rules Deep Dive"
     content: |
@@ -241,25 +246,29 @@ command_practice:
       **Why this matters:** Real apps often need access from multiple sources.
 
       Create a policy allowing frontend OR monitoring:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: multi-source-ingress
-spec:
-  podSelector:
-    matchLabels:
-      app: backend
-  ingress:
-  - from:
-    - podSelector:
-        matchLabels:
-          app: frontend
-    - podSelector:
-        matchLabels:
-          role: monitoring
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: multi-source-ingress
+      spec:
+        podSelector:
+          matchLabels:
+            app: backend
+        ingress:
+        - from:
+          - podSelector:
+              matchLabels:
+                app: frontend
+          - podSelector:
+              matchLabels:
+                role: monitoring
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get networkpolicy multi-source-ingress -o yaml"
       expected_contains: "monitoring"
@@ -273,28 +282,32 @@ EOF"
       **Why this matters:** Apps often need to call external APIs.
 
       Create egress policy for HTTPS:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-external-https
-spec:
-  podSelector:
-    matchLabels:
-      app: api-client
-  policyTypes:
-  - Egress
-  egress:
-  - to:
-    - ipBlock:
-        cidr: 0.0.0.0/0
-        except:
-        - 10.0.0.0/8
-        - 192.168.0.0/16
-    ports:
-    - port: 443
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-external-https
+      spec:
+        podSelector:
+          matchLabels:
+            app: api-client
+        policyTypes:
+        - Egress
+        egress:
+        - to:
+          - ipBlock:
+              cidr: 0.0.0.0/0
+              except:
+              - 10.0.0.0/8
+              - 192.168.0.0/16
+          ports:
+          - port: 443
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get networkpolicy allow-external-https -o yaml"
       expected_contains: "443"
@@ -312,6 +325,7 @@ EOF"
     command_hint: "kubectl describe networkpolicy multi-source-ingress"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl describe networkpolicy multi-source-ingress"
       command: "kubectl describe networkpolicy multi-source-ingress"
       expected_contains: "Allowing ingress traffic"
     points: 10
@@ -356,25 +370,29 @@ scenarios:
       - "For AND logic, put both selectors in the same item"
       - "Remove the dash before podSelector to make it AND"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get networkpolicy wrong-logic -o yaml"
-      expected_contains: "namespaceSelector"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get networkpolicy wrong-logic -o jsonpath='{.spec.ingress[0].from[0].namespaceSelector.matchLabels.env}'"
+          expected_equals: "production"
+        - type: "command_output"
+          command: "kubectl get networkpolicy wrong-logic -o jsonpath='{.spec.ingress[0].from[0].podSelector.matchLabels.app}'"
+          expected_equals: "frontend"
+        - type: "command_output"
+          command: "kubectl get networkpolicy wrong-logic -o jsonpath='{range .spec.ingress[0].from[*]}x{end}'"
+          expected_equals: "x"
     points: 25
     hint_penalty: 5
 
   - id: "scenario-02"
-    title: "External API Access Blocked"
+    title: "Allow an Approved External HTTPS Range"
     description: |
-      A pod needs to call an external API but egress is blocked:
+      A policy permits calls to an internal API only. The team has approved
+      the example external range 203.0.113.0/24 on HTTPS port 443.
 
-      ```
-      $ kubectl exec api-pod -- curl https://api.example.com
-      Connection timed out
-      ```
-
-      The pod has an egress policy that only allows internal traffic.
-
-      Your mission: Add a rule to allow external HTTPS!
+      Keep the internal rule and append a second egress rule for that exact
+      CIDR and port. This lab checks policy configuration; it does not send
+      real traffic to the documentation-only address range.
     manifest: |
       apiVersion: networking.k8s.io/v1
       kind: NetworkPolicy
@@ -395,12 +413,20 @@ scenarios:
           - port: 8080
     hints:
       - "Current policy only allows internal-api on port 8080"
-      - "Need to add ipBlock rule for external traffic"
-      - "Add egress rule with ipBlock cidr: 0.0.0.0/0 and port 443"
+      - "Add a second egress item, rather than changing the internal rule."
+      - "Use ipBlock cidr: 203.0.113.0/24 with port 443."
     solution_validation:
-      type: "command_output"
-      command: "kubectl get networkpolicy strict-egress-external -o yaml"
-      expected_contains: "443"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get networkpolicy strict-egress-external -o jsonpath='{.spec.egress[0].to[0].podSelector.matchLabels.app}'"
+          expected_equals: "internal-api"
+        - type: "command_output"
+          command: "kubectl get networkpolicy strict-egress-external -o jsonpath='{.spec.egress[1].to[0].ipBlock.cidr}'"
+          expected_equals: "203.0.113.0/24"
+        - type: "command_output"
+          command: "kubectl get networkpolicy strict-egress-external -o jsonpath='{.spec.egress[1].ports[0].port}'"
+          expected_equals: "443"
     points: 25
     hint_penalty: 5
 
@@ -481,3 +507,17 @@ quiz:
       correct: false
       explanation: "Network policies only affect pods in the namespace where they're defined."
       points: 5
+
+    - type: multiple_choice
+      question: You want traffic only from Pods labeled app=frontend in namespaces labeled team=blue. How
+        should one NetworkPolicy from item express that?
+      options:
+      - Put namespaceSelector and podSelector in the same from item
+      - Put each selector in a separate from item
+      - Use only podSelector
+      - Use only ipBlock
+      correct: 0
+      retry_hint: Selectors in one peer are combined; peers in a list are alternatives.
+      explanation: Putting both selectors in the same from item applies both conditions to the source Pod.
+      points: 5
+      difficulty: transfer

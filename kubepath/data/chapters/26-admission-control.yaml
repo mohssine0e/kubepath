@@ -3,6 +3,11 @@ chapter:
   title: "Admission Control Overview"
   description: "Understand how Kubernetes validates and modifies resources"
 
+chapter_summary:
+  - Admission checks requests after authentication and authorization, before persistence.
+  - Mutating admission changes a request; validating admission can accept or reject it.
+  - LimitRange defaults and ResourceQuota usage can jointly affect whether a Pod is admitted.
+
 concepts:
   - title: "What is Admission Control?"
     content: |
@@ -238,22 +243,26 @@ command_practice:
       and ensures every pod has resource settings.
 
       Create a LimitRange:
-    command_hint: "kubectl create -f - <<EOF
-apiVersion: v1
-kind: LimitRange
-metadata:
-  name: default-limits
-spec:
-  limits:
-  - type: Container
-    default:
-      cpu: 500m
-      memory: 256Mi
-    defaultRequest:
-      cpu: 100m
-      memory: 128Mi
-EOF"
+    command_hint: |
+      kubectl create -f - <<'EOF'
+      apiVersion: v1
+      kind: LimitRange
+      metadata:
+        name: default-limits
+      spec:
+        limits:
+        - type: Container
+          default:
+            cpu: 500m
+            memory: 256Mi
+          defaultRequest:
+            cpu: 100m
+            memory: 128Mi
+      EOF
     validation:
+      required_command_prefix: "kubectl create -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get limitrange default-limits"
       expected_contains: "default-limits"
@@ -271,6 +280,7 @@ EOF"
     command_hint: "kubectl create quota namespace-quota --hard=pods=5,requests.cpu=2,requests.memory=4Gi"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl create quota namespace-quota --hard=pods=5,requests.cpu=2,requests.memory=4Gi"
       command: "kubectl get resourcequota namespace-quota"
       expected_contains: "namespace-quota"
     points: 10
@@ -286,6 +296,7 @@ EOF"
     command_hint: "kubectl describe resourcequota namespace-quota"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl describe resourcequota namespace-quota"
       command: "kubectl describe resourcequota namespace-quota"
       expected_contains: "Used"
     points: 10
@@ -475,3 +486,18 @@ quiz:
       correct: true
       explanation: "LimitRange can inject default requests and limits for containers."
       points: 5
+
+    - type: multiple_choice
+      question: A new Pod is rejected because a namespace ResourceQuota has too little remaining requested
+        memory. What should you check before changing policy?
+      options:
+      - Quota usage and the Pod's resource requests
+      - Only the Pod's log output
+      - The Service's NodePort
+      - The kubeconfig file mode
+      correct: 0
+      retry_hint: The admission error concerns aggregate requested resources.
+      explanation: Inspect ResourceQuota usage and the Pod's requests, then adjust requests or quota deliberately.
+        A LimitRange default alone may increase quota usage.
+      points: 5
+      difficulty: transfer

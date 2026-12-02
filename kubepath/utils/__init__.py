@@ -1,11 +1,14 @@
 """Utility modules for kubepath."""
 
 from kubepath.utils.progress import (
+    ProgressCorruptionError,
     load_progress,
     save_progress,
     get_current_concept,
     clear_progress,
     get_progress_dir,
+    list_progress_backups,
+    recover_progress,
     get_active_session,
     set_active_session,
     clear_active_session,
@@ -19,6 +22,7 @@ from kubepath.utils.progress import (
     is_section_completed,
     save_scenario_state,
     load_scenario_state,
+    resolve_scenario_state,
     clear_scenario_state,
     save_quiz_state,
     load_quiz_state,
@@ -49,11 +53,14 @@ from kubepath.utils.updater import (
 )
 
 __all__ = [
+    "ProgressCorruptionError",
     "load_progress",
     "save_progress",
     "get_current_concept",
     "clear_progress",
     "get_progress_dir",
+    "list_progress_backups",
+    "recover_progress",
     "get_active_session",
     "set_active_session",
     "clear_active_session",
@@ -67,6 +74,7 @@ __all__ = [
     "is_section_completed",
     "save_scenario_state",
     "load_scenario_state",
+    "resolve_scenario_state",
     "clear_scenario_state",
     "save_quiz_state",
     "load_quiz_state",

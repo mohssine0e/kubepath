@@ -184,8 +184,24 @@ class QuizEngine:
             points_earned=awarded if correct else 0,
             max_points=points,
             user_answer=answer,
-            explanation=explanation if correct else question.get("retry_hint", ""),
+            explanation=explanation if correct else (
+                question.get("retry_hint") or question.get("hint") or self._retry_prompt(question, answer)
+            ),
         )
+
+    @staticmethod
+    def _retry_prompt(question: dict[str, Any], answer: str) -> str:
+        """Give a useful next step without showing the worked answer."""
+        if question.get("type") == "multiple_choice":
+            choice = answer.strip().upper()
+            options = question.get("options", [])
+            if len(choice) == 1 and "A" <= choice <= "D" and ord(choice) - ord("A") < len(options):
+                return f"You chose '{options[ord(choice) - ord('A')]}'. Check that claim against the lesson, then compare the other choices."
+        if question.get("type") == "fill_yaml":
+            return "Read the surrounding YAML fields and choose the field or value that fits this exact location."
+        if question.get("type") == "true_false":
+            return "Look for a condition or counterexample in the lesson before deciding whether this statement holds."
+        return "Check the command's verb, resource, and flags against the task."
 
     def _validate_answer(self, question: dict[str, Any], answer: str) -> bool:
         """Validate answer based on question type.

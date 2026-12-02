@@ -3,6 +3,11 @@ chapter:
   title: "Creating Pods"
   description: "Learn different ways to create and manage pods"
 
+chapter_summary:
+  - Imperative commands are useful for quick creation; manifests describe a repeatable desired state.
+  - Use client dry runs to inspect generated YAML before applying it.
+  - kubectl apply updates supported fields, while immutable Pod fields may require recreation.
+
 concepts:
   - title: "Imperative vs Declarative"
     content: |
@@ -168,6 +173,7 @@ command_practice:
     command_hint: "kubectl run webserver --image=nginx"
     validation:
       type: "resource_state"
+      required_command_prefix: "kubectl run webserver --image=nginx"
       resource: "pod/webserver"
       state: "Running"
       timeout: 60
@@ -190,6 +196,7 @@ command_practice:
     command_hint: "kubectl run test-pod --image=nginx --dry-run=client -o yaml"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl run test-pod --image=nginx --dry-run=client -o yaml"
       command: "kubectl run test-pod --image=nginx --dry-run=client -o yaml"
       expected_contains: "apiVersion"
     points: 10
@@ -210,9 +217,9 @@ command_practice:
       Delete the webserver pod:
     command_hint: "kubectl delete pod webserver"
     validation:
-      type: "command_output"
-      command: "kubectl get pods"
-      expected_not_contains: "webserver"
+      type: "resource_absent"
+      required_command_prefix: "kubectl delete pod webserver"
+      resource: "pod/webserver"
     points: 10
 
 scenarios:
@@ -225,7 +232,8 @@ scenarios:
       Error from server (AlreadyExists): pods "nginx" already exists
       ```
 
-      Your mission: Figure out how to handle this situation!
+      Your mission: Create a second Pod named nginx-study without replacing
+      the existing nginx Pod. Verify the new Pod runs.
     manifest: |
       apiVersion: v1
       kind: Pod
@@ -237,13 +245,16 @@ scenarios:
         - name: nginx
           image: nginx:latest
     hints:
-      - "The error says the pod already exists. You can either delete it first or use a different command"
-      - "Try using `kubectl apply -f` instead of `kubectl create -f` - apply handles existing resources"
-      - "Delete the existing pod first: `kubectl delete pod nginx`, then create the new one"
+      - "Pod names must be unique within a namespace. Leave the existing nginx Pod alone."
+      - "Use a different name for the new Pod: nginx-study."
+      - "Try `kubectl run nginx-study --image=nginx`, then wait for it to run."
     solution_validation:
       type: "resource_state"
-      resource: "pod/nginx"
+      resource: "pod/nginx-study"
       state: "Running"
+    cleanup_resources:
+      - kind: Pod
+        name: nginx-study
     points: 25
     hint_penalty: 5
 
@@ -353,3 +364,18 @@ quiz:
       expected: "apply"
       explanation: "kubectl apply -f applies a YAML manifest declaratively."
       points: 10
+
+    - type: multiple_choice
+      question: You created a Pod from app.yaml, then changed its image in the file. kubectl create -f app.yaml
+        now says AlreadyExists. Which workflow should you use for declarative updates?
+      options:
+      - Delete the cluster
+      - Use kubectl apply -f app.yaml
+      - Run kubectl get pods repeatedly
+      - Change only the Pod label
+      correct: 1
+      retry_hint: Choose the command taught for create-and-update reconciliation.
+      explanation: kubectl apply compares the manifest with the live resource and applies supported changes.
+        Immutable Pod fields may still require recreation.
+      points: 5
+      difficulty: transfer

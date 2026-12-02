@@ -3,6 +3,11 @@ chapter:
   title: "Resource Requests & Limits"
   description: "Control CPU and memory allocation for your pods"
 
+chapter_summary:
+  - Requests guide scheduling; limits cap usage after a container starts.
+  - CPU limit pressure and memory OOM failures have different symptoms.
+  - Inspect measured usage, QoS, requests, and limits before tuning resources.
+
 concepts:
   - title: "Why Resources Matter"
     content: |
@@ -226,29 +231,70 @@ command_practice:
       **Why this matters:** All production pods should have resource settings
       to prevent resource starvation.
 
-      Create a pod with resource specifications:
-    command_hint: "kubectl run resource-pod --image=nginx --requests='cpu=100m,memory=128Mi' --limits='cpu=200m,memory=256Mi'"
+      Apply a Pod with explicit requests and limits:
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: resource-pod
+      spec:
+        containers:
+        - name: app
+          image: nginx
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+      EOF
     validation:
-      type: "command_output"
-      command: "kubectl describe pod resource-pod | grep -A5 Limits"
-      expected_contains: "cpu"
+      type: "all_of"
+      check_cluster_state: true
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      checks:
+        - type: "command_output"
+          command: "kubectl get pod resource-pod -o jsonpath='{.spec.containers[0].resources.requests.cpu}'"
+          expected_equals: "100m"
+        - type: "command_output"
+          command: "kubectl get pod resource-pod -o jsonpath='{.spec.containers[0].resources.limits.cpu}'"
+          expected_equals: "200m"
+        - type: "command_output"
+          command: "kubectl get pod resource-pod -o jsonpath='{.spec.containers[0].resources.requests.memory}'"
+          expected_equals: "128Mi"
+        - type: "command_output"
+          command: "kubectl get pod resource-pod -o jsonpath='{.spec.containers[0].resources.limits.memory}'"
+          expected_equals: "256Mi"
     points: 10
 
   - id: "cmd-02"
-    title: "Check Pod Resource Usage"
+    title: "Inspect Pod Resource Settings"
     instructions: |
-      **What we're doing:** See how much CPU and memory a pod is using.
+      **What we're doing:** Read the CPU and memory requests and limits that
+      Kubernetes applied to the pod.
 
-      **Why this matters:** Compare actual usage to limits to tune settings.
+      **Why this matters:** First confirm the configured values before
+      comparing them with observed usage.
 
-      **Note:** This requires metrics-server to be installed.
+      If your cluster has a Metrics API, also try `kubectl top pod resource-pod`
+      to see current usage. The graded command works without that add-on.
 
-      Check resource usage:
-    command_hint: "kubectl top pod resource-pod 2>/dev/null || echo 'metrics-server not installed - that is OK for this practice'"
+      Inspect the configured values:
+    command_hint: "kubectl describe pod resource-pod"
     validation:
-      type: "command_output"
-      command: "kubectl get pod resource-pod -o jsonpath='{.spec.containers[0].resources.limits}'"
-      expected_contains: "cpu"
+      type: "all_of"
+      check_cluster_state: true
+      required_command_prefix: "kubectl describe pod resource-pod"
+      checks:
+        - type: "command_output"
+          command: "kubectl describe pod resource-pod"
+          expected_contains: "Requests:"
+        - type: "command_output"
+          command: "kubectl describe pod resource-pod"
+          expected_contains: "Limits:"
     points: 10
 
   - id: "cmd-03"
@@ -263,8 +309,9 @@ command_practice:
     command_hint: "kubectl get pod resource-pod -o jsonpath='{.status.qosClass}'"
     validation:
       type: "command_output"
-      command: "kubectl get pod resource-pod -o yaml"
-      expected_contains: "qosClass"
+      required_command_prefix: "kubectl get pod resource-pod -o jsonpath='{.status.qosClass}'"
+      command: "kubectl get pod resource-pod -o jsonpath='{.status.qosClass}'"
+      expected_equals: "Burstable"
     points: 10
 
 scenarios:
@@ -296,16 +343,19 @@ scenarios:
           resources:
             limits:
               memory: "10Mi"
-          command: ["/bin/sh", "-c"]
-          args: ["echo 'Running with low memory' && sleep 3600"]
     hints:
       - "OOMKilled means the container tried to use more memory than its limit"
       - "The limit is only 10Mi which is too low for nginx"
-      - "Increase the memory limit: kubectl patch pod memory-hog -p '{\"spec\":{\"containers\":[{\"name\":\"stress\",\"resources\":{\"limits\":{\"memory\":\"128Mi\"}}}]}}'"
+      - "Pod container resource fields are not portable to patch in place. Recreate this practice Pod with a 128Mi memory limit."
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pod memory-hog -o jsonpath='{.spec.containers[0].resources.limits.memory}'"
-      expected_contains: "Mi"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pod memory-hog -o jsonpath='{.spec.containers[0].resources.limits.memory}'"
+          expected_equals: "128Mi"
+        - type: "resource_state"
+          resource: "pod/memory-hog"
+          state: "Running"
     points: 25
     hint_penalty: 5
 
@@ -431,3 +481,18 @@ quiz:
       correct: 2
       explanation: "OOMKilled (Out Of Memory Killed) means the container exceeded its memory limit."
       points: 5
+
+    - type: multiple_choice
+      question: A container is OOMKilled after you doubled only its memory request. The memory limit is unchanged.
+        What should you investigate and adjust?
+      options:
+      - Its measured memory use and memory limit
+      - Only the Service selector
+      - Only the CPU request
+      - The namespace name
+      correct: 0
+      retry_hint: Requests affect scheduling; another setting caps memory.
+      explanation: An OOMKilled container can exceed its memory limit. Measure usage and set a suitable limit;
+        changing only the request does not raise the cap.
+      points: 5
+      difficulty: transfer

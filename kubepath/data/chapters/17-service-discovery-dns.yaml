@@ -3,6 +3,11 @@ chapter:
   title: "Service Discovery & DNS"
   description: "Master Kubernetes DNS and service discovery mechanisms"
 
+chapter_summary:
+  - Service DNS names include namespace information for cross-namespace lookups.
+  - DNS resolution proves name discovery, while endpoints prove backend selection.
+  - When a Service name resolves but traffic fails, check selectors, Pods, and readiness.
+
 concepts:
   - title: "How Kubernetes DNS Works"
     content: |
@@ -220,9 +225,11 @@ command_practice:
       Run a temporary pod to do DNS lookups inside the cluster.
 
       First create a service, then test DNS:
-    command_hint: "kubectl create deployment dns-test --image=nginx && kubectl expose deployment dns-test --port=80 && kubectl run dnsutil --image=busybox --rm -it --restart=Never -- nslookup dns-test"
+    command_hint: "kubectl create deployment dns-test --image=nginx && kubectl expose deployment dns-test --port=80 && kubectl run dnsutil --image=busybox --rm -it --restart=Never -- nslookup dns-test.default.svc.cluster.local"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl get svc dns-test"
       expected_contains: "ClusterIP"
     points: 10
@@ -244,6 +251,7 @@ command_practice:
     command_hint: "kubectl get endpoints dns-test"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get endpoints dns-test"
       command: "kubectl get endpoints dns-test"
       expected_contains: ":"
     points: 10
@@ -260,6 +268,8 @@ command_practice:
     command_hint: "kubectl create service clusterip headless-demo --clusterip=None --tcp=80:80"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl create service clusterip headless-demo --clusterip=None --tcp=80:80"
       command: "kubectl get svc headless-demo"
       expected_contains: "None"
     points: 10
@@ -386,7 +396,7 @@ scenarios:
     hints:
       - "Compare the Service selector with Pod labels"
       - "Service uses 'app: api' but pods have 'application: api'"
-      - "Fix: kubectl patch svc api-svc -p '{\"spec\":{\"selector\":{\"application\":\"api\"}}}'"
+      - "Replace the selector map, removing app: kubectl patch svc api-svc --type=json -p '[{\"op\":\"replace\",\"path\":\"/spec/selector\",\"value\":{\"application\":\"api\"}}]'"
     solution_validation:
       type: "command_output"
       command: "kubectl get endpoints api-svc -o jsonpath='{.subsets[0].addresses[0].ip}'"
@@ -473,3 +483,18 @@ quiz:
       correct: 1
       explanation: "Headless services return all pod IPs instead of a single ClusterIP."
       points: 5
+
+    - type: multiple_choice
+      question: A cross-namespace Service name resolves, but requests fail and kubectl get endpoints shows
+        none. What should you inspect next?
+      options:
+      - The Service selector and backend Pod readiness
+      - Only the DNS suffix
+      - Only the kubectl context name
+      - The shell history file
+      correct: 0
+      retry_hint: Name resolution and backend selection are separate checks.
+      explanation: DNS can resolve the Service even when it has no ready backend endpoints. Inspect selectors
+        and Pod readiness.
+      points: 5
+      difficulty: transfer

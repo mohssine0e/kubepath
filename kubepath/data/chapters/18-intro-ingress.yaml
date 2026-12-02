@@ -3,6 +3,11 @@ chapter:
   title: "Introduction to Ingress"
   description: "Route external HTTP traffic with path-based and host-based routing"
 
+chapter_summary:
+  - An Ingress resource needs a running controller to route traffic.
+  - Rules map host and path matches to backend Services and ports.
+  - A failing route calls for checking its rule, Service, and endpoints.
+
 concepts:
   - title: "Why Ingress?"
     content: |
@@ -201,21 +206,22 @@ concepts:
 
 command_practice:
   - id: "cmd-01"
-    title: "Enable Ingress Controller"
+    title: "Check Ingress Controller Availability"
     instructions: |
-      **What we're doing:** Enable the NGINX Ingress Controller on minikube.
+      **What we're doing:** Check whether this cluster advertises an Ingress class.
 
       **Why this matters:** Without a controller, Ingress resources do nothing.
 
-      **Note:** If not using minikube, you'll need to install a controller
-      using Helm or manifests.
+      If no IngressClass appears, you can still create Ingress objects for
+      practice, but traffic routing needs a controller installed separately.
 
-      Enable the ingress addon:
-    command_hint: "minikube addons enable ingress"
+      Check the available classes:
+    command_hint: "kubectl get ingressclass"
     validation:
       type: "command_output"
-      command: "kubectl get pods -n ingress-nginx --no-headers 2>/dev/null | head -1 || echo 'ingress'"
-      expected_contains: "ingress"
+      required_command_prefix: "kubectl get ingressclass"
+      command: "kubectl get ingressclass"
+      expected_nonempty: true
     points: 10
 
   - id: "cmd-02"
@@ -229,6 +235,8 @@ command_practice:
     command_hint: "kubectl create deployment web --image=nginx && kubectl expose deployment web --port=80 && kubectl create deployment api --image=nginx && kubectl expose deployment api --port=80"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl get svc web api"
       expected_contains: "ClusterIP"
     points: 10
@@ -246,6 +254,8 @@ command_practice:
     command_hint: "kubectl create ingress demo-ingress --rule='/web*=web:80' --rule='/api*=api:80'"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl create ingress demo-ingress --rule='/web*=web:80' --rule='/api*=api:80'"
       command: "kubectl get ingress demo-ingress"
       expected_contains: "demo-ingress"
     points: 10
@@ -318,26 +328,26 @@ scenarios:
       - "The Ingress points to 'wrong-service' but the actual service is 'app-service'"
       - "Fix: kubectl edit ingress my-ingress and change service name to 'app-service'"
     solution_validation:
-      type: "command_output"
-      command: "kubectl describe ingress my-ingress"
-      expected_contains: "app-service"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get ingress my-ingress -o jsonpath='{.spec.rules[0].http.paths[0].backend.service.name}'"
+          expected_equals: "app-service"
+        - type: "command_output"
+          command: "kubectl get endpoints app-service -o jsonpath='{.subsets[0].addresses[0].ip}'"
+          expected_nonempty: true
     points: 25
     hint_penalty: 5
 
   - id: "scenario-02"
-    title: "Ingress Controller Missing"
+    title: "Select an Ingress Class"
     description: |
-      An Ingress was created but shows no ADDRESS:
+      A team plans to run an Ingress controller with class name nginx, but
+      this Ingress does not select that class. Add spec.ingressClassName: nginx.
 
-      ```
-      $ kubectl get ingress
-      NAME        CLASS    HOSTS   ADDRESS   PORTS   AGE
-      web-ingress <none>   *                 80      10m
-                                    ↑
-                                    Empty!
-      ```
-
-      Your mission: Figure out why the Ingress isn't getting an address!
+      This lab checks the Ingress configuration only. A real controller must
+      also be installed to route traffic; a class name alone cannot create
+      an external address.
     manifest: |
       apiVersion: networking.k8s.io/v1
       kind: Ingress
@@ -355,13 +365,13 @@ scenarios:
                   port:
                     number: 80
     hints:
-      - "Check if an Ingress Controller is running: kubectl get pods -n ingress-nginx"
-      - "No controller = no one to process the Ingress resource"
-      - "On minikube: minikube addons enable ingress"
+      - "Inspect the Ingress with kubectl get ingress web-ingress -o yaml."
+      - "The intended controller class name is nginx. Look for spec.ingressClassName."
+      - "Patch the Ingress with kubectl patch ingress web-ingress -p '{\"spec\":{\"ingressClassName\":\"nginx\"}}'."
     solution_validation:
       type: "command_output"
-      command: "kubectl get pods -n ingress-nginx"
-      expected_contains: "Running"
+      command: "kubectl get ingress web-ingress -o jsonpath='{.spec.ingressClassName}'"
+      expected_equals: "nginx"
     points: 25
     hint_penalty: 5
 
@@ -446,3 +456,18 @@ quiz:
       correct: 1
       explanation: "Missing backends result in error responses when traffic hits those paths."
       points: 5
+
+    - type: multiple_choice
+      question: An Ingress rule for /api returns an error while /web works. The controller is running. What
+        should you inspect first?
+      options:
+      - The /api backend Service and the Ingress rule's service name and port
+      - Only the /web Pod logs
+      - The cluster's node count
+      - The Python version
+      correct: 0
+      retry_hint: One path failing points to its route or backend.
+      explanation: Check the /api route and its backend Service name, port, and endpoints before changing
+        unrelated routes.
+      points: 5
+      difficulty: transfer

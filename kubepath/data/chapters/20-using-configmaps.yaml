@@ -278,12 +278,42 @@ command_practice:
 
       **Why this matters:** This is how most applications consume configuration.
 
-      First create a ConfigMap, then a pod that uses it:
-    command_hint: "kubectl create configmap env-demo --from-literal=APP_MODE=production --from-literal=LOG_LEVEL=info && kubectl run env-pod --image=nginx --dry-run=client -o yaml | kubectl apply -f - && kubectl set env pod/env-pod --from=configmap/env-demo"
+      Apply the ConfigMap and a Pod whose envFrom references it:
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: env-demo-study
+      data:
+        APP_MODE: production
+        LOG_LEVEL: info
+      ---
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: env-pod-study
+      spec:
+        containers:
+        - name: app
+          image: busybox
+          command: ["sh", "-c", "sleep 3600"]
+          envFrom:
+          - configMapRef:
+              name: env-demo-study
+      EOF
     validation:
-      type: "command_output"
-      command: "kubectl exec env-pod -- env 2>/dev/null | grep -E 'APP_MODE|LOG_LEVEL' || kubectl get configmap env-demo"
-      expected_contains: "APP_MODE"
+      type: "all_of"
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
+      checks:
+        - type: "command_output"
+          command: "kubectl get configmap env-demo-study -o jsonpath='{.data.APP_MODE}'"
+          expected_equals: "production"
+        - type: "command_output"
+          command: "kubectl get pod env-pod-study -o jsonpath='{.spec.containers[0].envFrom[0].configMapRef.name}'"
+          expected_equals: "env-demo-study"
     points: 10
 
   - id: "cmd-02"
@@ -294,12 +324,45 @@ command_practice:
       **Why this matters:** Applications often expect config files at
       specific paths (like /etc/nginx/nginx.conf).
 
-      This requires YAML - let's generate and apply:
-    command_hint: "kubectl create configmap file-cm --from-literal=app.conf='debug=true' && kubectl run vol-pod --image=nginx --dry-run=client -o yaml > /tmp/vol-pod.yaml"
+      Apply a ConfigMap and a Pod that mounts it at /etc/app:
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: file-cm-study
+      data:
+        app.conf: debug=true
+      ---
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: vol-pod-study
+      spec:
+        containers:
+        - name: app
+          image: busybox
+          command: ["sh", "-c", "sleep 3600"]
+          volumeMounts:
+          - name: config
+            mountPath: /etc/app
+        volumes:
+        - name: config
+          configMap:
+            name: file-cm-study
+      EOF
     validation:
-      type: "command_output"
-      command: "kubectl get configmap file-cm"
-      expected_contains: "file-cm"
+      type: "all_of"
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
+      checks:
+        - type: "command_output"
+          command: "kubectl get pod vol-pod-study -o jsonpath='{.spec.volumes[0].configMap.name}'"
+          expected_equals: "file-cm-study"
+        - type: "command_output"
+          command: "kubectl get pod vol-pod-study -o jsonpath='{.spec.containers[0].volumeMounts[0].mountPath}'"
+          expected_equals: "/etc/app"
     points: 10
 
   - id: "cmd-03"
@@ -311,10 +374,12 @@ command_practice:
       injected before assuming it works.
 
       Check the environment variables in the pod:
-    command_hint: "kubectl exec env-pod -- printenv | grep -E 'APP_MODE|LOG_LEVEL'"
+    command_hint: "kubectl wait --for=condition=Ready pod/env-pod-study --timeout=90s && kubectl exec env-pod-study -- printenv APP_MODE"
     validation:
       type: "command_output"
-      command: "kubectl get configmap env-demo -o yaml"
+      require_hint_command: true
+      timeout: 120
+      command: "kubectl exec env-pod-study -- printenv APP_MODE"
       expected_contains: "production"
     points: 10
 
@@ -359,9 +424,14 @@ scenarios:
       - "ConfigMap has 'DB_URL' but pod wants 'DATABASE_URL'"
       - "Either update ConfigMap key or pod's configMapKeyRef.key"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pod broken-env-pod -o jsonpath='{.status.phase}'"
-      expected_contains: "Running"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pod broken-env-pod -o jsonpath='{.spec.containers[0].env[0].valueFrom.configMapKeyRef.name}'"
+          expected_equals: "app-config"
+        - type: "command_output"
+          command: "kubectl exec broken-env-pod -- printenv DATABASE_URL"
+          expected_equals: "postgres://localhost:5432/mydb"
     points: 25
     hint_penalty: 5
 
@@ -432,6 +502,7 @@ quiz:
       correct: 1
       explanation: "env/valueFrom selects specific keys, envFrom loads everything at once."
       points: 5
+      retry_hint: "Compare selecting one named key with importing every key as separate variables."
 
     - type: "fill_yaml"
       question: "Complete the spec to load all ConfigMap keys as env vars:"
@@ -445,12 +516,14 @@ quiz:
       expected: "envFrom"
       explanation: "envFrom loads all keys from a ConfigMap or Secret."
       points: 10
+      retry_hint: "The blank is the field that imports an entire ConfigMap into the container environment."
 
     - type: "true_false"
       question: "ConfigMaps mounted as volumes automatically update when the ConfigMap changes."
       correct: true
       explanation: "Volume mounts update automatically (except subPath). Env vars require pod restart."
       points: 5
+      retry_hint: "Think about how a mounted file differs from an environment variable captured at startup."
 
     - type: "multiple_choice"
       question: "How do you mount only specific keys from a ConfigMap?"
@@ -462,6 +535,7 @@ quiz:
       correct: 1
       explanation: "Use 'items' to select and optionally rename specific keys."
       points: 5
+      retry_hint: "The volume configuration can select named items; inspect which keys are included."
 
     - type: "command_challenge"
       question: "Write the kubectl command to see environment variables in a running pod called 'app'"
@@ -473,6 +547,7 @@ quiz:
       hint: "Use kubectl exec to run a command in the pod"
       explanation: "`kubectl exec app -- env` or `kubectl exec app -- printenv`"
       points: 10
+      retry_hint: "Run a command inside the Pod to inspect its environment, rather than reading the ConfigMap object."
 
     - type: "multiple_choice"
       question: "What happens if you use subPath to mount a ConfigMap file?"
@@ -484,6 +559,7 @@ quiz:
       correct: 1
       explanation: "subPath mounts are an exception - they don't receive automatic updates."
       points: 5
+      retry_hint: "subPath changes how a single file is mounted; recall whether that mount receives updates."
 
     - type: "fill_yaml"
       question: "Complete the ConfigMap to prevent modifications:"
@@ -498,12 +574,14 @@ quiz:
       expected: "immutable"
       explanation: "immutable: true prevents changes and improves performance."
       points: 10
+      retry_hint: "Look for the field that makes an API object reject later data changes."
 
     - type: "true_false"
       question: "Environment variables from ConfigMaps update automatically without pod restart."
       correct: false
       explanation: "Env vars are set at pod startup. You must restart the pod to pick up changes."
       points: 5
+      retry_hint: "Consider when a process receives its environment values and what a ConfigMap edit can change."
 
     - type: "multiple_choice"
       question: |
@@ -533,3 +611,4 @@ quiz:
       retry_hint: "The subPath behavior differs from a normal projected ConfigMap directory."
       explanation: "A ConfigMap projected through a normal volume updates eventually; a subPath mount does not. Replace the pod or change the mount design."
       points: 10
+      difficulty: transfer

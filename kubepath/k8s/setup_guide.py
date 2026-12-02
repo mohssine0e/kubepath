@@ -1,15 +1,15 @@
-"""OS-specific Kubernetes setup instructions - minikube only."""
+"""OS-specific setup instructions for one supported local cluster option."""
 
 from kubepath.console import get_console
 from kubepath.k8s.detector import OSInfo
 
 
-# Setup instructions - minikube only, organized by OS
+# Minikube setup instructions, organized by OS.
 SETUP_INSTRUCTIONS = {
     "macos": {
         "minikube": {
             "name": "Minikube",
-            "description": "The required Kubernetes provider for kubepath",
+            "description": "A supported local Kubernetes provider for kubepath",
             "prerequisites": [
                 "# Install Docker Desktop first (provides the Docker driver):",
                 "brew install --cask docker",
@@ -25,7 +25,7 @@ SETUP_INSTRUCTIONS = {
     "linux": {
         "minikube": {
             "name": "Minikube",
-            "description": "The required Kubernetes provider for kubepath",
+            "description": "A supported local Kubernetes provider for kubepath",
             "prerequisites": [
                 "# Install Docker (if not already installed):",
                 "curl -fsSL https://get.docker.com | sh",
@@ -44,7 +44,7 @@ SETUP_INSTRUCTIONS = {
     "windows": {
         "minikube": {
             "name": "Minikube",
-            "description": "The required Kubernetes provider for kubepath",
+            "description": "A supported local Kubernetes provider for kubepath",
             "prerequisites": [
                 "# Install Docker Desktop and start it before continuing",
             ],
@@ -58,7 +58,7 @@ SETUP_INSTRUCTIONS = {
     "wsl": {
         "minikube": {
             "name": "Minikube in WSL",
-            "description": "The required Kubernetes provider for kubepath",
+            "description": "A supported local Kubernetes provider for kubepath",
             "prerequisites": [
                 "# Option 1: Use Docker Desktop with WSL integration (start Docker Desktop first)",
                 "# Option 2: Install Docker in WSL:",
@@ -115,7 +115,7 @@ def show_setup_guide(os_info: OSInfo) -> None:
     console = get_console()
 
     console.print("\n[warning]Kubernetes cluster not detected[/warning]\n")
-    console.print("[info]kubepath requires minikube.[/info]\n")
+    console.print("[info]Minikube is one local option. A reachable Kind or other Kubernetes context also works for core labs.[/info]\n")
 
     # Determine which instructions to show
     if os_info.is_wsl:
@@ -159,7 +159,7 @@ def show_setup_guide(os_info: OSInfo) -> None:
 
 
 def show_minikube_required_warning(current_provider: str) -> None:
-    """Display warning that kubepath requires minikube.
+    """Legacy helper: explain optional capabilities for another provider.
 
     Args:
         current_provider: The currently detected provider name.
@@ -167,15 +167,11 @@ def show_minikube_required_warning(current_provider: str) -> None:
     console = get_console()
 
     console.print()
-    console.print("[warning]Non-minikube cluster detected[/warning]")
+    console.print("[info]Kubernetes cluster detected[/info]")
     console.print(f"[hint]Current provider: {current_provider}[/hint]")
     console.print()
-    console.print("[info]kubepath is designed for minikube.[/info]")
-    console.print("[hint]Some features may not work with other providers.[/hint]")
-    console.print()
-    console.print("[hint]To switch to minikube:[/hint]")
-    console.print("  [success]$ minikube start[/success]")
-    console.print("  [success]$ kubectl config use-context minikube[/success]")
+    console.print("[info]Core labs can use this cluster.[/info]")
+    console.print("[hint]Optional labs may need add-ons such as metrics or policy enforcement.[/hint]")
 
 
 def show_kubectl_install(os_info: OSInfo) -> None:

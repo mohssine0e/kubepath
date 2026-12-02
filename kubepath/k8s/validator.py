@@ -14,6 +14,19 @@ class ValidationResult:
     output: str = ""
 
 
+def has_shell_operator(command: str) -> bool:
+    """Detect shell control syntax outside quoted command arguments."""
+    if "\n" in command or "$(" in command:
+        return True
+    try:
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|<>`")
+        lexer.whitespace_split = True
+        return any(token in {"&&", "||", ";", "|", "`", "<", ">", "<<", ">>"}
+                   for token in lexer)
+    except ValueError:
+        return True
+
+
 def validate_command_output(
     command: str,
     expected_contains: str | None = None,
@@ -232,6 +245,22 @@ def validate_resource_exists(
             message=f"Error checking resource: {e}",
             output="",
         )
+
+
+def validate_resource_absent(resource: str, namespace: str = "default", timeout: int = 30) -> ValidationResult:
+    """Confirm a resource is gone while distinguishing NotFound from API errors."""
+    try:
+        result = subprocess.run(
+            ["kubectl", "get", resource, "-n", namespace],
+            capture_output=True, text=True, timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return ValidationResult(False, f"Could not check resource absence: {exc}")
+    if result.returncode == 0:
+        return ValidationResult(False, f"{resource} still exists", result.stdout)
+    if "notfound" in result.stderr.replace(" ", "").lower():
+        return ValidationResult(True, f"{resource} is absent", result.stderr)
+    return ValidationResult(False, f"Could not confirm absence of {resource}", result.stderr)
 
 
 def validate_resource_state(
@@ -473,6 +502,12 @@ def validate_from_spec(validation_spec: dict) -> ValidationResult:
             namespace=namespace,
             timeout=timeout,
         )
+
+    elif validation_type == "resource_absent":
+        resource = validation_spec.get("resource")
+        if not resource:
+            return ValidationResult(False, "Validation spec missing 'resource' field")
+        return validate_resource_absent(resource, namespace, timeout)
 
     elif validation_type == "resource_state":
         resource = validation_spec.get("resource")

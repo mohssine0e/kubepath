@@ -4,10 +4,41 @@ import pytest
 from unittest.mock import patch, MagicMock
 from typer.testing import CliRunner
 
-from kubepath.cli import app, get_user_input, interactive_concepts, get_next_chapter, get_previous_chapter, run_chapter
+from kubepath.cli import app, get_user_input, get_command_input, interactive_concepts, interactive_quiz, check_k8s_environment_interactive, get_next_chapter, get_previous_chapter, run_chapter
 
 
 runner = CliRunner()
+
+
+def test_command_input_collects_heredoc_lines():
+    with patch("builtins.input", side_effect=["kubectl apply -f - <<'EOF'", "apiVersion: v1", "EOF"]):
+        assert get_command_input() == "kubectl apply -f - <<'EOF'\napiVersion: v1\nEOF"
+
+
+def test_quiz_pause_interruption_preserves_answer():
+    from kubepath.utils.progress import load_quiz_state
+
+    quiz = {"passing_score": 70, "questions": [
+        {"type": "true_false", "question": "Can a Pod have two containers?",
+         "correct": True, "explanation": "Yes.", "points": 5},
+    ]}
+    chapter_meta = {"number": 1, "title": "Kubernetes Basics"}
+    with patch("builtins.input", side_effect=["true", EOFError()]):
+        assert interactive_quiz(1, quiz, chapter_meta) == "quit"
+    state = load_quiz_state(1)
+    assert state["current_index"] == 1
+    assert state["total_points"] == 5
+
+
+def test_reachable_kind_cluster_is_accepted_without_extra_provider_prompt():
+    cluster = MagicMock(provider="kind", is_running=True)
+    with patch("kubepath.cli.detect_os"), \
+         patch("kubepath.cli.check_kubectl_installed", return_value=True), \
+         patch("kubepath.cli.detect_k8s_environment", return_value=cluster), \
+         patch("kubepath.cli.render_env_check"), \
+         patch("builtins.input", return_value="") as prompt:
+        assert check_k8s_environment_interactive()
+    prompt.assert_called_once()
 
 
 class TestCLIApp:
@@ -50,9 +81,31 @@ class TestCLIApp:
         result = runner.invoke(app, ["review"], input="false\n")
         assert result.exit_code == 0
         assert "weak item is cleared" in result.stdout
+        assert "kubepath concept" in result.stdout
+        assert "kubepath challenge" in result.stdout
         assert load_progress()["active_chapter"] == 20
         assert load_progress()["active_section"] == "scenarios"
         assert load_progress()["error_bank"] == []
+
+    def test_concept_is_read_only_and_checks_index(self, tmp_path):
+        result = runner.invoke(app, ["concept", "20", "1"])
+        assert result.exit_code == 0
+        assert "ConfigMaps as Environment Variables" in result.stdout
+        assert not (tmp_path / ".kubepath" / "progress.json").exists()
+        invalid = runner.invoke(app, ["concept", "20", "99"])
+        assert invalid.exit_code == 1
+
+    def test_standalone_challenge_cleans_up_without_progress(self, tmp_path):
+        from kubepath.k8s.validator import ValidationResult
+
+        with patch("kubepath.cli.create_scenario_engine") as factory:
+            engine = factory.return_value
+            engine.start_scenario.return_value = ValidationResult(True, "Started")
+            result = runner.invoke(app, ["challenge", "20", "scenario-02"], input="q\n")
+            assert result.exit_code == 0
+            engine.start_scenario.assert_called_once()
+            engine.cleanup.assert_called_once()
+            assert not (tmp_path / ".kubepath" / "progress.json").exists()
 
 
 class TestStartCommand:

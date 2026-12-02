@@ -30,6 +30,8 @@ def test_history_check_requires_successful_diagnostic_command(scenario_no_manife
     assert not engine.validate_solution().success
     history.add("kubectl logs crashing-pod", ValidationResult(False, "failed", "ERROR: Config file not found!"))
     assert not engine.validate_solution().success
+    history.add("kubectl logs crashing-pod; echo 'ERROR: Config file not found!'", ValidationResult(True, "ok", "ERROR: Config file not found!"))
+    assert not engine.validate_solution().success
     history.add("kubectl logs crashing-pod", ValidationResult(True, "ok", "ERROR: Config file not found!"))
     assert engine.validate_solution().success
 

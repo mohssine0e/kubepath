@@ -85,13 +85,19 @@ class TestGetRepoRoot:
 
     def test_returns_path_in_git_repo(self):
         """Test returns path when in git repo."""
+        checkout = Path(__file__).resolve().parents[3]
         mock_result = MagicMock()
         mock_result.returncode = 0
-        mock_result.stdout = "/home/user/kubepath\n"
+        mock_result.stdout = str(checkout) + "\n"
 
         with patch("subprocess.run", return_value=mock_result):
             result = get_repo_root()
-            assert result == Path("/home/user/kubepath")
+            assert result == checkout
+
+    def test_rejects_another_git_repo_as_update_target(self):
+        mock_result = MagicMock(returncode=0, stdout="/home/user/actionspath\n")
+        with patch("subprocess.run", return_value=mock_result):
+            assert get_repo_root() is None
 
     def test_returns_none_outside_git_repo(self):
         """Test returns None when not in git repo."""
@@ -212,7 +218,7 @@ class TestPerformGitPull:
         mock_result = MagicMock()
         mock_result.returncode = 0
 
-        with patch("subprocess.run", return_value=mock_result):
+        with patch("kubepath.utils.updater.is_worktree_clean", return_value=True), patch("subprocess.run", return_value=mock_result):
             success, message = perform_git_pull(tmp_path)
             assert success is True
             assert "successful" in message.lower()
@@ -223,14 +229,14 @@ class TestPerformGitPull:
         mock_result.returncode = 1
         mock_result.stderr = "error: Your local changes would be overwritten"
 
-        with patch("subprocess.run", return_value=mock_result):
+        with patch("kubepath.utils.updater.is_worktree_clean", return_value=True), patch("subprocess.run", return_value=mock_result):
             success, message = perform_git_pull(tmp_path)
             assert success is False
             assert "local changes" in message.lower()
 
     def test_fails_on_timeout(self, tmp_path):
         """Test fails on timeout."""
-        with patch(
+        with patch("kubepath.utils.updater.is_worktree_clean", return_value=True), patch(
             "subprocess.run", side_effect=subprocess.TimeoutExpired("git", 60)
         ):
             success, message = perform_git_pull(tmp_path)
@@ -239,10 +245,16 @@ class TestPerformGitPull:
 
     def test_fails_when_git_not_found(self, tmp_path):
         """Test fails when git not found."""
-        with patch("subprocess.run", side_effect=FileNotFoundError):
+        with patch("kubepath.utils.updater.is_worktree_clean", return_value=True), patch("subprocess.run", side_effect=FileNotFoundError):
             success, message = perform_git_pull(tmp_path)
             assert success is False
             assert "git not found" in message.lower()
+
+    def test_dirty_checkout_is_not_pulled(self, tmp_path):
+        with patch("kubepath.utils.updater.is_worktree_clean", return_value=False), patch("subprocess.run") as run:
+            success, message = perform_git_pull(tmp_path)
+        assert not success and "local changes" in message.lower()
+        run.assert_not_called()
 
 
 class TestCheckAndUpdate:

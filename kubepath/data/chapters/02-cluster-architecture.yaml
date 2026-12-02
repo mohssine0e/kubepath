@@ -3,6 +3,11 @@ chapter:
   title: "Cluster Architecture"
   description: "Understand how a Kubernetes cluster is organized"
 
+chapter_summary:
+  - The API server handles requests, etcd stores cluster state, and the scheduler assigns unscheduled Pods.
+  - Controllers watch the API and reconcile workloads; kubelet runs and reports Pods on each node.
+  - Separate API reachability problems from workloads that are already running.
+
 concepts:
   - title: "The Two-Part Structure"
     content: |
@@ -206,6 +211,7 @@ command_practice:
     command_hint: "kubectl get nodes -o wide"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get nodes -o wide"
       command: "kubectl get nodes -o wide"
       expected_contains: "STATUS"
     points: 10
@@ -234,37 +240,46 @@ command_practice:
     command_hint: "kubectl describe node <node-name>"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl describe node"
+      required_extra_argument: true
       command: "kubectl describe node"
       expected_contains: "Conditions:"
     points: 10
 
 scenarios:
   - id: "scenario-01"
-    title: "Control Plane Unreachable"
+    title: "Check Control Plane Reachability"
     description: |
-      You're trying to run kubectl commands, but getting connection errors.
+      A teammate sees "The connection to the server was refused" on a
+      different machine. Your practice cluster can be healthy.
 
-      The error says: "The connection to the server was refused"
-
-      Your mission: Understand what's happening and diagnose the issue!
+      Your mission: Check that your current API server is reachable and its
+      readiness endpoint reports healthy. These checks help distinguish an
+      unavailable API server from a Pod problem.
     manifest: |
       # This scenario tests understanding of control plane
       # No manifest needed - conceptual exercise
     hints:
       - "What component handles all kubectl requests? (Think: front desk)"
       - "The API Server must be running for kubectl to work"
-      - "Check if your cluster is running: `minikube status` or `kind get clusters`"
+      - "Try `kubectl cluster-info` and `kubectl get --raw=/readyz`"
     solution_validation:
-      type: "command_output"
-      command: "kubectl cluster-info"
-      expected_contains: "Kubernetes"
+      type: "all_of"
+      checks:
+        - type: "history_output"
+          command_prefix: "kubectl cluster-info"
+          expected_contains: "Kubernetes"
+        - type: "history_output"
+          command_prefix: "kubectl get --raw=/readyz"
+          expected_contains: "ok"
     points: 25
     hint_penalty: 5
 
   - id: "scenario-02"
-    title: "Node Shows NotReady"
+    title: "Inspect a Node's Conditions"
     description: |
-      You run `kubectl get nodes` and see one node is "NotReady".
+      A teammate captured this output from a different cluster. Your own
+      cluster may not have a NotReady node.
 
       ```
       NAME           STATUS     ROLES    AGE
@@ -272,17 +287,23 @@ scenarios:
       node-2         NotReady   worker   5d
       ```
 
-      Your mission: Diagnose why the node isn't ready!
+      Your mission: List your nodes and inspect their Conditions section.
+      Identify which condition or event you would inspect for this report.
     manifest: |
       # Conceptual scenario - requires understanding of node components
     hints:
       - "Which component on the worker node reports status to the control plane?"
       - "The kubelet is the agent - if it's not running, the node shows NotReady"
-      - "Use `kubectl describe node node-2` and check the Conditions section"
+      - "Use `kubectl describe node <your-node-name>` and check the Conditions section"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get nodes"
-      expected_contains: "Ready"
+      type: "all_of"
+      checks:
+        - type: "history_output"
+          command_prefix: "kubectl get nodes"
+          expected_contains: "Ready"
+        - type: "history_output"
+          command_prefix: "kubectl describe node"
+          expected_contains: "Conditions:"
     points: 25
     hint_penalty: 5
 
@@ -299,6 +320,7 @@ quiz:
       correct: 1
       explanation: "The Scheduler is a control plane component. It runs on the master/control plane nodes."
       points: 5
+      retry_hint: "Scheduling is a cluster-wide decision; which side of the architecture owns those decisions?"
 
     - type: "multiple_choice"
       question: "Which component stores all cluster state and configuration?"
@@ -310,12 +332,14 @@ quiz:
       correct: 2
       explanation: "etcd is the key-value store that holds all cluster data. If etcd fails, you lose cluster state."
       points: 5
+      retry_hint: "Separate the component that accepts requests from the one that persists state."
 
     - type: "true_false"
       question: "Worker nodes make scheduling decisions about where pods should run."
       correct: false
       explanation: "The Scheduler (on the control plane) makes scheduling decisions. Worker nodes just run what they're told."
       points: 5
+      retry_hint: "Recall which component chooses a node and which components run work on that node."
 
     - type: "command_challenge"
       question: "Write the command to see detailed information about a specific node"
@@ -326,6 +350,7 @@ quiz:
       hint: "Think: 'describe' gives you details about ONE thing"
       explanation: "`kubectl describe node <name>` shows capacity, conditions, events, and more."
       points: 10
+      retry_hint: "The task asks for details about one node, so a summary listing is too broad."
 
     - type: "multiple_choice"
       question: "What does the kubelet do?"
@@ -337,6 +362,7 @@ quiz:
       correct: 2
       explanation: "The kubelet is an agent on each node that manages containers and reports status to the API Server."
       points: 5
+      retry_hint: "Focus on the agent that watches and manages containers on each node."
 
     - type: "fill_yaml"
       question: "In this node output, what value goes in the blank for a healthy node?"
@@ -345,4 +371,31 @@ quiz:
         node-1   ____      worker
       expected: "Ready"
       explanation: "A healthy node shows 'Ready' status. 'NotReady' indicates a problem with the node."
+      points: 10
+      retry_hint: "Look for the status Kubernetes uses when a node can accept workloads."
+
+    - type: "multiple_choice"
+      difficulty: "transfer"
+      question: "Existing Pods keep running, but new Pods remain Pending with no node assigned. Which control plane component would you investigate first?"
+      options:
+        - "kube-proxy, because it routes Service traffic"
+        - "Scheduler, because it assigns Pods to nodes"
+        - "Container runtime, because it stores desired replicas"
+        - "kubelet, because it stores all cluster state"
+      correct: 1
+      explanation: "The Scheduler decides which node receives a new Pod. An unscheduled Pending Pod points first to scheduling or placement constraints."
+      retry_hint: "Focus on the step between creating a Pod and assigning it to a node."
+      points: 10
+
+    - type: "multiple_choice"
+      difficulty: "transfer"
+      question: "kubectl requests fail to reach the cluster API, while already-running containers continue briefly. Which component is the immediate entry point to check?"
+      options:
+        - "API Server"
+        - "kube-proxy"
+        - "Container runtime on one worker"
+        - "A Pod's sidecar"
+      correct: 0
+      explanation: "kubectl sends requests to the API Server. Existing workloads may keep running on workers while that control plane endpoint is unavailable."
+      retry_hint: "Trace the first destination of a kubectl request through the architecture diagram."
       points: 10

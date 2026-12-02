@@ -3,6 +3,11 @@ chapter:
   title: "Jobs & CronJobs"
   description: "Run one-time tasks and scheduled batch workloads"
 
+chapter_summary:
+  - Jobs run work to completion; CronJobs create Jobs on a schedule.
+  - Backoff and restart settings control how failed Job Pods are retried.
+  - Concurrency policy decides what happens when a scheduled run overlaps an active one.
+
 concepts:
   - title: "Jobs for One-Time Tasks"
     content: |
@@ -233,23 +238,28 @@ command_practice:
     command_hint: "kubectl create job hello-job --image=busybox -- sh -c 'echo Hello from the job && sleep 5'"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl get job hello-job"
       expected_contains: "hello-job"
     points: 10
 
   - id: "cmd-02"
-    title: "Watch Job Completion"
+    title: "Wait for Job Completion"
     instructions: |
       **What we're doing:** Monitor the job until it completes.
 
       **Why this matters:** You need to verify jobs complete successfully.
 
-      Check job status:
-    command_hint: "kubectl get jobs hello-job -w"
+      Wait until the Job reports completion:
+    command_hint: "kubectl wait --for=condition=complete job/hello-job --timeout=60s"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl wait --for=condition=complete job/hello-job --timeout=60s"
+      timeout: 75
       command: "kubectl get job hello-job -o jsonpath='{.status.succeeded}'"
-      expected_contains: "1"
+      expected_equals: "1"
     points: 10
 
   - id: "cmd-03"
@@ -263,6 +273,8 @@ command_practice:
     command_hint: "kubectl create cronjob minute-job --schedule='*/1 * * * *' --image=busybox -- sh -c 'echo Running at $(date)'"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      require_hint_command: true
       command: "kubectl get cronjob minute-job"
       expected_contains: "minute-job"
     points: 10
@@ -308,9 +320,9 @@ scenarios:
     hint_penalty: 5
 
   - id: "scenario-02"
-    title: "CronJob Not Running"
+    title: "Resume a Suspended CronJob"
     description: |
-      A CronJob was created but no Jobs are being created:
+      A CronJob was created but is suspended, so it will not schedule new Jobs:
 
       ```
       $ kubectl get cronjobs
@@ -318,7 +330,8 @@ scenarios:
       backup-job     * * * * *   True      0        <none>
       ```
 
-      Your mission: Make the CronJob run!
+      Your mission: Remove the suspension and verify its schedule is enabled.
+      The next Job appears at a future scheduled time.
     manifest: |
       apiVersion: batch/v1
       kind: CronJob
@@ -428,3 +441,18 @@ quiz:
       correct: true
       explanation: "Each scheduled run creates a new Job, which creates pod(s)."
       points: 5
+
+    - type: multiple_choice
+      question: 'A CronJob uses concurrencyPolicy: Forbid. One run lasts longer than the schedule interval.
+        What happens at the next scheduled time?'
+      options:
+      - The overlapping run is skipped while the prior Job remains active
+      - The prior Job is always deleted
+      - Both Jobs run concurrently
+      - The CronJob becomes a Deployment
+      correct: 0
+      retry_hint: Forbid prevents overlap without replacing a running Job.
+      explanation: Forbid skips a scheduled run when the previous Job is still active. Review run duration
+        and schedule if skips are undesirable.
+      points: 5
+      difficulty: transfer

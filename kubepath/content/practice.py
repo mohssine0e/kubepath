@@ -2,10 +2,11 @@
 
 import copy
 import shlex
+import time
 from pathlib import Path
 from typing import Any
 
-from kubepath.k8s.validator import ValidationResult, validate_output
+from kubepath.k8s.validator import ValidationResult, validate_output, validate_from_spec, has_shell_operator
 
 
 HELM_CHART = Path(__file__).resolve().parents[1] / "data" / "fixtures" / "helm-nginx"
@@ -39,18 +40,43 @@ def grade_practice_attempt(
         return result
 
     validation = practice.get("validation", {})
+    if validation.get("require_hint_command") and command.strip() != practice.get("command_hint", "").strip():
+        return ValidationResult(False, "Run the command shown for this exercise")
     required = validation.get("required_command_prefix")
     if required:
+        first_line = command.splitlines()[0] if command else ""
+        has_heredoc = bool(validation.get("allow_heredoc") and len(command.splitlines()) > 2)
+        if has_heredoc:
+            marker = first_line.rsplit("<<", 1)[-1].strip().strip("'\"")
+            if not marker or command.splitlines()[-1] != marker:
+                return ValidationResult(False, "Finish the YAML input with its closing marker")
         try:
-            actual_parts = shlex.split(command)
+            actual_parts = shlex.split(first_line if has_heredoc else command)
             required_parts = shlex.split(required)
         except ValueError:
             return ValidationResult(False, "Command has invalid quoting")
+        checked_line = first_line if has_heredoc else command
+        if has_heredoc:
+            checked_line = first_line.split("<<", 1)[0]
         if (not required_parts or actual_parts[:len(required_parts)] != required_parts
-                or any(operator in command for operator in ("&&", "||", ";", "|", "`", "$(", "\n", ">", "<"))):
+                or (validation.get("required_extra_argument") and (
+                    len(actual_parts) <= len(required_parts)
+                    or actual_parts[len(required_parts)].startswith("<")))
+                or has_shell_operator(checked_line)):
             return ValidationResult(False, f"Run the requested command: {required}")
 
-    output = result.output
+    if validation.get("check_cluster_state") or validation.get("type") in {"resource_state", "resource_absent"}:
+        checked = validate_from_spec(validation)
+        if validation.get("type") == "resource_state":
+            deadline = time.monotonic() + min(validation.get("timeout", 30), 60)
+            while not checked.success and time.monotonic() < deadline:
+                time.sleep(2)
+                checked = validate_from_spec(validation)
+        if not checked.success:
+            return checked
+        output = checked.output
+    else:
+        output = result.output
     expected = validation.get("expected_contains")
     if not validate_output(output, expected):
         return ValidationResult(False, f"Output does not contain '{expected}'", output)

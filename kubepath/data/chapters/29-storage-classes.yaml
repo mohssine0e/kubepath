@@ -3,6 +3,11 @@ chapter:
   title: "Storage Classes"
   description: "Enable dynamic provisioning of persistent volumes"
 
+chapter_summary:
+  - StorageClasses describe provisioning and binding behavior for PVCs.
+  - WaitForFirstConsumer delays binding until a consuming Pod can be placed.
+  - Know the cluster's default class and use an explicit class choice when needed.
+
 concepts:
   - title: "What are Storage Classes?"
     content: |
@@ -233,8 +238,9 @@ command_practice:
     command_hint: "kubectl get storageclass"
     validation:
       type: "command_output"
-      command: "kubectl get storageclass 2>/dev/null || echo 'No resources found'"
-      expected_contains: ""
+      required_command_prefix: "kubectl get storageclass"
+      command: "kubectl get storageclass"
+      expected_nonempty: true
     points: 10
 
   - id: "cmd-02"
@@ -245,19 +251,23 @@ command_practice:
       **Why this matters:** This is the modern way to request storage.
 
       Create a PVC (uses default StorageClass if available):
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: dynamic-pvc
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 1Gi
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: dynamic-pvc
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get pvc dynamic-pvc"
       expected_contains: "dynamic-pvc"
@@ -275,6 +285,7 @@ EOF"
     command_hint: "kubectl describe pvc dynamic-pvc"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl describe pvc dynamic-pvc"
       command: "kubectl describe pvc dynamic-pvc"
       expected_contains: "StorageClass"
     points: 10
@@ -462,3 +473,18 @@ quiz:
       correct: true
       explanation: "Kubernetes permits multiple defaults and chooses the most recently created one for a new PVC without an explicit class. Administrators should usually keep one clear default."
       points: 5
+
+    - type: multiple_choice
+      question: A PVC uses a StorageClass with WaitForFirstConsumer and stays Pending before any Pod uses
+        it. What should you try next?
+      options:
+      - Create a Pod that consumes the PVC and inspect scheduling
+      - Delete the StorageClass immediately
+      - Force the PVC into Bound status by editing status
+      - Change the Pod's image tag only
+      correct: 0
+      retry_hint: Binding is intentionally delayed until placement is known.
+      explanation: WaitForFirstConsumer delays binding or provisioning until a consuming Pod can be scheduled,
+        so inspect that Pod's placement and storage events.
+      points: 5
+      difficulty: transfer

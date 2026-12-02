@@ -163,8 +163,8 @@ class TestShowSetupGuide:
         result = output.getvalue()
         assert "not detected" in result.lower()
 
-    def test_shows_requires_minikube_message(self):
-        """Test shows that kubepath requires minikube."""
+    def test_shows_minikube_as_one_local_option(self):
+        """A learner with another reachable cluster should not be told to switch."""
         console, output = make_test_console()
         os_info = OSInfo(system="Darwin", name="macos")
 
@@ -172,7 +172,8 @@ class TestShowSetupGuide:
             show_setup_guide(os_info)
 
         result = output.getvalue()
-        assert "requires minikube" in result.lower()
+        assert "one local option" in result.lower()
+        assert "kind" in result.lower()
 
     def test_shows_prerequisites(self):
         """Test shows prerequisites section."""
@@ -250,7 +251,7 @@ class TestShowKubectlInstall:
 
 
 class TestShowMinikubeRequiredWarning:
-    """Tests for show_minikube_required_warning function."""
+    """Tests for the compatibility notice for other providers."""
 
     def test_shows_warning_for_docker_desktop(self):
         """Test shows warning for docker-desktop provider."""
@@ -260,7 +261,7 @@ class TestShowMinikubeRequiredWarning:
             show_minikube_required_warning("docker-desktop")
 
         result = output.getvalue()
-        assert "non-minikube" in result.lower()
+        assert "core labs can use this cluster" in result.lower()
         assert "docker-desktop" in result.lower()
 
     def test_shows_warning_for_kind(self):
@@ -272,25 +273,25 @@ class TestShowMinikubeRequiredWarning:
 
         result = output.getvalue()
         assert "kind" in result.lower()
-        assert "minikube" in result.lower()
+        assert "core labs" in result.lower()
 
-    def test_shows_switch_instructions(self):
-        """Test shows instructions to switch to minikube."""
+    def test_does_not_require_switching(self):
+        """The notice does not direct a learner to replace a working context."""
         console, output = make_test_console()
 
         with patch("kubepath.k8s.setup_guide.get_console", return_value=console):
             show_minikube_required_warning("k3s")
 
         result = output.getvalue()
-        assert "minikube start" in result
-        assert "kubectl config use-context minikube" in result
+        assert "minikube start" not in result
+        assert "kubectl config use-context minikube" not in result
 
-    def test_shows_designed_for_minikube(self):
-        """Test shows that kubepath is designed for minikube."""
+    def test_mentions_optional_addons(self):
+        """The notice identifies the remaining cluster-specific limits."""
         console, output = make_test_console()
 
         with patch("kubepath.k8s.setup_guide.get_console", return_value=console):
             show_minikube_required_warning("gke")
 
         result = output.getvalue()
-        assert "designed for minikube" in result.lower()
+        assert "optional labs" in result.lower()

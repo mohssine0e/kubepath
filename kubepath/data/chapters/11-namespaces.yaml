@@ -3,6 +3,11 @@ chapter:
   title: "Namespaces"
   description: "Organize and isolate resources in your cluster"
 
+chapter_summary:
+  - Namespaces scope names and organize resources within a cluster.
+  - Use explicit namespace flags when the same resource name exists in several namespaces.
+  - Cross-namespace Service access needs a qualified DNS name and a healthy backend.
+
 concepts:
   - title: "What are Namespaces?"
     content: |
@@ -191,6 +196,8 @@ command_practice:
     command_hint: "kubectl create namespace practice"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl create namespace practice"
       command: "kubectl get namespace practice"
       expected_contains: "Active"
     points: 10
@@ -214,6 +221,7 @@ command_practice:
     command_hint: "kubectl run ns-pod --image=nginx -n practice"
     validation:
       type: "resource_state"
+      required_command_prefix: "kubectl run ns-pod --image=nginx -n practice"
       resource: "pod/ns-pod"
       namespace: "practice"
       state: "Running"
@@ -239,6 +247,7 @@ command_practice:
     command_hint: "kubectl get pods -A"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get pods -A"
       command: "kubectl get pods -A"
       expected_contains: "practice"
     points: 10
@@ -277,9 +286,14 @@ scenarios:
       - "Try listing all pods across all namespaces: kubectl get pods -A"
       - "The pod is in the 'backend' namespace. Use: kubectl get pod api-server -n backend"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pod api-server -n backend"
-      expected_contains: "Running"
+      type: "any_of"
+      checks:
+        - type: "history_output"
+          command_prefix: "kubectl get pods -A"
+          expected_contains: "api-server"
+        - type: "history_output"
+          command_prefix: "kubectl get pod api-server -n backend"
+          expected_contains: "api-server"
     points: 25
     hint_penalty: 5
 
@@ -409,3 +423,17 @@ quiz:
       hint: "Use -n to specify namespace"
       explanation: "`kubectl get pods -n development` lists pods in that namespace."
       points: 10
+
+    - type: multiple_choice
+      question: Two namespaces each contain a Pod named api. kubectl logs api shows the wrong workload. What
+        should you add?
+      options:
+      - A node selector
+      - The target namespace with -n
+      - A volume mount
+      - A new ServiceAccount
+      correct: 1
+      retry_hint: Names are scoped by namespace.
+      explanation: Use kubectl logs api -n TARGET to identify the Pod in the intended namespace.
+      points: 5
+      difficulty: transfer

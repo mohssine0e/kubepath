@@ -187,7 +187,7 @@ def _validate_command_practice(practices: Any, filepath: Path) -> None:
                 f"Chapter file {filepath}: command_practice[{i}].validation missing required field 'type'"
             )
 
-        valid_types = ["command_output", "resource_exists", "resource_state", "resource_state_stable"]
+        valid_types = ["command_output", "resource_exists", "resource_absent", "resource_state", "resource_state_stable", "all_of"]
         if validation["type"] not in valid_types:
             raise ChapterValidationError(
                 f"Chapter file {filepath}: command_practice[{i}].validation.type must be one of {valid_types}"

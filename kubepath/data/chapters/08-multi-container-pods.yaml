@@ -3,6 +3,11 @@ chapter:
   title: "Multi-Container Pods"
   description: "Learn about sidecar patterns and init containers"
 
+chapter_summary:
+  - Init containers run in order and must finish before main containers start.
+  - Containers in one Pod share networking and can communicate through shared volumes.
+  - Specify the container with -c when inspecting logs in a multi-container Pod.
+
 concepts:
   - title: "Why Multiple Containers?"
     content: |
@@ -197,21 +202,25 @@ command_practice:
       before your app tries to use them.
 
       Create a YAML file with an init container, then apply it:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: v1
-kind: Pod
-metadata:
-  name: init-demo
-spec:
-  initContainers:
-  - name: init-wait
-    image: busybox
-    command: ['sh', '-c', 'echo Initializing... && sleep 5 && echo Done!']
-  containers:
-  - name: app
-    image: nginx
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: init-demo
+      spec:
+        initContainers:
+        - name: init-wait
+          image: busybox
+          command: ['sh', '-c', 'echo Initializing... && sleep 5 && echo Done!']
+        containers:
+        - name: app
+          image: nginx
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "resource_state"
       resource: "pod/init-demo"
       state: "Running"
@@ -236,6 +245,7 @@ EOF"
     command_hint: "kubectl logs init-demo -c init-wait"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl logs init-demo -c init-wait"
       command: "kubectl logs init-demo -c init-wait"
       expected_contains: "Done"
     points: 10
@@ -248,29 +258,33 @@ EOF"
       **Why this matters:** This is the foundation for sidecar patterns.
 
       Create a pod with main app and sidecar:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: v1
-kind: Pod
-metadata:
-  name: sidecar-demo
-spec:
-  containers:
-  - name: main
-    image: nginx
-    volumeMounts:
-    - name: shared
-      mountPath: /usr/share/nginx/html
-  - name: sidecar
-    image: busybox
-    command: ['sh', '-c', 'while true; do echo $(date) > /data/index.html; sleep 10; done']
-    volumeMounts:
-    - name: shared
-      mountPath: /data
-  volumes:
-  - name: shared
-    emptyDir: {}
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: sidecar-demo
+      spec:
+        containers:
+        - name: main
+          image: nginx
+          volumeMounts:
+          - name: shared
+            mountPath: /usr/share/nginx/html
+        - name: sidecar
+          image: busybox
+          command: ['sh', '-c', 'while true; do echo $(date) > /data/index.html; sleep 10; done']
+          volumeMounts:
+          - name: shared
+            mountPath: /data
+        volumes:
+        - name: shared
+          emptyDir: {}
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "resource_state"
       resource: "pod/sidecar-demo"
       state: "Running"
@@ -340,8 +354,8 @@ scenarios:
       - "Use the -c flag: `kubectl logs multi-logs -c sidecar`"
       - "To see all containers in the pod: `kubectl describe pod multi-logs`"
     solution_validation:
-      type: "command_output"
-      command: "kubectl logs multi-logs -c sidecar"
+      type: "history_output"
+      command_prefix: "kubectl logs multi-logs -c sidecar"
       expected_contains: "Sidecar"
     points: 25
     hint_penalty: 5
@@ -425,3 +439,18 @@ quiz:
       correct: 1
       explanation: "Init containers run sequentially in the order they're defined. Each must complete before the next starts."
       points: 5
+
+    - type: multiple_choice
+      question: A Pod's main container never starts because its init container waits forever for a missing
+        Service. What is the useful fix?
+      options:
+      - Add a liveness probe to the main container
+      - Repair the missing Service or the init container's dependency check
+      - Increase the main container's replica count
+      - Read only the main container's logs
+      correct: 1
+      retry_hint: The main container has not started yet.
+      explanation: Init containers must complete before the main containers start, so fix the dependency or
+        the init logic that blocks completion.
+      points: 5
+      difficulty: transfer

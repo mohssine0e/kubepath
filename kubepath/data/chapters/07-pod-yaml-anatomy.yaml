@@ -3,6 +3,11 @@ chapter:
   title: "Pod YAML Anatomy"
   description: "Understand every part of a Kubernetes YAML manifest"
 
+chapter_summary:
+  - Kubernetes manifests identify apiVersion, kind, metadata, and spec at the top level.
+  - Place desired container settings under spec, not under metadata or status.
+  - Use kubectl explain and kubectl get -o yaml to inspect fields and live objects.
+
 concepts:
   - title: "The Four Required Fields"
     content: |
@@ -202,6 +207,8 @@ command_practice:
     command_hint: "kubectl run yaml-test --image=nginx && sleep 5 && kubectl get pod yaml-test -o yaml"
     validation:
       type: "command_output"
+      require_hint_command: true
+      check_cluster_state: true
       command: "kubectl get pod yaml-test -o yaml"
       expected_contains: "apiVersion"
     points: 10
@@ -223,6 +230,7 @@ command_practice:
     command_hint: "kubectl api-resources | grep -i deployment"
     validation:
       type: "command_output"
+      require_hint_command: true
       command: "kubectl api-resources | grep -i deployment"
       expected_contains: "apps/v1"
     points: 10
@@ -249,6 +257,7 @@ command_practice:
     command_hint: "kubectl explain pod.spec.containers"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl explain pod.spec.containers"
       command: "kubectl explain pod.spec.containers"
       expected_contains: "FIELDS"
     points: 10
@@ -385,3 +394,17 @@ quiz:
       hint: "Use 'kubectl explain' with dot notation to drill down"
       explanation: "`kubectl explain pod.spec.containers` shows field documentation."
       points: 10
+
+    - type: multiple_choice
+      question: Kubernetes rejects a Pod manifest because containers is nested under metadata. Where should
+        containers be placed?
+      options:
+      - Under status
+      - Under spec
+      - Beside apiVersion at the top level
+      - Under metadata.labels
+      correct: 1
+      retry_hint: Separate the object identity from its desired workload.
+      explanation: A Pod's container list belongs in spec.containers; metadata holds identity and labels.
+      points: 5
+      difficulty: transfer

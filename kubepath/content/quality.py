@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import yaml
 
 from kubepath.content.loader import get_available_chapters, load_chapter
+from kubepath.k8s.validator import has_shell_operator
 from kubepath.quiz.engine import QuizEngine
 
 
@@ -35,10 +36,9 @@ def _check_validation(chapter: int, item: str, spec: dict) -> list[ContentIssue]
         return []
 
     issues = []
-    if not any(spec.get(key) for key in (
-        "expected_contains", "expected_equals", "expected_nonempty",
-        "expected_not_equals", "expected_min_int",
-    )):
+    if not ("expected_equals" in spec or any(spec.get(key) for key in (
+        "expected_contains", "expected_nonempty", "expected_not_equals", "expected_min_int",
+    ))):
         issues.append(ContentIssue(chapter, item, "command_output has no positive outcome check"))
     command = spec.get("command", "")
     try:
@@ -79,6 +79,12 @@ def _check_starter_manifest(chapter: int, item: str, manifest: str) -> list[Cont
             if resource.get("kind") in {"Deployment", "StatefulSet", "DaemonSet", "ReplicaSet"}:
                 if resource.get("apiVersion") != "apps/v1":
                     issues.append(ContentIssue(chapter, item, "workload starter uses an invalid API version"))
+                containers = resource.get("spec", {}).get("template", {}).get("spec", {}).get("containers", [])
+                if not containers or any(
+                    not isinstance(container, dict) or not container.get("image")
+                    for container in containers
+                ):
+                    issues.append(ContentIssue(chapter, item, "workload starter has a container without an image"))
             if resource.get("kind") != "Pod":
                 continue
             if resource.get("apiVersion") != "v1":
@@ -91,6 +97,26 @@ def _check_starter_manifest(chapter: int, item: str, manifest: str) -> list[Cont
                 issues.append(ContentIssue(chapter, item, "Pod starter has a container without an image"))
     except yaml.YAMLError:
         issues.append(ContentIssue(chapter, item, "scenario manifest is invalid YAML"))
+    return issues
+
+
+def _check_practice(chapter: int, item: str, practice: dict) -> list[ContentIssue]:
+    spec = practice.get("validation", {})
+    issues = []
+    if not spec.get("required_command_prefix") and not spec.get("require_hint_command"):
+        issues.append(ContentIssue(chapter, item, "practice needs a learner command check"))
+    hint = practice.get("command_hint", "")
+    if spec.get("required_command_prefix") and not spec.get("allow_heredoc"):
+        # Placeholders are instructional and must be filled in by the learner.
+        if not ("<" in hint and ">" in hint) and has_shell_operator(hint):
+            issues.append(ContentIssue(chapter, item, "displayed command is rejected by its command gate"))
+    if spec.get("allow_heredoc"):
+        if not spec.get("required_command_prefix") or "<<" not in hint or not hint.rstrip().endswith("EOF"):
+            issues.append(ContentIssue(chapter, item, "heredoc practice needs a command check and closing EOF"))
+    if spec.get("type") == "resource_absent" and not spec.get("resource"):
+        issues.append(ContentIssue(chapter, item, "resource_absent needs a resource"))
+    if spec.get("check_cluster_state"):
+        issues.extend(_check_validation(chapter, item, spec))
     return issues
 
 
@@ -108,6 +134,8 @@ def audit_content() -> list[ContentIssue]:
                 if not identifier or identifier in seen:
                     issues.append(ContentIssue(number, section, "missing or duplicate item id"))
                 seen.add(identifier)
+                if section == "command_practice":
+                    issues.extend(_check_practice(number, identifier, item))
                 if section == "scenarios":
                     issues.extend(_check_validation(number, identifier, item.get("solution_validation", {})))
                     issues.extend(_check_starter_manifest(number, identifier, item.get("manifest", "")))
@@ -118,7 +146,26 @@ def audit_content() -> list[ContentIssue]:
                         if not resource.get("kind") or not resource.get("name"):
                             issues.append(ContentIssue(number, identifier, "cleanup resource needs kind and name"))
         engine = QuizEngine(number, chapter.get("quiz", {}))
-        for index, question in enumerate(chapter.get("quiz", {}).get("questions", []), 1):
+        questions = chapter.get("quiz", {}).get("questions", [])
+        if questions and questions[-1].get("difficulty") != "transfer":
+            issues.append(ContentIssue(number, "quiz", "quiz needs a final transfer question"))
+        for index, question in enumerate(questions, 1):
+            difficulty = question.get("difficulty")
+            if difficulty not in {None, "foundation", "application", "transfer"}:
+                issues.append(ContentIssue(number, f"quiz-{index}", "unknown difficulty label"))
+            if difficulty == "transfer" and not question.get("retry_hint"):
+                issues.append(ContentIssue(number, f"quiz-{index}", "transfer question needs a retry hint"))
+            authored_concept = question.get("review_concept")
+            if authored_concept is not None and (
+                type(authored_concept) is not int
+                or not 1 <= authored_concept <= len(chapter.get("concepts", []))
+            ):
+                issues.append(ContentIssue(number, f"quiz-{index}", "review_concept must name an existing concept number"))
+            authored_scenario = question.get("review_scenario")
+            if authored_scenario is not None and authored_scenario not in {
+                item.get("id") for item in chapter.get("scenarios", [])
+            }:
+                issues.append(ContentIssue(number, f"quiz-{index}", "review_scenario must name an existing scenario ID"))
             if question.get("type") == "command_challenge":
                 alternatives = question.get("alternatives", [])
                 if not alternatives or any(

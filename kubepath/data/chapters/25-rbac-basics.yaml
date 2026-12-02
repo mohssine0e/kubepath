@@ -3,6 +3,11 @@ chapter:
   title: "RBAC Basics"
   description: "Control who can do what in your Kubernetes cluster"
 
+chapter_summary:
+  - Roles are namespaced; ClusterRoles define rules that may be bound at different scopes.
+  - RoleBindings grant permissions in one namespace to named subjects.
+  - Use kubectl auth can-i to verify the exact verb, resource, identity, and scope.
+
 concepts:
   - title: "What is RBAC?"
     content: |
@@ -226,6 +231,8 @@ command_practice:
     command_hint: "kubectl create role pod-reader --verb=get,list,watch --resource=pods"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl create role pod-reader --verb=get,list,watch --resource=pods"
       command: "kubectl get role pod-reader"
       expected_contains: "pod-reader"
     points: 10
@@ -241,6 +248,8 @@ command_practice:
     command_hint: "kubectl create rolebinding pod-reader-binding --role=pod-reader --serviceaccount=default:default"
     validation:
       type: "command_output"
+      check_cluster_state: true
+      required_command_prefix: "kubectl create rolebinding pod-reader-binding --role=pod-reader --serviceaccount=default:default"
       command: "kubectl get rolebinding pod-reader-binding"
       expected_contains: "pod-reader-binding"
     points: 10
@@ -256,22 +265,24 @@ command_practice:
     command_hint: "kubectl auth can-i list pods --as=system:serviceaccount:default:default"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl auth can-i list pods --as=system:serviceaccount:default:default"
       command: "kubectl auth can-i list pods --as=system:serviceaccount:default:default"
       expected_contains: "yes"
     points: 10
 
 scenarios:
   - id: "scenario-01"
-    title: "Permission Denied"
+    title: "Grant Pod List Permission"
     description: |
-      A pod is getting "forbidden" errors when trying to list pods:
+      A ServiceAccount gets "forbidden" when trying to list Pods:
 
       ```
       Error: pods is forbidden: User "system:serviceaccount:default:app-sa"
       cannot list resource "pods" in API group "" in namespace "default"
       ```
 
-      Your mission: Grant the ServiceAccount permission to list pods!
+      Your mission: Grant app-sa only the permission to list Pods in this
+      namespace. Verify it with kubectl auth can-i using impersonation.
     manifest: |
       apiVersion: v1
       kind: ServiceAccount
@@ -285,8 +296,8 @@ scenarios:
       spec:
         serviceAccountName: app-sa
         containers:
-        - name: kubectl
-          image: bitnami/kubectl
+        - name: app
+          image: busybox
           command: ["sleep", "3600"]
     hints:
       - "The ServiceAccount needs a Role with list pods permission"
@@ -295,7 +306,12 @@ scenarios:
     solution_validation:
       type: "command_output"
       command: "kubectl auth can-i list pods --as=system:serviceaccount:default:app-sa"
-      expected_contains: "yes"
+      expected_equals: "yes"
+    cleanup_resources:
+      - kind: RoleBinding
+        name: pod-lister-binding
+      - kind: Role
+        name: pod-lister
     points: 25
     hint_penalty: 5
 
@@ -430,3 +446,18 @@ quiz:
       hint: "Use kubectl create role with --verb and --resource"
       explanation: "`kubectl create role secret-reader --verb=get --resource=secrets`"
       points: 10
+
+    - type: multiple_choice
+      question: A ServiceAccount can list Pods in dev but gets Forbidden in prod. It has a RoleBinding only
+        in dev. What should you add?
+      options:
+      - A suitable RoleBinding in prod for that ServiceAccount
+      - A new Pod label in dev
+      - A ClusterRoleBinding granting all verbs cluster-wide
+      - A larger CPU limit
+      correct: 0
+      retry_hint: A RoleBinding grants permissions in its own namespace.
+      explanation: Grant the needed permission in prod with a Role and RoleBinding there, keeping the scope
+        narrow.
+      points: 5
+      difficulty: transfer

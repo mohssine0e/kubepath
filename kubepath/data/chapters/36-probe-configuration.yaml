@@ -3,6 +3,11 @@ chapter:
   title: "Probe Configuration"
   description: "Configure HTTP, TCP, and exec probes with proper timing"
 
+chapter_summary:
+  - HTTP, TCP, and exec probes measure health through different mechanisms.
+  - Timeouts, periods, and thresholds determine how quickly transient failures change status.
+  - Tune probes using observed healthy behavior while retaining useful failure detection.
+
 concepts:
   - title: "Probe Types"
     content: |
@@ -266,22 +271,26 @@ command_practice:
       **Why this matters:** Databases and caches need TCP probes.
 
       Create a pod with TCP liveness probe:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: v1
-kind: Pod
-metadata:
-  name: tcp-probe-pod
-spec:
-  containers:
-  - name: redis
-    image: redis
-    livenessProbe:
-      tcpSocket:
-        port: 6379
-      initialDelaySeconds: 10
-      periodSeconds: 5
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: tcp-probe-pod
+      spec:
+        containers:
+        - name: redis
+          image: redis
+          livenessProbe:
+            tcpSocket:
+              port: 6379
+            initialDelaySeconds: 10
+            periodSeconds: 5
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get pod tcp-probe-pod -o jsonpath='{.spec.containers[0].livenessProbe.tcpSocket.port}'"
       expected_contains: "6379"
@@ -295,25 +304,29 @@ EOF"
       **Why this matters:** Some applications need custom health checks.
 
       Create a pod with exec probe:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: v1
-kind: Pod
-metadata:
-  name: exec-probe-pod
-spec:
-  containers:
-  - name: app
-    image: busybox
-    command: ['sh', '-c', 'touch /tmp/healthy && sleep 3600']
-    livenessProbe:
-      exec:
-        command:
-        - cat
-        - /tmp/healthy
-      initialDelaySeconds: 5
-      periodSeconds: 5
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: exec-probe-pod
+      spec:
+        containers:
+        - name: app
+          image: busybox
+          command: ['sh', '-c', 'touch /tmp/healthy && sleep 3600']
+          livenessProbe:
+            exec:
+              command:
+              - cat
+              - /tmp/healthy
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      EOF
     validation:
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
       type: "command_output"
       command: "kubectl get pod exec-probe-pod -o jsonpath='{.spec.containers[0].livenessProbe.exec.command}'"
       expected_contains: "cat"
@@ -327,50 +340,58 @@ EOF"
       **Why this matters:** Production apps often need all three.
 
       Create a pod with all probes:
-    command_hint: "kubectl apply -f - <<EOF
-apiVersion: v1
-kind: Pod
-metadata:
-  name: full-probes-pod
-spec:
-  containers:
-  - name: app
-    image: nginx
-    startupProbe:
-      httpGet:
-        path: /
-        port: 80
-      failureThreshold: 10
-      periodSeconds: 5
-    livenessProbe:
-      httpGet:
-        path: /
-        port: 80
-      periodSeconds: 10
-    readinessProbe:
-      httpGet:
-        path: /
-        port: 80
-      periodSeconds: 5
-EOF"
+    command_hint: |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: full-probes-pod
+      spec:
+        containers:
+        - name: app
+          image: nginx
+          startupProbe:
+            httpGet:
+              path: /
+              port: 80
+            failureThreshold: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 5
+      EOF
     validation:
-      type: "command_output"
-      command: "kubectl get pod full-probes-pod -o yaml | grep -c 'Probe'"
-      expected_contains: ""
+      required_command_prefix: "kubectl apply -f -"
+      allow_heredoc: true
+      check_cluster_state: true
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pod full-probes-pod -o jsonpath='{.spec.containers[0].startupProbe.httpGet.path}'"
+          expected_equals: "/"
+        - type: "command_output"
+          command: "kubectl get pod full-probes-pod -o jsonpath='{.spec.containers[0].livenessProbe.httpGet.path}'"
+          expected_equals: "/"
+        - type: "command_output"
+          command: "kubectl get pod full-probes-pod -o jsonpath='{.spec.containers[0].readinessProbe.httpGet.path}'"
+          expected_equals: "/"
     points: 10
 
 scenarios:
   - id: "scenario-01"
     title: "Probe Times Out"
     description: |
-      A probe keeps timing out because the health endpoint is slow:
+      The container is healthy, but its exec liveness check takes three
+      seconds. The probe times out after one second and can trigger restarts.
 
-      ```
-      Warning  Unhealthy  Liveness probe failed: Get "http://..":
-      context deadline exceeded (Client.Timeout exceeded)
-      ```
-
-      Your mission: Fix the timeout configuration!
+      Your mission: Give the real check enough time while keeping it enabled.
     manifest: |
       apiVersion: v1
       kind: Pod
@@ -379,11 +400,11 @@ scenarios:
       spec:
         containers:
         - name: app
-          image: nginx
+          image: busybox
+          command: ["sleep", "3600"]
           livenessProbe:
-            httpGet:
-              path: /
-              port: 80
+            exec:
+              command: ["sh", "-c", "sleep 3; exit 0"]
             timeoutSeconds: 1
             periodSeconds: 5
     hints:
@@ -391,9 +412,17 @@ scenarios:
       - "Increase timeoutSeconds to give the health check more time"
       - "Set timeoutSeconds to 5 or more"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pod slow-health -o jsonpath='{.spec.containers[0].livenessProbe.timeoutSeconds}'"
-      expected_min_int: 5
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pod slow-health -o jsonpath='{.spec.containers[0].livenessProbe.exec.command[2]}'"
+          expected_equals: "sleep 3; exit 0"
+        - type: "command_output"
+          command: "kubectl get pod slow-health -o jsonpath='{.spec.containers[0].livenessProbe.timeoutSeconds}'"
+          expected_min_int: 5
+        - type: "command_output"
+          command: "kubectl get pod slow-health -o jsonpath='{.status.containerStatuses[0].ready}'"
+          expected_equals: "true"
     points: 25
     hint_penalty: 5
 
@@ -429,9 +458,14 @@ scenarios:
       - "Use TCP probe for database port checks"
       - "Change httpGet to tcpSocket with port 5432"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pod wrong-probe-type -o jsonpath='{.spec.containers[0].livenessProbe.tcpSocket.port}'"
-      expected_contains: "5432"
+      type: "all_of"
+      checks:
+        - type: "command_output"
+          command: "kubectl get pod wrong-probe-type -o jsonpath='{.spec.containers[0].livenessProbe.tcpSocket.port}'"
+          expected_equals: "5432"
+        - type: "command_output"
+          command: "kubectl get pod wrong-probe-type -o jsonpath='{.status.containerStatuses[0].ready}'"
+          expected_equals: "true"
     points: 25
     hint_penalty: 5
 
@@ -519,3 +553,18 @@ quiz:
       correct: 1
       explanation: "Default failureThreshold is 3 consecutive failures."
       points: 5
+
+    - type: multiple_choice
+      question: An HTTP probe times out at one second while the healthy endpoint normally takes two seconds
+        under load. What should you tune after measuring it?
+      options:
+      - timeoutSeconds to a realistic value
+      - Only the Service selector
+      - runAsUser
+      - The Pod label key
+      correct: 0
+      retry_hint: The failure threshold is about response time, not the URL.
+      explanation: Increase timeoutSeconds based on observed healthy latency while keeping a useful failure
+        signal.
+      points: 5
+      difficulty: transfer

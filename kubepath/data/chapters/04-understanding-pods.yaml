@@ -3,6 +3,11 @@ chapter:
   title: "Understanding Pods"
   description: "Learn about pods - the smallest deployable unit in Kubernetes"
 
+chapter_summary:
+  - A Pod can contain several containers that share one network namespace and can share volumes.
+  - Pod phase alone may hide a failing container; inspect readiness, events, and logs.
+  - A bare Pod does not provide the replica management of a Deployment.
+
 concepts:
   - title: "What is a Pod?"
     content: |
@@ -196,6 +201,7 @@ command_practice:
     command_hint: "kubectl run my-nginx --image=nginx"
     validation:
       type: "resource_state"
+      required_command_prefix: "kubectl run my-nginx --image=nginx"
       resource: "pod/my-nginx"
       state: "Running"
       timeout: 60
@@ -227,6 +233,7 @@ command_practice:
     command_hint: "kubectl get pods"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get pods"
       command: "kubectl get pods"
       expected_contains: "my-nginx"
     points: 10
@@ -255,9 +262,9 @@ command_practice:
       Delete the nginx pod:
     command_hint: "kubectl delete pod my-nginx"
     validation:
-      type: "command_output"
-      command: "kubectl get pods"
-      expected_not_contains: "my-nginx"
+      type: "resource_absent"
+      required_command_prefix: "kubectl delete pod my-nginx"
+      resource: "pod/my-nginx"
     points: 10
 
 scenarios:
@@ -323,10 +330,15 @@ scenarios:
       - "Use `kubectl describe pod crash-pod` and check the 'Last State' section"
       - "The command is 'exit 1' which immediately exits with an error. Delete and recreate with a valid command: kubectl delete pod crash-pod && kubectl run crash-pod --image=busybox --command -- sleep 3600"
     solution_validation:
-      type: "resource_state"
-      resource: "pod/crash-pod"
-      state: "Running"
-      timeout: 60
+      type: "all_of"
+      checks:
+        - type: "resource_state"
+          resource: "pod/crash-pod"
+          state: "Running"
+          timeout: 60
+        - type: "command_output"
+          command: "kubectl get pod crash-pod -o jsonpath='{.status.containerStatuses[0].ready}'"
+          expected_equals: "true"
     points: 25
     hint_penalty: 5
 
@@ -409,3 +421,18 @@ quiz:
       correct: true
       explanation: "Yes! All containers in a Pod share one IP. They communicate via localhost."
       points: 5
+
+    - type: multiple_choice
+      question: A Pod's container keeps exiting because its startup command is invalid. A teammate deletes
+        the Pod, but the same error returns. What should they change?
+      options:
+      - The container command in the Pod definition, then recreate the Pod
+      - The Pod's label only
+      - The kubectl context only
+      - The number of cluster nodes
+      correct: 0
+      retry_hint: Find the setting that starts the failing process.
+      explanation: The same bad command is used each time the Pod is recreated. Correct the command in the
+        Pod definition and create a new Pod.
+      points: 5
+      difficulty: transfer

@@ -3,6 +3,11 @@ chapter:
   title: "Your First kubectl Commands"
   description: "Learn the kubectl command pattern and essential commands"
 
+chapter_summary:
+  - Use kubectl get for a quick view and kubectl describe for conditions and events.
+  - Check the current context and namespace before diagnosing a missing resource.
+  - Use -n for one namespace and -A to inspect resources across namespaces.
+
 concepts:
   - title: "The kubectl Pattern"
     content: |
@@ -136,6 +141,7 @@ command_practice:
     command_hint: "kubectl get namespaces"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get namespaces"
       command: "kubectl get namespaces"
       expected_contains: "default"
     points: 10
@@ -164,6 +170,7 @@ command_practice:
     command_hint: "kubectl get pods -n kube-system"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get pods -n kube-system"
       command: "kubectl get pods -n kube-system"
       expected_contains: "Running"
     points: 10
@@ -190,6 +197,7 @@ command_practice:
     command_hint: "kubectl get all"
     validation:
       type: "command_output"
+      required_command_prefix: "kubectl get all"
       command: "kubectl get all"
       expected_contains: "NAME"
     points: 10
@@ -222,9 +230,14 @@ scenarios:
       - "The pod might be in a different namespace. Try `kubectl get pods -A`"
       - "Once you find it, use `-n <namespace>` to interact with it"
     solution_validation:
-      type: "resource_exists"
-      resource: "pod/my-app"
-      namespace: "dev-team"
+      type: "any_of"
+      checks:
+        - type: "history_output"
+          command_prefix: "kubectl get pods -A"
+          expected_contains: "my-app"
+        - type: "history_output"
+          command_prefix: "kubectl get pod my-app -n dev-team"
+          expected_contains: "my-app"
     points: 25
     hint_penalty: 5
 
@@ -262,9 +275,14 @@ scenarios:
       - "'get pod' (singular) shows ONE pod. 'get pods' (plural) shows all pods"
       - "Both singular and plural work, but plural is more common: `kubectl get pods`"
     solution_validation:
-      type: "command_output"
-      command: "kubectl get pods"
-      expected_contains: "web-1"
+      type: "all_of"
+      checks:
+        - type: "history_output"
+          command_prefix: "kubectl get pods"
+          expected_contains: "web-1"
+        - type: "history_output"
+          command_prefix: "kubectl get pods"
+          expected_contains: "web-2"
     points: 25
     hint_penalty: 5
 
@@ -281,6 +299,7 @@ quiz:
       hint: "Namespaces is the NOUN. What's the VERB for listing?"
       explanation: "Use `kubectl get namespaces` or the short form `kubectl get ns`"
       points: 10
+      retry_hint: "Use the verb for reading resources, then name the resource type you want to list."
 
     - type: "multiple_choice"
       question: "What does the 'get' verb do in kubectl?"
@@ -292,12 +311,14 @@ quiz:
       correct: 1
       explanation: "'get' lists resources in a table format. Use 'describe' for details about one resource."
       points: 5
+      retry_hint: "Compare a short resource table with a detailed description of one resource."
 
     - type: "true_false"
       question: "The flag '-n' is used to specify a namespace."
       correct: true
       explanation: "-n is short for --namespace. Example: `kubectl get pods -n production`"
       points: 5
+      retry_hint: "Think about the flag that changes the namespace for a kubectl request."
 
     - type: "multiple_choice"
       question: "What is the default namespace called?"
@@ -309,6 +330,7 @@ quiz:
       correct: 2
       explanation: "The default namespace is literally named 'default'. Resources go here if you don't specify a namespace."
       points: 5
+      retry_hint: "This is the namespace used when no other namespace is specified."
 
     - type: "command_challenge"
       question: "Write the command to see pods in the kube-system namespace"
@@ -320,6 +342,7 @@ quiz:
       hint: "You need the -n flag to specify the namespace"
       explanation: "Use `-n kube-system` to look in the kube-system namespace."
       points: 10
+      retry_hint: "Name both the Pod resource and the target namespace in your command."
 
     - type: "multiple_choice"
       question: "What does 'kubectl describe' show compared to 'kubectl get'?"
@@ -331,6 +354,7 @@ quiz:
       correct: 2
       explanation: "'get' lists many resources briefly. 'describe' gives complete details about one specific resource."
       points: 5
+      retry_hint: "Ask whether the command returns a list or detailed events and conditions."
 
     - type: "multiple_choice"
       question: "How do you see pods in ALL namespaces at once?"
@@ -342,3 +366,30 @@ quiz:
       correct: 2
       explanation: "The -A flag (short for --all-namespaces) shows resources across all namespaces."
       points: 5
+      retry_hint: "A single namespace flag is too narrow; look for the flag that includes every namespace."
+
+    - type: "multiple_choice"
+      difficulty: "transfer"
+      question: "kubectl get pod web says NotFound, but kubectl get pods -A shows web in staging. What is the most likely explanation?"
+      options:
+        - "The Pod is in another namespace, so the first command searched the wrong scope"
+        - "The API Server cannot list Pods in any namespace"
+        - "The Pod must be a Deployment rather than a Pod"
+        - "kubectl get pods -A creates a temporary copy"
+      correct: 0
+      explanation: "Without -n, kubectl looks in the current namespace. The -A listing reveals the Pod in staging."
+      retry_hint: "Compare the scope of the first command with the scope of -A."
+      points: 10
+
+    - type: "command_challenge"
+      difficulty: "transfer"
+      question: "Write one command to inspect detailed events for Pod web in namespace staging"
+      expected_contains: "kubectl describe pod web -n staging"
+      alternatives:
+        - "kubectl describe pod web -n staging"
+        - "kubectl describe pods web --namespace=staging"
+        - "kubectl -n staging describe pod web"
+      hint: "You need the detailed view and the correct namespace."
+      explanation: "kubectl describe pod web -n staging shows the Pod's conditions and events in staging."
+      retry_hint: "Combine the detail verb, Pod name, and namespace flag."
+      points: 10

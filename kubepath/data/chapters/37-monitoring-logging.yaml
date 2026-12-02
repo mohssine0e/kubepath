@@ -3,6 +3,11 @@ chapter:
   title: "Monitoring & Logging"
   description: "Monitor resource usage and access container logs"
 
+chapter_summary:
+  - Applications should expose useful stdout and stderr logs for kubectl logs.
+  - kubectl describe includes resource conditions and events for diagnosis.
+  - kubectl top needs a working metrics pipeline; logs are not a substitute for usage metrics.
+
 concepts:
   - title: "Container Logging"
     content: |
@@ -243,11 +248,13 @@ command_practice:
       **Why this matters:** Logs are your first debugging tool.
 
       Create a pod and view its logs:
-    command_hint: "kubectl run log-pod --image=nginx && sleep 5 && kubectl logs log-pod"
+    command_hint: "kubectl run log-pod --image=busybox --restart=Never -- sh -c 'echo Started; sleep 3600'"
     validation:
       type: "command_output"
-      command: "kubectl logs log-pod 2>/dev/null || echo 'logs retrieved'"
-      expected_contains: ""
+      required_command_prefix: "kubectl run log-pod --image=busybox --restart=Never -- sh -c 'echo Started; sleep 3600'"
+      check_cluster_state: true
+      command: "kubectl get pod log-pod -o jsonpath='{.spec.containers[0].image}'"
+      expected_contains: "busybox"
     points: 10
 
   - id: "cmd-02"
@@ -257,27 +264,32 @@ command_practice:
 
       **Why this matters:** Watch live application output.
 
-      Follow logs (Ctrl+C to stop):
-    command_hint: "kubectl logs log-pod -f"
+      Read the latest log lines:
+    command_hint: "kubectl logs log-pod --tail=10"
     validation:
       type: "command_output"
-      command: "kubectl get pod log-pod"
-      expected_contains: "Running"
+      required_command_prefix: "kubectl logs log-pod --tail=10"
+      command: "kubectl logs log-pod --tail=10"
+      expected_contains: "Started"
     points: 10
 
   - id: "cmd-03"
-    title: "Check Resource Usage"
+    title: "Inspect Pod Events"
     instructions: |
-      **What we're doing:** View CPU and memory usage of pods.
+      **What we're doing:** Inspect the Pod's configuration, status, and events.
 
-      **Why this matters:** Identify resource-hungry pods.
+      **Why this matters:** Events often explain scheduling and startup trouble.
 
-      View pod resource usage (requires metrics-server):
-    command_hint: "kubectl top pods 2>/dev/null || echo 'Metrics server not installed - that is OK'"
+      If your cluster provides a Metrics API, also try `kubectl top pods`
+      to inspect current CPU and memory usage.
+
+      Inspect the Pod:
+    command_hint: "kubectl describe pod log-pod"
     validation:
       type: "command_output"
-      command: "kubectl top pods 2>/dev/null || echo 'checked'"
-      expected_contains: ""
+      required_command_prefix: "kubectl describe pod log-pod"
+      command: "kubectl describe pod log-pod"
+      expected_contains: "Events:"
     points: 10
 
 scenarios:
@@ -426,3 +438,18 @@ quiz:
       correct: true
       explanation: "The Events section appears at the bottom of describe output."
       points: 5
+
+    - type: multiple_choice
+      question: kubectl top pods reports that the Metrics API is unavailable, while kubectl logs works. What
+        dependency should you check?
+      options:
+      - The cluster metrics pipeline, such as metrics-server
+      - The Pod's stdout logging format only
+      - The ServiceAccount name of every Pod
+      - The kubectl color theme
+      correct: 0
+      retry_hint: kubectl top and kubectl logs use different data sources.
+      explanation: kubectl top needs a working Metrics API. Check its provider rather than treating log output
+        as resource metrics.
+      points: 5
+      difficulty: transfer

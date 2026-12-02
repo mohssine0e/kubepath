@@ -1,14 +1,14 @@
 # Kubepath content audit
 
-Snapshot: 2026-12-01, after the first disposable-cluster trial. Read with [the improvement tracker](../KUBEPATH_IMPROVEMENT_PLAN.md). `python -m kubepath.content.quality --strict` reports zero static findings. A real disposable-cluster trial remains necessary before calling any other scenario verified.
+Snapshot: 2026-12-02, after the full disposable-cluster trial. Read with [the improvement tracker](../KUBEPATH_IMPROVEMENT_PLAN.md). `python -m kubepath.content.quality --strict` reports zero static findings. Cluster work used a separate Kind context, never the learner's `tp-k8s` cluster.
 
 ## Inventory
 
 - 38 chapters, 113 concepts, 113 command practices, 76 scenarios.
-- 64 scenarios have authored YAML starters; all 64 passed an API dry run on the disposable Kind cluster after the repairs below. The other 12 start without a YAML manifest, including investigation and Helm fixtures.
-- Original quizzes had 293 questions. Chapters 20 and 21 now have two additional transfer questions each, giving 297 total. Most chapters have eight questions; chapters 1–3 and some later chapters have six or seven.
-- Every command challenge has full alternative commands. The grader previously accepted a short `expected_contains` fragment for 56 items; it now checks whole commands. Equivalent answers absent from the alternatives still need a chapter-by-chapter review.
-- Every chapter has concept key points. Chapters 20 and 21 have authored summaries; other recaps currently select one key point per concept.
+- 64 scenarios have authored YAML starters. All 64 started and cleaned up on the disposable Kind cluster. The other 12 start without a YAML manifest, including investigations and Helm fixtures.
+- The course has 336 quiz questions. Every chapter has a final, tagged transfer question with a specific retry hint. These additions need a learner difficulty trial.
+- Every command challenge has full alternative commands. The grader rejects fragments when full alternatives exist. Equivalent answers absent from the alternatives still need a chapter-by-chapter review.
+- Every chapter now has an authored three-point recap. The 113 command-practice items require the taught command or its authored prefix; unrelated output cannot satisfy the command gate. Cluster state checks supplement output checks where authored.
 
 ## Scenario validation blockers
 
@@ -18,11 +18,13 @@ All 19 have static repairs. Endpoint checks require a real address; Chapters 26 
 
 The broader manifest scan also found three exercises outside that list: Chapter 6 `scenario-02` and Chapter 7 `scenario-01`/`scenario-02` used Pod starters that Kubernetes would reject before the learner could repair them. They now present the rejected manifest in the lesson and ask the learner to apply a corrected Pod. Static lint checks Pod API versions and container images so these defects do not return.
 
-On an isolated Kind cluster, chapters 12 `scenario-02`, 17 `scenario-01`, 20 `scenario-02`, 26 `scenario-01`, 29 `scenario-01`/`scenario-02`, 32 `scenario-01`/`scenario-02`, and 38 `scenario-01`/`scenario-02` each started, rejected the broken state, accepted the intended repair, and cleaned up. Chapter 17 required a successful full-name DNS lookup from the app Pod. Chapter 20 also rejected a ConfigMap-only change and passed after the Deployment restarted. Its first trial found an invalid `v1` Deployment starter; this is fixed, and lint now checks workload API versions. Chapter 29 exposed a cleanup ordering bug: the original code tried to delete a bound PV before its PVC. Cleanup now deletes claims first. Chapter 32 uses a smaller nginx image for the Helm rollout lab. This verifies 10 of 76 scenarios; it does not establish that the remaining 66 work.
+On isolated Kind clusters, all 76 scenarios passed starter, initial-state rejection, intended solution, and cleanup checks. This includes the original ten in chapters 12, 17, 20, 26, 29, 32, and 38; the 15 first repair trials; three delayed-state repairs; four no-manifest diagnostics in chapters 1–2; and the 44 remaining scenarios in later batches. All 64 YAML starters also passed a delayed broken-state sweep; the three false passes it found were repaired and retested. The final cleanup check found no lab resources left in the default namespace or PersistentVolumes. Chapter 17 required a successful full-name DNS lookup from the app Pod. Chapter 20 rejected a ConfigMap-only change and passed after the Deployment restarted. Chapter 29 exposed a PVC-before-PV cleanup correction. Chapter 32 uses a smaller nginx image for the Helm rollout lab.
+
+The later trials found and repaired further content defects: a private-registry lab that accepted a public image, a DNS lookup that returned NXDOMAIN with the short name in BusyBox, a rollback lab with no previous revision, a Service patch that left a stale selector key, an Ingress lab that required a minikube-specific controller, and weak checks that accepted a running Pod without its intended ConfigMap, Secret, or ServiceAccount wiring. Policy labs that validate configuration now say explicitly when live traffic enforcement needs a capable networking plugin.
 
 An invalid later document in a multi-resource starter can leave earlier resources behind when `kubectl apply` partially succeeds. Scenario deployment now checks manifests before applying, refuses an already existing starter, and cleans resources reported as newly created if the later apply fails. Most starters use a server dry run. Starters that create a Namespace or ServiceAccount alongside dependent resources use a client dry run because server dry run processes those documents independently. The sweep also found that Chapter 12's mismatched Deployment was rejected before the lesson could begin; it now asks the learner to apply a corrected Deployment. Chapter 17's namespace was declared after its resources and is now first.
 
-Chapter 32 command practice now uses the same bundled local chart. The three exercises inspect values, lint the chart, and render a value override. Each requires the taught Helm command and its expected output, so printing an answer with `echo` cannot pass. Other chapters still use legacy output-only practice grading and need review.
+Chapter 32 command practice uses the bundled local chart. Its three exercises inspect values, lint the chart, and render a value override. Across the course, command practice checks the submitted command before output, with independent cluster checks for exercises that require a created or changed resource. The Chapter 20 and 21 full journeys passed all four stages on isolated progress and Kind. Additional live practice trials covered Chapters 15, 17, 22, 30, and 37. These trials repaired an unbounded Job watch, DNS shortcuts that failed in BusyBox, and graded metrics commands on a cluster without a Metrics API. The remaining practice items still need complete chapter-by-chapter learner trials.
 
 | Chapter | Scenario | Original defect | Draft repair |
 |---|---|---|---|
@@ -50,7 +52,6 @@ Chapter 20 `scenario-02` is the first repaired example: a Deployment-based task 
 
 ## Next content pass
 
-1. Verify the remaining repaired scenarios with starter, wrong, solution, and cleanup checks on a disposable cluster; keep scenario IDs stable.
-2. Audit the remaining 57 scenario outcomes for false passes, hidden prerequisites and cleanup behavior.
-3. Map each question to a written chapter objective. Add transfer items only where they test a new decision or diagnosis.
-4. Test the chapter 20 and 21 learner journeys, including intentional wrong answers and an interrupted quiz.
+1. Map each question to a chapter objective and review the new transfer items with a learner. Revise questions that are too obvious, ambiguous, or unrelated to the lesson.
+2. Continue full practice journeys in the other chapters, especially commands that rely on an earlier exercise or an optional cluster add-on.
+3. Author more targeted retry hints for the older recall questions. The current fallback gives the question type and a related concept when one matches, while the new transfer items have authored hints.
