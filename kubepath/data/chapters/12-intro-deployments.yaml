@@ -201,12 +201,13 @@ command_practice:
       kubectl create deployment <name> --image=<image> --replicas=<n>
       ```
 
-      Create a deployment with 3 replicas:
-    command_hint: "kubectl create deployment web --image=nginx --replicas=3"
+      Create a deployment with 3 replicas, then wait for the rollout:
+    command_hint: "kubectl create deployment web --image=nginx --replicas=3 && kubectl rollout status deployment/web --timeout=90s"
     validation:
       type: "command_output"
       check_cluster_state: true
-      required_command_prefix: "kubectl create deployment web --image=nginx --replicas=3"
+      require_hint_command: true
+      timeout: 120
       command: "kubectl get deployment web"
       expected_contains: "3/3"
     points: 10

@@ -244,11 +244,12 @@ command_practice:
 
       **Why this matters:** Confirms the security settings are applied.
 
-      Check who the container is running as:
-    command_hint: "kubectl exec nonroot-pod -- id"
+      Wait for the Pod to start, then check who the container is running as:
+    command_hint: "kubectl wait --for=condition=Ready pod/nonroot-pod --timeout=90s && kubectl exec nonroot-pod -- id"
     validation:
       type: "command_output"
-      required_command_prefix: "kubectl exec nonroot-pod -- id"
+      require_hint_command: true
+      timeout: 120
       command: "kubectl exec nonroot-pod -- id"
       expected_contains: "uid=1000"
     points: 10

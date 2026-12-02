@@ -329,7 +329,7 @@ command_practice:
       type: "command_output"
       required_command_prefix: "kubectl get networkpolicies"
       command: "kubectl get networkpolicies"
-      expected_contains: "POLICY"
+      expected_contains: "allow-frontend-to-backend"
     points: 10
 
 scenarios:

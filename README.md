@@ -77,12 +77,18 @@ standalone scenario. `kubepath concept 20 1` reads one concept;
 `kubepath challenge 20 scenario-02` retries one scenario without changing
 chapter progress or awarding XP. Standalone scenarios use your selected cluster
 and clean up the resources they created when you leave.
+`kubepath module-challenge` lists six optional review circuits. Run one with
+`kubepath module-challenge 4` after its chapters; each circuit revisits three
+or four validated scenarios from different chapters in that module. You can
+stop between labs, and the circuit does not change chapter progress or XP.
 See [the improvement tracker](KUBEPATH_IMPROVEMENT_PLAN.md) for the content and
 reliability work still in progress.
 Course authors can run `python -m kubepath.content.quality --strict` for a
 read-only content report. All 76 scenarios passed start, wrong-state,
 solution, and cleanup trials on an isolated Kind cluster. Chapter 32
 uses a bundled local Helm chart and requires Helm for its two scenarios.
+All 113 command-practice hints and graders also passed in chapter order on a
+disposable Kind cluster after timing and output-format repairs.
 
 **Start without a cluster!** You can learn concepts and take quizzes immediately. Set up the hands-on environment when you're ready for practice.
 

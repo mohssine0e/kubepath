@@ -1,7 +1,11 @@
 """Integration tests for kubepath CLI commands."""
 
+import json
+import os
 import subprocess
 import sys
+
+from kubepath.content.loader import load_chapter
 
 
 class TestCLICommands:
@@ -42,6 +46,47 @@ class TestCLICommands:
         assert result.returncode == 0
         # Check for chapter content being displayed or theory mode skip messages
         assert "Kubernetes" in result.stdout or "Theory mode" in result.stdout
+
+    def test_theory_mode_finishes_without_cluster_setup(self, tmp_path):
+        """A learner without a cluster can still finish concepts and quiz."""
+        config_path = tmp_path / "config.json"
+        config_path.write_text(json.dumps({"hands_on_mode": False, "hands_on_configured": True}))
+        chapter = load_chapter(1)
+        answers = []
+        for question in chapter["quiz"]["questions"]:
+            if question["type"] == "multiple_choice":
+                answers.append(chr(ord("A") + question["correct"]))
+            elif question["type"] == "true_false":
+                answers.append("A" if question["correct"] else "B")
+            else:
+                answers.append(question["alternatives"][0])
+
+        responses = ["n"] * len(chapter["concepts"]) + ["", "", ""]
+        for answer in answers:
+            responses.extend((answer, ""))
+        responses.append("q")
+        env = os.environ.copy()
+        env.update({
+            "KUBEPATH_CONFIG_DIR": str(tmp_path),
+            "KUBEPATH_PROGRESS_DIR": str(tmp_path),
+            "KUBEPATH_NO_UPDATE": "1",
+            "KUBEPATH_PLAIN": "1",
+            "KUBEPATH_NO_CLEAR": "1",
+            "KUBECONFIG": str(tmp_path / "missing-kubeconfig"),
+        })
+        result = subprocess.run(
+            [sys.executable, "-m", "kubepath.cli", "start", "1"],
+            input="\n".join(responses) + "\n", capture_output=True, text=True,
+            env=env, timeout=90,
+        )
+        progress = json.loads((tmp_path / "progress.json").read_text())
+        outcomes = progress["chapters"]["1"]["section_outcomes"]
+        assert result.returncode == 0
+        assert "Install minikube" not in result.stdout
+        assert outcomes == {
+            "concepts": "passed", "practice": "skipped",
+            "scenarios": "skipped", "quiz": "passed",
+        }
 
     def test_kubepath_start_navigation(self):
         """Test navigating through concepts."""

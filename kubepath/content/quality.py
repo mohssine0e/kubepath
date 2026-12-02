@@ -5,7 +5,7 @@ import shlex
 from dataclasses import dataclass
 import yaml
 
-from kubepath.content.loader import get_available_chapters, load_chapter
+from kubepath.content.loader import get_available_chapters, load_chapter, load_modules
 from kubepath.k8s.validator import has_shell_operator
 from kubepath.quiz.engine import QuizEngine
 
@@ -172,6 +172,30 @@ def audit_content() -> list[ContentIssue]:
                     not engine._validate_command_challenge(question, answer) for answer in alternatives
                 ):
                     issues.append(ContentIssue(number, f"quiz-{index}", "command alternatives are missing or rejected"))
+    for module in load_modules():
+        module_id = module.get("id")
+        item = f"module-{module_id}"
+        circuit = module.get("review_scenarios", [])
+        if len(circuit) < 2:
+            issues.append(ContentIssue(0, item, "module review needs at least two scenarios"))
+        seen = set()
+        for reference in circuit:
+            if not isinstance(reference, list) or len(reference) != 2:
+                issues.append(ContentIssue(0, item, "review reference needs chapter and scenario ID"))
+                continue
+            chapter_number, scenario_id = reference
+            if not isinstance(chapter_number, int) or chapter_number not in module.get("chapters", []):
+                issues.append(ContentIssue(0, item, "review scenario chapter is outside the module"))
+                continue
+            if not isinstance(scenario_id, str):
+                issues.append(ContentIssue(0, item, "review scenario ID must be text"))
+                continue
+            key = (chapter_number, scenario_id)
+            if key in seen:
+                issues.append(ContentIssue(0, item, "duplicate review scenario"))
+            seen.add(key)
+            if scenario_id not in {scenario.get("id") for scenario in load_chapter(chapter_number).get("scenarios", [])}:
+                issues.append(ContentIssue(0, item, "review scenario ID does not exist"))
     return issues
 
 

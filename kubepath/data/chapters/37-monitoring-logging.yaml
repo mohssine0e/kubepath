@@ -264,11 +264,12 @@ command_practice:
 
       **Why this matters:** Watch live application output.
 
-      Read the latest log lines:
-    command_hint: "kubectl logs log-pod --tail=10"
+      Wait for the Pod, then read the latest log lines:
+    command_hint: "kubectl wait --for=condition=Ready pod/log-pod --timeout=90s && kubectl logs log-pod --tail=10"
     validation:
       type: "command_output"
-      required_command_prefix: "kubectl logs log-pod --tail=10"
+      require_hint_command: true
+      timeout: 120
       command: "kubectl logs log-pod --tail=10"
       expected_contains: "Started"
     points: 10

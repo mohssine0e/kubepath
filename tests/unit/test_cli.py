@@ -107,6 +107,24 @@ class TestCLIApp:
             engine.cleanup.assert_called_once()
             assert not (tmp_path / ".kubepath" / "progress.json").exists()
 
+    def test_module_challenge_catalog_is_read_only(self, tmp_path):
+        result = runner.invoke(app, ["module-challenge"])
+        assert result.exit_code == 0
+        assert "Kubernetes Foundations" in result.stdout
+        assert "Services and Networking" in result.stdout
+        assert not (tmp_path / ".kubepath" / "progress.json").exists()
+
+    def test_module_challenge_runs_curated_labs_and_stops_on_quit(self, tmp_path):
+        with patch("kubepath.cli._run_standalone_challenge", side_effect=[True, False]) as run_lab:
+            result = runner.invoke(app, ["module-challenge", "0"], input="\n")
+        assert result.exit_code == 0
+        assert run_lab.call_count == 2
+        run_lab.assert_any_call(3, "scenario-01")
+        run_lab.assert_any_call(10, "scenario-01")
+        assert "Review paused after" in result.stdout
+        assert "completed" in result.stdout
+        assert not (tmp_path / ".kubepath" / "progress.json").exists()
+
 
 class TestStartCommand:
     """Tests for the start command."""

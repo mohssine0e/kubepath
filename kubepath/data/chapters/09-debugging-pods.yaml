@@ -198,12 +198,13 @@ command_practice:
       - `-o wide` shows more details (node, IP)
       - `-w` watches for changes
 
-      Create a test pod and check its status:
-    command_hint: "kubectl run debug-test --image=nginx && kubectl get pods"
+      Create a test Pod, wait until it is ready, then check its status:
+    command_hint: "kubectl run debug-test --image=nginx && kubectl wait --for=condition=Ready pod/debug-test --timeout=90s && kubectl get pods"
     validation:
       type: "command_output"
       require_hint_command: true
       check_cluster_state: true
+      timeout: 120
       command: "kubectl get pods debug-test"
       expected_contains: "Running"
     points: 10

@@ -15,6 +15,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -86,6 +87,7 @@ class MockLearner:
     def __init__(self, chapter: int, timeout: int = 30):
         self.chapter = chapter
         self.timeout = timeout
+        self._data_dir = tempfile.TemporaryDirectory(prefix="kubepath-mock-learner-")
         self.issues: list[Issue] = []
         self.results: list[TestResult] = []
         self.child: pexpect.spawn | None = None
@@ -95,11 +97,15 @@ class MockLearner:
 
     def _check_k8s_available(self) -> bool:
         """Check if kubectl is available and cluster is running."""
+        kubeconfig = os.environ.get("KUBEPATH_TEST_KUBECONFIG")
+        if not kubeconfig:
+            return False
         try:
             result = subprocess.run(
                 ["kubectl", "cluster-info"],
                 capture_output=True,
                 timeout=5,
+                env={**os.environ, "KUBECONFIG": kubeconfig},
             )
             return result.returncode == 0
         except Exception:
@@ -108,7 +114,7 @@ class MockLearner:
     def load_chapter_content(self) -> bool:
         """Load chapter YAML to understand expected content."""
         # Find the chapter file
-        content_dir = Path(__file__).parent.parent.parent / "content" / "chapters"
+        content_dir = Path(__file__).parent.parent.parent / "kubepath" / "data" / "chapters"
         pattern = f"{self.chapter:02d}-*.yaml"
 
         matches = list(content_dir.glob(pattern))
@@ -144,6 +150,12 @@ class MockLearner:
         env = os.environ.copy()
         env["KUBEPATH_PLAIN"] = "1"
         env["KUBEPATH_NO_CLEAR"] = "1"
+        env["KUBEPATH_PROGRESS_DIR"] = self._data_dir.name
+        env["KUBEPATH_CONFIG_DIR"] = self._data_dir.name
+        env["KUBEPATH_NO_UPDATE"] = "1"
+        env["KUBECONFIG"] = os.environ.get(
+            "KUBEPATH_TEST_KUBECONFIG", str(Path(self._data_dir.name) / "missing-kubeconfig")
+        )
 
         try:
             self.child = pexpect.spawn(
@@ -895,6 +907,7 @@ class MockLearner:
                 self.child.close()
             except Exception:
                 pass
+        self._data_dir.cleanup()
 
     def run(self) -> str:
         """Run all tests and return report."""
@@ -904,10 +917,12 @@ class MockLearner:
 
         # Load chapter content
         if not self.load_chapter_content():
+            self.close()
             return "Error: Could not load chapter content"
 
         # Start kubepath
         if not self.start_kubepath():
+            self.close()
             return "Error: Could not start kubepath"
 
         try:
@@ -995,6 +1010,7 @@ class InteractiveSession:
     def __init__(self, chapter: int, timeout: int = 30):
         self.chapter = chapter
         self.timeout = timeout
+        self._data_dir = tempfile.TemporaryDirectory(prefix="kubepath-interactive-learner-")
         self.child: pexpect.spawn | None = None
         self._started = False
 
@@ -1011,6 +1027,12 @@ class InteractiveSession:
         env = os.environ.copy()
         env["KUBEPATH_PLAIN"] = "1"
         env["KUBEPATH_NO_CLEAR"] = "1"
+        env["KUBEPATH_PROGRESS_DIR"] = self._data_dir.name
+        env["KUBEPATH_CONFIG_DIR"] = self._data_dir.name
+        env["KUBEPATH_NO_UPDATE"] = "1"
+        env["KUBECONFIG"] = os.environ.get(
+            "KUBEPATH_TEST_KUBECONFIG", str(Path(self._data_dir.name) / "missing-kubeconfig")
+        )
 
         try:
             self.child = pexpect.spawn(
@@ -1029,11 +1051,13 @@ class InteractiveSession:
             return self.get_screen()
 
         except Exception as e:
+            self._data_dir.cleanup()
             return f"Error starting session: {e}"
 
     def get_screen(self) -> str:
         """Get current screen content."""
         if not self.child:
+            self._data_dir.cleanup()
             return "Session not started"
 
         try:
@@ -1105,6 +1129,7 @@ class InteractiveSession:
             time.sleep(TIMING["navigate"])
             self.child.close()
             self._started = False
+            self._data_dir.cleanup()
             return "Session closed"
         except Exception as e:
             return f"Error closing: {e}"

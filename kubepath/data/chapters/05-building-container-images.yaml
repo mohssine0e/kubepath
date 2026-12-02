@@ -159,8 +159,9 @@ command_practice:
     instructions: |
       **What we're doing:** See container images already on your machine.
 
-      **Why this matters:** Before pulling new images, check what you have locally.
-      Local images load faster in pods!
+      **Why this matters:** Before pulling new images, check what Docker has
+      on your machine. A cluster node may use a separate image store, so an
+      image listed here is not automatically available to its Pods.
 
       **Note:** This uses Docker/containerd directly, not kubectl.
 
@@ -170,7 +171,7 @@ command_practice:
       type: "command_output"
       required_command_prefix: "docker images"
       command: "docker images"
-      expected_contains: "REPOSITORY"
+      expected_nonempty: true
     points: 10
 
   - id: "cmd-02"

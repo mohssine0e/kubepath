@@ -191,12 +191,13 @@ command_practice:
       **Why this matters:** Scaling is how you handle increased load
       or reduce costs during quiet periods.
 
-      First create a deployment, then scale it:
-    command_hint: "kubectl create deployment scaler --image=nginx --replicas=2 && kubectl scale deployment scaler --replicas=5"
+      First create a deployment, scale it, then wait for the replicas:
+    command_hint: "kubectl create deployment scaler --image=nginx --replicas=2 && kubectl scale deployment scaler --replicas=5 && kubectl rollout status deployment/scaler --timeout=90s"
     validation:
       type: "command_output"
       require_hint_command: true
       check_cluster_state: true
+      timeout: 120
       command: "kubectl get deployment scaler"
       expected_contains: "5/5"
     points: 10

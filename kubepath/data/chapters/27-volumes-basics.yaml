@@ -290,11 +290,12 @@ command_practice:
 
       **Why this matters:** Confirms the volume is mounted correctly.
 
-      Write a file and read it back:
-    command_hint: "kubectl exec emptydir-pod -- sh -c 'echo hello > /scratch/test.txt && cat /scratch/test.txt'"
+      Wait for the Pod, then write a file and read it back:
+    command_hint: "kubectl wait --for=condition=Ready pod/emptydir-pod --timeout=90s && kubectl exec emptydir-pod -- sh -c 'echo hello > /scratch/test.txt && cat /scratch/test.txt'"
     validation:
       type: "command_output"
       require_hint_command: true
+      timeout: 120
       command: "kubectl exec emptydir-pod -- cat /scratch/test.txt"
       expected_contains: "hello"
     points: 10

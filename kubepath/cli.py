@@ -1607,8 +1607,8 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
 
                 # Check K8s environment before proceeding to practice
                 practices = chapter_data.get("command_practice", [])
-                if practices:
-                    # Only check environment if there are practices
+                if practices and get_hands_on_mode():
+                    # Theory mode skips hands-on sections without a cluster check.
                     if not check_k8s_environment_interactive():
                         # User chose to skip practice - go to scenarios (which will route to quiz if skipped)
                         mark_section_completed(chapter_num, "practice", outcome="skipped")
@@ -1938,7 +1938,7 @@ def interactive_configure_hands_on():
         if new_mode:
             console.print("[success]Hands-On Mode ENABLED![/success]")
             console.print("[dim]You'll now be able to practice kubectl commands.[/dim]")
-            console.print("[dim]Make sure you have Docker, kubectl, and minikube set up.[/dim]")
+            console.print("[dim]Use Docker for image exercises and a reachable Kubernetes cluster for kubectl labs.[/dim]")
         else:
             console.print("[warning]Hands-On Mode DISABLED[/warning]")
             console.print("[dim]You'll learn theory and take quizzes only.[/dim]")
@@ -1978,7 +1978,7 @@ def prompt_hands_on_mode_choice():
             set_hands_on_mode(True)
             console.print()
             console.print("[success]Full Experience mode enabled![/success]")
-            console.print("[dim]Make sure you have Docker, kubectl, and minikube set up.[/dim]")
+            console.print("[dim]Use Docker for image exercises and a reachable Kubernetes cluster for kubectl labs.[/dim]")
             console.print("[dim]You can check your setup from the main menu [e].[/dim]")
             break
         elif user_input == "2":
@@ -2041,6 +2041,8 @@ def browse_chapters():
 
             if total_in_module > 0:
                 console.print(f"  [hint]{completed_count}/{total_in_module} completed[/hint]")
+            if module.get("review_scenarios"):
+                console.print(f"  [hint]Optional review: kubepath module-challenge {module['id']}[/hint]")
 
             # List chapters in this module
             for ch_num in module_chapters:
@@ -2320,12 +2322,8 @@ def concept(
     render_concept(concepts[index - 1], index, len(concepts))
 
 
-@app.command()
-def challenge(
-    chapter: int = typer.Argument(..., help="Chapter number"),
-    scenario_id: str = typer.Argument(..., help="Scenario ID, such as scenario-02"),
-):
-    """Retry one scenario without changing chapter progress or earning XP."""
+def _run_standalone_challenge(chapter: int, scenario_id: str) -> bool:
+    """Run one isolated scenario and report whether the learner solved it."""
     console = get_console()
     try:
         chapter_data = load_chapter(chapter)
@@ -2349,7 +2347,7 @@ def challenge(
         while True:
             command = get_command_input()
             if command.lower() in {"q", "quit"}:
-                return
+                return False
             if command.lower() in {"h", "hint"}:
                 hint = engine.get_hint()
                 if hint:
@@ -2361,7 +2359,7 @@ def challenge(
                 result = engine.validate_solution()
                 render_scenario_result(result.success, result.message, console=console)
                 if result.success:
-                    return
+                    return True
                 continue
             if command:
                 result = engine.execute_learner_command(command)
@@ -2370,6 +2368,56 @@ def challenge(
                     console.print(f"[error]{result.message}[/error]")
     finally:
         engine.cleanup()
+
+
+@app.command()
+def challenge(
+    chapter: int = typer.Argument(..., help="Chapter number"),
+    scenario_id: str = typer.Argument(..., help="Scenario ID, such as scenario-02"),
+):
+    """Retry one scenario without changing chapter progress or earning XP."""
+    _run_standalone_challenge(chapter, scenario_id)
+
+
+@app.command(name="module-challenge")
+def module_challenge(
+    module_id: int | None = typer.Argument(None, help="Module ID; omit to list modules"),
+):
+    """Run an optional sequence of reviewed scenarios, with no XP or progress changes."""
+    console = get_console()
+    modules = load_modules()
+    if module_id is None:
+        console.print("[info]Optional module practice[/info]")
+        for module in modules:
+            count = len(module.get("review_scenarios", []))
+            if count:
+                console.print(f"  {module['id']}: {module['name']} ({count} labs)")
+        console.print("[hint]Run kubepath module-challenge <id> to begin.[/hint]")
+        return
+
+    selected = next((module for module in modules if module.get("id") == module_id), None)
+    if selected is None or not selected.get("review_scenarios"):
+        console.print(f"[error]Module {module_id} has no review circuit.[/error]")
+        raise typer.Exit(code=1)
+
+    labs = selected["review_scenarios"]
+    console.print(f"[info]{selected['name']} review[/info]")
+    console.print("[hint]These labs are independent. They do not change chapter progress or award XP.[/hint]")
+    for index, (chapter, scenario_id) in enumerate(labs, 1):
+        console.print(f"\n[chapter]Lab {index}/{len(labs)}: Chapter {chapter} · {scenario_id}[/chapter]")
+        if not _run_standalone_challenge(chapter, scenario_id):
+            console.print(f"[hint]Review paused after {index - 1} completed lab(s).[/hint]")
+            return
+        if index < len(labs):
+            console.print("[hint]Press Enter for the next lab, or type q to stop.[/hint]")
+            try:
+                if input("> ").strip().lower() in {"q", "quit"}:
+                    console.print(f"[hint]Review paused after {index} completed lab(s).[/hint]")
+                    return
+            except (EOFError, KeyboardInterrupt):
+                console.print(f"[hint]Review paused after {index} completed lab(s).[/hint]")
+                return
+    console.print(f"[success]Module review complete: {len(labs)}/{len(labs)} labs solved.[/success]")
 
 
 @app.command()
