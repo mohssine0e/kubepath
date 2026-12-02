@@ -2,6 +2,12 @@
 
 **Master Kubernetes in Your Terminal**
 
+This independently maintained project builds on the original
+[Kubepath by Nithin K Anil](https://github.com/nithin-nk/kubepath). It keeps the
+interactive learning flow and adds content, practice, review, and reliability
+improvements. The original work and this project are distributed under the
+Apache License 2.0.
+
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-600%2B%20passing-brightgreen.svg)]()
@@ -193,7 +199,7 @@ This may take a few minutes the first time as it downloads the Kubernetes compon
 
 ### Installation
 
-#### Option 1: Install from PyPI (Recommended)
+#### Install this project from GitHub
 
 ```bash
 # Create a virtual environment
@@ -202,8 +208,8 @@ python3.12 -m venv ~/kubepath-env
 # Activate it
 source ~/kubepath-env/bin/activate
 
-# Install kubepath
-pip install kubepath
+# Install this project's version
+pip install git+https://github.com/mohssine0e/kubepath.git
 
 # Start learning!
 kubepath
@@ -215,13 +221,13 @@ source ~/kubepath-env/bin/activate
 kubepath
 ```
 
-#### Option 2: Install from Source
+#### Install a local checkout for development
 
 If you prefer to install from source or want to contribute:
 
 ```bash
 # Clone the repository
-git clone https://github.com/nithin-nk/kubepath.git
+git clone https://github.com/mohssine0e/kubepath.git
 
 # Navigate to the folder
 cd kubepath
@@ -364,10 +370,7 @@ Please read our [Contributing Guide](CONTRIBUTING.md) to get started.
 
 ## Maintainer
 
-**Nithin K Anil**
-
-- Website: [nithinanil.com](https://nithinanil.com/)
-- Email: nithin08anil `[at]` gmail `[dot]` com
+[mohssine0e](https://github.com/mohssine0e)
 
 ---
 
@@ -379,6 +382,7 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 
 ## Acknowledgments
 
+- [Nithin K Anil](https://github.com/nithin-nk), creator of the original Kubepath
 - The Kubernetes community for incredible documentation
 - Google Gemini for AI-powered assistance
 - All contributors who help make Kubepath better
@@ -388,7 +392,7 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 **Ready to master Kubernetes?** Start your journey today:
 
 ```bash
-python3.12 -m venv ~/kubepath-env && source ~/kubepath-env/bin/activate && pip install kubepath && kubepath
+python3.12 -m venv ~/kubepath-env && source ~/kubepath-env/bin/activate && pip install git+https://github.com/mohssine0e/kubepath.git && kubepath
 ```
 
 Happy learning!

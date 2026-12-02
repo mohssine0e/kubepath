@@ -6,8 +6,10 @@ readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.12"
 authors = [
+    {name = "mohssine0e"},
     {name = "Nithin K Anil", email = "nithin08anil@gmail.com"}
 ]
+maintainers = [{name = "mohssine0e"}]
 keywords = ["kubernetes", "k8s", "learning", "cli", "devops", "ckad", "kubectl"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -31,10 +33,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/nithin-nk/kubepath"
-Documentation = "https://github.com/nithin-nk/kubepath#readme"
-Repository = "https://github.com/nithin-nk/kubepath.git"
-Issues = "https://github.com/nithin-nk/kubepath/issues"
+Homepage = "https://github.com/mohssine0e/kubepath"
+Documentation = "https://github.com/mohssine0e/kubepath#readme"
+Repository = "https://github.com/mohssine0e/kubepath.git"
 
 [project.scripts]
 kubepath = "kubepath.cli:app"

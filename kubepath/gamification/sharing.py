@@ -8,7 +8,7 @@ import sys
 import urllib.parse
 import webbrowser
 
-GITHUB_URL = "https://github.com/nithin-nk/kubepath"
+GITHUB_URL = "https://github.com/mohssine0e/kubepath"
 HASHTAGS = "#Kubepath #Kubernetes #K8s #DevOps #Learning #CKAD"
 STREAK_HASHTAGS = "#Kubepath #Kubernetes #K8s #DevOps #LearningStreak #CKAD"
 

@@ -21,15 +21,15 @@ Thank you for your interest in contributing to Kubepath! This project aims to ma
 
 ## Getting Started
 
-1. **Fork the repository** on GitHub
+1. **Fork this repository** on GitHub
 2. **Clone your fork** locally:
    ```bash
    git clone https://github.com/<your-username>/kubepath.git
    cd kubepath
    ```
-3. **Add the upstream remote**:
+3. **Add this project as a remote**:
    ```bash
-   git remote add upstream https://github.com/nithin-nk/kubepath.git
+   git remote add project https://github.com/mohssine0e/kubepath.git
    ```
 
 ---
@@ -132,10 +132,10 @@ kubepath/
 ### 1. Create a Feature Branch
 
 ```bash
-# Sync with upstream
-git fetch upstream
+# Sync with this project's main branch
+git fetch project
 git checkout main
-git merge upstream/main
+git merge --ff-only project/main
 
 # Create a new branch
 git checkout -b feature/your-feature-name
