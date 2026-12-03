@@ -210,11 +210,12 @@ This may take a few minutes the first time as it downloads the Kubernetes compon
 # Create a virtual environment
 python3.12 -m venv ~/kubepath-env
 
-# Activate it
+# Activate it in Bash or Zsh
 source ~/kubepath-env/bin/activate
+# In Fish, use: source ~/kubepath-env/bin/activate.fish
 
 # Install this project's version
-python -m pip install https://github.com/mohssine0e/kubepath/releases/download/v0.2.1/kubepath-0.2.1-py3-none-any.whl
+python -m pip install --upgrade https://github.com/mohssine0e/kubepath/releases/download/v0.2.2/kubepath-0.2.2-py3-none-any.whl
 
 # Start learning!
 kubepath --version
@@ -226,6 +227,8 @@ kubepath
 source ~/kubepath-env/bin/activate
 kubepath
 ```
+For Fish, use `source ~/kubepath-env/bin/activate.fish`. You can also run
+`~/kubepath-env/bin/kubepath` directly without activating the environment.
 
 To update later, use the wheel URL from the
 [latest release](https://github.com/mohssine0e/kubepath/releases/latest) with
@@ -404,7 +407,7 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 **Ready to master Kubernetes?** Start your journey today:
 
 ```bash
-python3.12 -m venv ~/kubepath-env && source ~/kubepath-env/bin/activate && python -m pip install https://github.com/mohssine0e/kubepath/releases/download/v0.2.1/kubepath-0.2.1-py3-none-any.whl && kubepath
+python3.12 -m venv ~/kubepath-env && source ~/kubepath-env/bin/activate && python -m pip install --upgrade https://github.com/mohssine0e/kubepath/releases/download/v0.2.2/kubepath-0.2.2-py3-none-any.whl && kubepath
 ```
 
 Happy learning!

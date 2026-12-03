@@ -188,10 +188,19 @@ app = typer.Typer(
 )
 
 
+def read_prompt(message: str = "", history: InMemoryHistory | None = None) -> str:
+    """Read a line with terminal editing when attached to a terminal."""
+    if sys.stdin.isatty():
+        return PromptSession(
+            history=history, output=create_output(always_prefer_tty=True)
+        ).prompt(message)
+    return input(message)
+
+
 def get_user_input() -> str:
     """Get single character input from user."""
     try:
-        user_input = input("> ").strip().lower()
+        user_input = read_prompt("> ").strip().lower()
         return user_input[0] if user_input else ""
     except (EOFError, KeyboardInterrupt):
         return "q"
@@ -203,19 +212,14 @@ _recent_commands: list[str] = []
 def get_command_input(preview_commands: list[str] | None = None) -> str:
     """Read an editable command, with displayed commands available on Up/Down."""
     try:
-        if sys.stdin.isatty():
-            history = InMemoryHistory()
-            for command in _recent_commands[-20:]:
+        history = InMemoryHistory()
+        for command in _recent_commands[-20:]:
+            history.append_string(command)
+        # History is newest first on Up. Match the order shown to learners.
+        for command in reversed(preview_commands or []):
+            if command and "\n" not in command:
                 history.append_string(command)
-            # History is newest first on Up. Match the order shown to learners.
-            for command in reversed(preview_commands or []):
-                if command and "\n" not in command:
-                    history.append_string(command)
-            first = PromptSession(
-                history=history, output=create_output(always_prefer_tty=True)
-            ).prompt("$ ").strip()
-        else:
-            first = input("$ ").strip()
+        first = read_prompt("$ ", history=history).strip()
         if first and first.lower() not in {"q", "quit", "s", "skip", "n", "next", "p", "prev", "previous", "h", "hint", "v", "verify", "?"}:
             _recent_commands.append(first)
             del _recent_commands[:-20]
@@ -224,7 +228,7 @@ def get_command_input(preview_commands: list[str] | None = None) -> str:
             return first
         lines = [first]
         while True:
-            line = input("... ")
+            line = read_prompt("... ")
             lines.append(line)
             if line == marker.group(1):
                 return "\n".join(lines)
@@ -456,7 +460,7 @@ def check_k8s_environment_interactive() -> bool:
             console.print("[hint]Some optional labs need cluster add-ons, such as metrics or policy enforcement.[/hint]")
             console.print("[hint]Press Enter to continue...[/hint]")
             try:
-                input()
+                read_prompt()
             except (EOFError, KeyboardInterrupt):
                 return False
             return True
@@ -482,7 +486,7 @@ def check_k8s_environment_interactive() -> bool:
         console.print("[hint]\\[Enter] Retry  \\[s] Skip practice[/hint]")
 
         try:
-            choice = input("> ").strip().lower()
+            choice = read_prompt("> ").strip().lower()
         except (EOFError, KeyboardInterrupt):
             return False
 
@@ -598,7 +602,7 @@ def interactive_concepts(
                 console.print("[hint]Install with: pip install google-generativeai[/hint]")
                 console.print()
                 console.print("[hint]Press Enter to continue...[/hint]")
-                input()
+                read_prompt()
                 continue
 
             if not is_gemini_configured():
@@ -607,7 +611,7 @@ def interactive_concepts(
 
             console.print()
             console.print("[info]Ask your question about this concept:[/info]")
-            question = input("> ").strip()
+            question = read_prompt("> ").strip()
             if not question:
                 continue
 
@@ -633,7 +637,7 @@ def interactive_concepts(
 
             console.print()
             console.print("[hint]Press Enter to continue...[/hint]")
-            input()
+            read_prompt()
 
 
 def get_practice_hint(practice: dict, result) -> str:
@@ -728,7 +732,7 @@ def interactive_practice(
         if new_points > 0:
             gamification_result = update_gamification_data(new_points)
             if gamification_result.get("level_up"):
-                input("\nPress Enter to continue...")
+                read_prompt("\nPress Enter to continue...")
                 clear_screen()
                 print_banner()
                 level_up = gamification_result["level_up"]
@@ -797,7 +801,7 @@ def interactive_practice(
                 # Last practice - allow completing section even with skips
                 if len(completed) < total:
                     console.print(f"\n[hint]Skipping remaining practice(s). No points awarded for skipped items.[/hint]")
-                    input("\nPress Enter...")
+                    read_prompt("\nPress Enter...")
                 if len(completed) == total:
                     return finish_passed()
                 save_checkpoint()
@@ -821,7 +825,7 @@ def interactive_practice(
                 console.print("[hint]Install with: pip install google-generativeai[/hint]")
                 console.print()
                 console.print("[hint]Press Enter to continue...[/hint]")
-                input()
+                read_prompt()
                 continue
 
             if not is_gemini_configured():
@@ -830,7 +834,7 @@ def interactive_practice(
 
             console.print()
             console.print("[info]Ask your question about this practice:[/info]")
-            question = input("> ").strip()
+            question = read_prompt("> ").strip()
             if not question:
                 continue
 
@@ -863,13 +867,13 @@ def interactive_practice(
 
             console.print()
             console.print("[hint]Press Enter to continue...[/hint]")
-            input()
+            read_prompt()
             continue
 
         # Already completed - just show message
         if current_index in completed:
             console.print("\n[hint]Already completed! Type 's' or 'n' to continue.[/hint]")
-            input("Press Enter...")
+            read_prompt("Press Enter...")
             continue
 
         # Execute the user's command
@@ -896,7 +900,7 @@ def interactive_practice(
 
             if current_index < total - 1:
                 console.print("\n[hint]Press Enter to continue...[/hint]")
-                input()
+                read_prompt()
                 current_index += 1
                 save_checkpoint()
             elif len(completed) == total:
@@ -904,10 +908,10 @@ def interactive_practice(
                 console.print(f"[points]Total: {total_points} points[/points]")
 
                 finish_passed()
-                input("\nPress Enter to continue...")
+                read_prompt("\nPress Enter to continue...")
                 return "passed"
             else:
-                input("\nPress Enter...")
+                read_prompt("\nPress Enter...")
         else:
             # Failed - show error and hint
             console.print()
@@ -919,7 +923,7 @@ def interactive_practice(
 
             console.print()
             console.print("[hint]Press Enter to try again...[/hint]")
-            input()
+            read_prompt()
 
 
 def prompt_gemini_setup() -> bool:
@@ -947,7 +951,7 @@ def prompt_gemini_setup() -> bool:
     console.print("[hint]Paste your API key here (or 'q' to skip):[/hint]")
 
     try:
-        api_key = input("> ").strip()
+        api_key = read_prompt("> ").strip()
     except (EOFError, KeyboardInterrupt):
         return False
 
@@ -966,12 +970,12 @@ def prompt_gemini_setup() -> bool:
         set_gemini_api_key(api_key)
         console.print("[success]✓ API key saved successfully![/success]")
         console.print("[hint]AI hints are now available during scenarios.[/hint]")
-        input("\nPress Enter to continue...")
+        read_prompt("\nPress Enter to continue...")
         return True
     else:
         console.print(f"[error]✗ {message}[/error]")
         console.print("[hint]Please check your API key and try again.[/hint]")
-        input("\nPress Enter to continue...")
+        read_prompt("\nPress Enter to continue...")
         return False
 
 
@@ -1020,7 +1024,7 @@ def interactive_scenarios(
         console.print(f"[error]Scenario could not start: {message}[/error]")
         console.print("[hint]Press Enter to retry, 's' to skip, or 'q' to quit and keep your place.[/hint]")
         try:
-            choice = input("> ").strip().lower()
+            choice = read_prompt("> ").strip().lower()
         except (EOFError, KeyboardInterrupt):
             choice = "q"
         engine.cleanup()
@@ -1194,7 +1198,7 @@ def interactive_scenarios(
                     )
 
                     console.print("\n[hint]Press Enter to continue...[/hint]")
-                    input()
+                    read_prompt()
                     current_index += 1
                     break
                 else:
@@ -1302,7 +1306,7 @@ def interactive_scenarios(
         else:
             gamification_result = {}
         if gamification_result.get("level_up"):
-            input("\nPress Enter to continue...")
+            read_prompt("\nPress Enter to continue...")
             clear_screen()
             print_banner()
             level_up = gamification_result["level_up"]
@@ -1314,7 +1318,7 @@ def interactive_scenarios(
             )
             _handle_share_prompt(level_up["level"], level_up["name"], console)
 
-    input("\nPress Enter to continue...")
+    read_prompt("\nPress Enter to continue...")
 
     clear_scenario_state(chapter_num)
 
@@ -1350,7 +1354,7 @@ def interactive_quiz(
 
     def pause(message: str = "\nPress Enter to continue...") -> bool:
         try:
-            input(message)
+            read_prompt(message)
             return True
         except (EOFError, KeyboardInterrupt):
             return False
@@ -1427,7 +1431,7 @@ def interactive_quiz(
             console.print("[info]Enter the value to fill in:[/info]")
 
         try:
-            answer = input("> ").strip()
+            answer = read_prompt("> ").strip()
         except (EOFError, KeyboardInterrupt):
             answer = "q"
 
@@ -1583,13 +1587,13 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
         clear_screen()
         print_banner()
         console.print(f"[error]Error: {e}[/error]")
-        input("\nPress Enter...")
+        read_prompt("\nPress Enter...")
         return
     except ChapterValidationError as e:
         clear_screen()
         print_banner()
         console.print(f"[error]Invalid chapter: {e}[/error]")
-        input("\nPress Enter...")
+        read_prompt("\nPress Enter...")
         return
 
     # Determine starting section - check active session first
@@ -1660,7 +1664,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
             if not get_hands_on_mode():
                 render_hands_on_skip_message("practice", console)
                 console.print("[hint]Press Enter to continue...[/hint]")
-                input()
+                read_prompt()
                 mark_section_completed(chapter_num, "practice", outcome="skipped")
                 section = "scenarios"
                 continue
@@ -1701,7 +1705,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 print_banner()
                 render_hands_on_skip_message("scenarios", console)
                 console.print("[hint]Press Enter to continue...[/hint]")
-                input()
+                read_prompt()
                 mark_section_completed(chapter_num, "scenarios", outcome="skipped")
                 section = "quiz"
                 continue
@@ -1746,7 +1750,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
             render_section_transition("scenarios", "quiz", chapter_meta, console)
             console.print()
             console.print("[hint]Press Enter to start the quiz...[/hint]")
-            input()
+            read_prompt()
 
             result = interactive_quiz(
                 chapter_num=chapter_num,
@@ -1804,7 +1808,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 console.print("[success]You've completed all available chapters![/success]")
                 console.print()
                 console.print("[hint]Press Enter to return to menu...[/hint]")
-                input()
+                read_prompt()
                 clear_active_session()
                 return
 
@@ -1841,19 +1845,19 @@ def interactive_reset():
         console.print()
         console.print("[warning]This will reset ALL course progress.[/warning]")
         console.print("[hint]Type 'yes' to confirm, or press Enter to cancel:[/hint]")
-        confirm = input("> ").strip().lower()
+        confirm = read_prompt("> ").strip().lower()
         if confirm == "yes":
             clear_progress(None)
             console.print()
             console.print("[success]All course progress has been reset.[/success]")
             console.print()
             console.print("[hint]Press Enter to continue...[/hint]")
-            input()
+            read_prompt()
         else:
             console.print("[info]Reset cancelled.[/info]")
             console.print()
             console.print("[hint]Press Enter to continue...[/hint]")
-            input()
+            read_prompt()
         return
 
     # Try to parse as chapter number
@@ -1864,19 +1868,19 @@ def interactive_reset():
             console.print()
             console.print(f"[warning]This will reset progress for Chapter {chapter_num}: {title}[/warning]")
             console.print("[hint]Type 'yes' to confirm, or press Enter to cancel:[/hint]")
-            confirm = input("> ").strip().lower()
+            confirm = read_prompt("> ").strip().lower()
             if confirm == "yes":
                 clear_progress(chapter_num)
                 console.print()
                 console.print(f"[success]Progress reset for Chapter {chapter_num}.[/success]")
                 console.print()
                 console.print("[hint]Press Enter to continue...[/hint]")
-                input()
+                read_prompt()
             else:
                 console.print("[info]Reset cancelled.[/info]")
                 console.print()
                 console.print("[hint]Press Enter to continue...[/hint]")
-                input()
+                read_prompt()
     except ValueError:
         pass  # Invalid input, just return to menu
 
@@ -1921,19 +1925,19 @@ def interactive_configure_ai():
             console.print()
             console.print("[warning]This will remove your saved API key.[/warning]")
             console.print("[hint]Type 'yes' to confirm, or press Enter to cancel:[/hint]")
-            confirm = input("> ").strip().lower()
+            confirm = read_prompt("> ").strip().lower()
             if confirm == "yes":
                 clear_gemini_api_key()
                 console.print()
                 console.print("[success]API key removed.[/success]")
                 console.print()
                 console.print("[hint]Press Enter to continue...[/hint]")
-                input()
+                read_prompt()
             else:
                 console.print("[info]Cancelled.[/info]")
                 console.print()
                 console.print("[hint]Press Enter to continue...[/hint]")
-                input()
+                read_prompt()
     else:
         if user_input == "s":
             # Set up API key
@@ -1975,7 +1979,7 @@ def interactive_configure_hands_on():
 
         console.print()
         console.print("[hint]Press Enter to continue...[/hint]")
-        input()
+        read_prompt()
     # 'b' or any other key returns to menu
 
 
@@ -1997,7 +2001,7 @@ def prompt_hands_on_mode_choice():
 
     while True:
         try:
-            user_input = input("> ").strip()
+            user_input = read_prompt("> ").strip()
         except (EOFError, KeyboardInterrupt):
             # Default to theory mode if interrupted
             set_hands_on_mode(False)
@@ -2021,7 +2025,7 @@ def prompt_hands_on_mode_choice():
 
     console.print()
     console.print("[hint]Press Enter to continue...[/hint]")
-    input()
+    read_prompt()
 
 
 def browse_chapters():
@@ -2040,7 +2044,7 @@ def browse_chapters():
 
         if not chapters:
             console.print("[warning]No chapters found.[/warning]")
-            input("\nPress Enter...")
+            read_prompt("\nPress Enter...")
             return
 
         console.print("[info]Browse Chapters by CKAD Module[/info]")
@@ -2103,7 +2107,7 @@ def browse_chapters():
         console.print("[hint]Enter chapter number (or 'q' to go back):[/hint]")
 
         try:
-            user_input = input("> ").strip().lower()
+            user_input = read_prompt("> ").strip().lower()
         except (EOFError, KeyboardInterrupt):
             return
 
@@ -2116,10 +2120,10 @@ def browse_chapters():
                 run_chapter(selected)
                 return
             console.print(f"[warning]Chapter {selected} not found.[/warning]")
-            input("Press Enter...")
+            read_prompt("Press Enter...")
         except ValueError:
             console.print("[warning]Enter a valid chapter number.[/warning]")
-            input("Press Enter...")
+            read_prompt("Press Enter...")
 
 
 def run_doctor():
@@ -2141,7 +2145,7 @@ def run_doctor():
     else:
         console.print("  [warning]kubectl:[/warning] Not found")
         show_kubectl_install(os_info)
-        input("\nPress Enter...")
+        read_prompt("\nPress Enter...")
         return
 
     env = detect_k8s_environment()
@@ -2162,7 +2166,7 @@ def run_doctor():
         console.print("  [warning]Context:[/warning] Not configured")
         show_setup_guide(os_info)
 
-    input("\nPress Enter...")
+    read_prompt("\nPress Enter...")
 
 
 @app.callback(invoke_without_command=True)
@@ -2311,7 +2315,7 @@ def review():
             console.print(f"[hint]From chapter {source}. Type 'lesson' for its key takeaways.[/hint]")
         while True:
             try:
-                answer = input("> ").strip()
+                answer = read_prompt("> ").strip()
             except (EOFError, KeyboardInterrupt):
                 return
             if answer.lower() in {"q", "quit", "exit"}:
@@ -2447,7 +2451,7 @@ def module_challenge(
         if index < len(labs):
             console.print("[hint]Press Enter for the next lab, or type q to stop.[/hint]")
             try:
-                if input("> ").strip().lower() in {"q", "quit"}:
+                if read_prompt("> ").strip().lower() in {"q", "quit"}:
                     console.print(f"[hint]Review paused after {index} completed lab(s).[/hint]")
                     return
             except (EOFError, KeyboardInterrupt):
@@ -2511,7 +2515,7 @@ def reset(
         # Reset everything
         if not yes:
             console.print("[warning]This will reset ALL course progress.[/warning]")
-            confirm = input("Are you sure? (y/N): ").strip().lower()
+            confirm = read_prompt("Are you sure? (y/N): ").strip().lower()
             if confirm != "y":
                 console.print("[info]Reset cancelled.[/info]")
                 return
@@ -2522,7 +2526,7 @@ def reset(
         # Reset specific chapter
         if not yes:
             console.print(f"[warning]This will reset progress for chapter {chapter}.[/warning]")
-            confirm = input("Are you sure? (y/N): ").strip().lower()
+            confirm = read_prompt("Are you sure? (y/N): ").strip().lower()
             if confirm != "y":
                 console.print("[info]Reset cancelled.[/info]")
                 return
@@ -2580,7 +2584,7 @@ def config(
         console.print("  [success]kubepath config --set-key[/success]")
 
     console.print()
-    input("Press Enter to continue...")
+    read_prompt("Press Enter to continue...")
 
 
 @app.command()

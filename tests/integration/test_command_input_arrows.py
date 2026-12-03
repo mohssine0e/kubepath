@@ -54,3 +54,24 @@ def test_arrow_editing_when_stdout_is_redirected(tmp_path):
         assert result_file.read_text().strip() == "RESULT:'echo abXc'"
     finally:
         child.close()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="pexpect requires a POSIX PTY")
+def test_navigation_prompt_consumes_arrow_keys():
+    code = (
+        "from kubepath.cli import get_user_input; "
+        "print('RESULT:' + repr(get_user_input()))"
+    )
+    child = pexpect.spawn(
+        sys.executable, ["-c", code], encoding="utf-8", timeout=10,
+        env={**os.environ, "TERM": "xterm", "KUBEPATH_NO_UPDATE": "1"},
+    )
+    try:
+        child.expect(">")
+        child.send("\x1b[A\x1b[Bn\r")
+        child.expect("RESULT:'n'")
+        assert "^[[A" not in child.before
+        assert "^[[B" not in child.before
+        child.expect(pexpect.EOF)
+    finally:
+        child.close()

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 — 2026-12-03
+
+- Use terminal-aware input for menu, lesson, quiz, and pause prompts so arrow
+  keys are consumed instead of appearing as escape text.
+- Keep command previews, command history, and cursor editing in practice and
+  scenario prompts.
+
 ## 0.2.1 — 2026-12-03
 
 - Keep arrow-key editing active when standard output is redirected but the
