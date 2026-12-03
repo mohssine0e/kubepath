@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — 2026-12-03
+
+- Keep arrow-key editing active when standard output is redirected but the
+  command input still comes from a terminal.
+- Add `kubepath --version` so an installed copy can be identified easily.
+- Verified the installed Python 3.14 wheel with redirected output and all 670
+  automated tests before release.
+
 ## 0.2.0 — 2026-12-02
 
 First independently maintained Kubepath release by mohssine0e, based on the

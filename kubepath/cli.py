@@ -6,6 +6,9 @@ import typer
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.history import InMemoryHistory
+from prompt_toolkit.output.defaults import create_output
+
+from kubepath import __version__
 
 from kubepath.console import get_console, print_banner, clear_screen
 from kubepath.content import (
@@ -200,7 +203,7 @@ _recent_commands: list[str] = []
 def get_command_input(preview_commands: list[str] | None = None) -> str:
     """Read an editable command, with displayed commands available on Up/Down."""
     try:
-        if sys.stdin.isatty() and sys.stdout.isatty():
+        if sys.stdin.isatty():
             history = InMemoryHistory()
             for command in _recent_commands[-20:]:
                 history.append_string(command)
@@ -208,7 +211,9 @@ def get_command_input(preview_commands: list[str] | None = None) -> str:
             for command in reversed(preview_commands or []):
                 if command and "\n" not in command:
                     history.append_string(command)
-            first = PromptSession(history=history).prompt("$ ").strip()
+            first = PromptSession(
+                history=history, output=create_output(always_prefer_tty=True)
+            ).prompt("$ ").strip()
         else:
             first = input("$ ").strip()
         if first and first.lower() not in {"q", "quit", "s", "skip", "n", "next", "p", "prev", "previous", "h", "hint", "v", "verify", "?"}:
@@ -2161,11 +2166,18 @@ def run_doctor():
 
 
 @app.callback(invoke_without_command=True)
-def main(ctx: typer.Context):
+def main(
+    ctx: typer.Context,
+    version: bool = typer.Option(False, "--version", help="Show the installed Kubepath version"),
+):
     """Interactive CLI for learning Kubernetes.
 
     Run without arguments to see the main menu.
     """
+    if version:
+        typer.echo(f"Kubepath {__version__}")
+        raise typer.Exit()
+
     if ctx.invoked_subcommand is not None:
         return  # Subcommand specified, let it run
 

@@ -214,9 +214,10 @@ python3.12 -m venv ~/kubepath-env
 source ~/kubepath-env/bin/activate
 
 # Install this project's version
-pip install https://github.com/mohssine0e/kubepath/releases/download/v0.2.0/kubepath-0.2.0-py3-none-any.whl
+python -m pip install https://github.com/mohssine0e/kubepath/releases/download/v0.2.1/kubepath-0.2.1-py3-none-any.whl
 
 # Start learning!
+kubepath --version
 kubepath
 ```
 
@@ -403,7 +404,7 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 **Ready to master Kubernetes?** Start your journey today:
 
 ```bash
-python3.12 -m venv ~/kubepath-env && source ~/kubepath-env/bin/activate && pip install https://github.com/mohssine0e/kubepath/releases/download/v0.2.0/kubepath-0.2.0-py3-none-any.whl && kubepath
+python3.12 -m venv ~/kubepath-env && source ~/kubepath-env/bin/activate && python -m pip install https://github.com/mohssine0e/kubepath/releases/download/v0.2.1/kubepath-0.2.1-py3-none-any.whl && kubepath
 ```
 
 Happy learning!
