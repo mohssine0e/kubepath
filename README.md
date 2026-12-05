@@ -207,32 +207,21 @@ This may take a few minutes the first time as it downloads the Kubernetes compon
 #### Install this project's release
 
 ```bash
-# Create a virtual environment
-python3.12 -m venv ~/kubepath-env
+# Install the release as an isolated uv tool
+uv tool install https://github.com/mohssine0e/kubepath/releases/download/v0.2.2/kubepath-0.2.2-py3-none-any.whl
 
-# Activate it in Bash or Zsh
-source ~/kubepath-env/bin/activate
-# In Fish, use: source ~/kubepath-env/bin/activate.fish
-
-# Install this project's version
-python -m pip install --upgrade https://github.com/mohssine0e/kubepath/releases/download/v0.2.2/kubepath-0.2.2-py3-none-any.whl
-
-# Start learning!
+# Run it from any directory without activating an environment
 kubepath --version
 kubepath
 ```
 
-**Note:** Each time you want to use kubepath, activate the environment first:
-```bash
-source ~/kubepath-env/bin/activate
-kubepath
-```
-For Fish, use `source ~/kubepath-env/bin/activate.fish`. You can also run
-`~/kubepath-env/bin/kubepath` directly without activating the environment.
+The `uv` tool manager keeps Kubepath's Python packages separate and links the
+`kubepath` command into `~/.local/bin`. Ensure that directory is on your
+`PATH` (run `uv tool update-shell` if `uv` tells you it is missing). Progress
+remains in `~/.kubepath`, independent of the installation.
 
-To update later, use the wheel URL from the
-[latest release](https://github.com/mohssine0e/kubepath/releases/latest) with
-`pip install --upgrade`.
+To update later, run `uv tool install --force` with the wheel URL from the
+[latest release](https://github.com/mohssine0e/kubepath/releases/latest).
 The plain `pip install kubepath` command may install a different distribution;
 use the GitHub URL above for this project.
 
@@ -407,7 +396,7 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 **Ready to master Kubernetes?** Start your journey today:
 
 ```bash
-python3.12 -m venv ~/kubepath-env && source ~/kubepath-env/bin/activate && python -m pip install --upgrade https://github.com/mohssine0e/kubepath/releases/download/v0.2.2/kubepath-0.2.2-py3-none-any.whl && kubepath
+uv tool install https://github.com/mohssine0e/kubepath/releases/download/v0.2.2/kubepath-0.2.2-py3-none-any.whl && kubepath
 ```
 
 Happy learning!
