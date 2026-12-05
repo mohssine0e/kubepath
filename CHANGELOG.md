@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.4 — 2026-12-05
+
+- Show skipped scenario counts in the chapter browser. Enter `r <chapter>` to
+  choose and retry one, then return to the browser without advancing the lesson.
+- Track skipped scenario IDs independently of checkpoints and recover skips from
+  older checkpoints when possible. A successful retry clears the skip and can
+  update scenario mastery without awarding XP.
+- Offer a manual replay list for older chapters whose skip details were cleared.
+
 ## 0.2.3 — 2026-12-05
 
 - Ask before skipping a scenario, reducing accidental advances.

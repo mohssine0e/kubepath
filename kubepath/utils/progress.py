@@ -505,6 +505,60 @@ def load_scenario_state(chapter: int) -> dict[str, Any] | None:
     return chapter_data.get("scenario_state")
 
 
+def get_skipped_scenario_ids(chapter: int, scenario_ids: list[str]) -> list[str]:
+    """Return skipped IDs, including skips recoverable from an older checkpoint."""
+    record = load_progress().get("chapters", {}).get(str(chapter), {})
+    skipped = set(record.get("skipped_scenario_ids", []))
+    solved = set(record.get("solved_scenario_ids", []))
+    state = record.get("scenario_state")
+    if isinstance(state, dict):
+        previous_ids = state.get("scenario_ids") or scenario_ids
+        completed = set(state.get("completed_ids", []))
+        if not completed:
+            completed = {previous_ids[index] for index in state.get("completed", [])
+                         if type(index) is int and 0 <= index < len(previous_ids)}
+        cursor = state.get("current_index", 0)
+        if type(cursor) is int:
+            skipped.update(previous_ids[:max(0, cursor)])
+        skipped -= completed
+    return [item_id for item_id in scenario_ids if item_id in skipped and item_id not in solved]
+
+
+def set_scenario_skipped(chapter: int, scenario_id: str, skipped: bool) -> None:
+    """Track a scenario skip independently of the current lesson position."""
+    progress = load_progress()
+    record = progress.setdefault("chapters", {}).setdefault(str(chapter), {})
+    ids = set(record.get("skipped_scenario_ids", []))
+    solved = set(record.get("solved_scenario_ids", []))
+    if skipped:
+        ids.add(scenario_id)
+        solved.discard(scenario_id)
+    else:
+        ids.discard(scenario_id)
+        solved.add(scenario_id)
+    record["skipped_scenario_ids"] = sorted(ids)
+    record["solved_scenario_ids"] = sorted(solved)
+    _write_progress(progress)
+
+
+def mark_reviewed_scenarios_passed(chapter: int, scenario_ids: list[str]) -> bool:
+    """Update scenario mastery after retries without changing the lesson cursor."""
+    progress = load_progress()
+    record = progress.setdefault("chapters", {}).setdefault(str(chapter), {})
+    solved = set(record.get("solved_scenario_ids", []))
+    state = record.get("scenario_state")
+    if isinstance(state, dict):
+        solved.update(state.get("completed_ids", []))
+        previous_ids = state.get("scenario_ids") or scenario_ids
+        solved.update(previous_ids[index] for index in state.get("completed", [])
+                      if type(index) is int and 0 <= index < len(previous_ids))
+    if not scenario_ids or not set(scenario_ids) <= solved:
+        return False
+    record.setdefault("section_outcomes", {})["scenarios"] = "passed"
+    _write_progress(progress)
+    return True
+
+
 def resolve_scenario_state(state: dict[str, Any] | None, scenario_ids: list[str]) -> tuple[int, set[int], int, dict | None]:
     """Map stable IDs to current positions; read old index checkpoints too."""
     if not isinstance(state, dict):

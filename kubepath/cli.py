@@ -83,6 +83,9 @@ from kubepath.utils import (
     save_to_error_bank,
     save_scenario_state,
     load_scenario_state,
+    get_skipped_scenario_ids,
+    set_scenario_skipped,
+    mark_reviewed_scenarios_passed,
     resolve_scenario_state,
     clear_scenario_state,
     save_quiz_state,
@@ -983,6 +986,7 @@ def interactive_scenarios(
     chapter_num: int,
     scenarios: list[dict],
     chapter_meta: dict,
+    review_only: bool = False,
 ) -> str:
     """Run interactive debugging scenarios.
 
@@ -1006,16 +1010,24 @@ def interactive_scenarios(
     scenario_ids = [str(scenario.get("id") or f"index:{index}")
                     for index, scenario in enumerate(scenarios)]
     # Load saved state if resuming
-    saved_state = load_scenario_state(chapter_num)
+    saved_state = None if review_only else load_scenario_state(chapter_num)
     current_index, completed, total_points, resumed_scenario_state = resolve_scenario_state(
         saved_state, scenario_ids,
     )
+    if not review_only:
+        solved_ids = set(load_progress().get("chapters", {}).get(str(chapter_num), {}).get("solved_scenario_ids", []))
+        completed |= {index for index, item_id in enumerate(scenario_ids) if item_id in solved_ids}
+
+    def persist_scenario(*args, **kwargs) -> None:
+        if not review_only:
+            save_scenario_state(*args, **kwargs)
 
     # Create scenario engine
     engine = create_scenario_engine(enable_ai=True)
 
     # Set active session
-    set_active_session(chapter_num, "scenarios")
+    if not review_only:
+        set_active_session(chapter_num, "scenarios")
 
     # Get content counts for time estimation
     content_counts = get_chapter_content_counts(chapter_num)
@@ -1029,11 +1041,12 @@ def interactive_scenarios(
             choice = "q"
         engine.cleanup()
         if choice in {"q", "quit"}:
-            save_scenario_state(chapter_num, current_index, completed, total_points,
+            persist_scenario(chapter_num, current_index, completed, total_points,
                                 scenario_ids=scenario_ids)
             return "quit"
         if choice in {"s", "skip"}:
-            save_scenario_state(chapter_num, current_index + 1, completed, total_points,
+            set_scenario_skipped(chapter_num, scenario_ids[current_index], True)
+            persist_scenario(chapter_num, current_index + 1, completed, total_points,
                                 scenario_ids=scenario_ids)
             return "skip"
         return "retry"
@@ -1055,8 +1068,12 @@ def interactive_scenarios(
         )
 
         console.print("[info]Debugging Scenarios[/info]\n")
+        if review_only:
+            console.print("[hint]Retry mode: leaving returns to the skipped list. Your chapter position and XP stay the same.[/hint]\n")
 
         scenario = scenarios[current_index]
+        if review_only:
+            scenario = {**scenario, "points": 0}
 
         # Check if already completed
         if current_index in completed:
@@ -1145,7 +1162,7 @@ def interactive_scenarios(
             # Handle navigation keys
             if user_input.lower() in ("q", "quit"):
                 # Save state before quitting
-                save_scenario_state(
+                persist_scenario(
                     chapter=chapter_num,
                     current_index=current_index,
                     completed=completed,
@@ -1167,8 +1184,9 @@ def interactive_scenarios(
                 if not confirmed:
                     continue
                 engine.skip_scenario()
+                set_scenario_skipped(chapter_num, scenario_ids[current_index], True)
                 # Save state after skipping (no current_scenario)
-                save_scenario_state(
+                persist_scenario(
                     chapter=chapter_num,
                     current_index=current_index + 1,  # Move to next
                     completed=completed,
@@ -1192,11 +1210,12 @@ def interactive_scenarios(
                         console=console,
                     )
                     completed.add(current_index)
+                    set_scenario_skipped(chapter_num, scenario_ids[current_index], False)
                     total_points += points
                     engine.cleanup()
 
                     # Save state after completing scenario (no current_scenario)
-                    save_scenario_state(
+                    persist_scenario(
                         chapter=chapter_num,
                         current_index=current_index + 1,  # Move to next
                         completed=completed,
@@ -1227,7 +1246,7 @@ def interactive_scenarios(
                         console,
                     )
                     # Save state after using hint
-                    save_scenario_state(
+                    persist_scenario(
                         chapter=chapter_num,
                         current_index=current_index,
                         completed=completed,
@@ -1265,7 +1284,7 @@ def interactive_scenarios(
                         for cmd in ai_hint.suggested_commands[:3]:
                             console.print(f"  [success]$ {cmd}[/success]")
                     # Save state after using AI hint
-                    save_scenario_state(
+                    persist_scenario(
                         chapter=chapter_num,
                         current_index=current_index,
                         completed=completed,
@@ -1287,7 +1306,7 @@ def interactive_scenarios(
                     console.print(f"[error]{result.message}[/error]")
 
                 # Save state after each command
-                save_scenario_state(
+                persist_scenario(
                     chapter=chapter_num,
                     current_index=current_index,
                     completed=completed,
@@ -1303,7 +1322,7 @@ def interactive_scenarios(
 
     console.print()
     console.print(f"[info]Scenarios solved: {len(completed)}/{total}[/info]")
-    if total_points > 0:
+    if total_points > 0 and not review_only:
         console.print(f"[points]Total: {total_points} points[/points]")
 
         # Update gamification
@@ -1325,9 +1344,11 @@ def interactive_scenarios(
             )
             _handle_share_prompt(level_up["level"], level_up["name"], console)
 
-    read_prompt("\nPress Enter to continue...")
+    if not review_only:
+        read_prompt("\nPress Enter to continue...")
 
-    clear_scenario_state(chapter_num)
+    if not review_only:
+        clear_scenario_state(chapter_num)
 
     return outcome
 
@@ -2107,11 +2128,18 @@ def browse_chapters():
                     section == "quiz" and record.get("quiz_attempts", 0) > 0
                     and not record.get("quiz_completed")
                 ) else ""
-                console.print(f"    {status} [info]\\[{ch_num}][/info] {title}{retry}")
+                skipped_count = 0
+                if record.get("skipped_scenario_ids") or record.get("scenario_state"):
+                    chapter_scenarios = load_chapter(ch_num).get("scenarios", [])
+                    scenario_ids = [str(item.get("id") or f"index:{index}")
+                                    for index, item in enumerate(chapter_scenarios)]
+                    skipped_count = len(get_skipped_scenario_ids(ch_num, scenario_ids))
+                retry_scenarios = f" [warning]({skipped_count} skipped · r {ch_num})[/warning]" if skipped_count else ""
+                console.print(f"    {status} [info]\\[{ch_num}][/info] {title}{retry}{retry_scenarios}")
 
             console.print()
 
-        console.print("[hint]Enter chapter number (or 'q' to go back):[/hint]")
+        console.print("[hint]Enter chapter number, 'r <chapter>' to retry skipped scenarios, or 'q' to go back:[/hint]")
 
         try:
             user_input = read_prompt("> ").strip().lower()
@@ -2120,6 +2148,15 @@ def browse_chapters():
 
         if user_input == "q" or user_input == "":
             return
+
+        if user_input.startswith("r "):
+            chapter_text = user_input[2:].strip()
+            if chapter_text.isdigit() and int(chapter_text) in chapters:
+                retry_skipped_scenarios(int(chapter_text))
+                continue
+            console.print("[warning]Choose a listed chapter number.[/warning]")
+            read_prompt("Press Enter...")
+            continue
 
         try:
             selected = int(user_input)
@@ -2130,6 +2167,46 @@ def browse_chapters():
             read_prompt("Press Enter...")
         except ValueError:
             console.print("[warning]Enter a valid chapter number.[/warning]")
+            read_prompt("Press Enter...")
+
+
+def retry_skipped_scenarios(chapter_num: int) -> None:
+    """Retry a skipped scenario and return to the chapter browser."""
+    console = get_console()
+    chapter = load_chapter(chapter_num)
+    scenarios = chapter.get("scenarios", [])
+    scenario_ids = [str(item.get("id") or f"index:{index}")
+                    for index, item in enumerate(scenarios)]
+    record = load_progress().get("chapters", {}).get(str(chapter_num), {})
+    untracked_replay = bool(record.get("scenarios_completed")) and not get_skipped_scenario_ids(chapter_num, scenario_ids)
+    while True:
+        skipped_ids = set(get_skipped_scenario_ids(chapter_num, scenario_ids))
+        skipped = (scenarios if untracked_replay else
+                   [scenario for index, scenario in enumerate(scenarios)
+                    if scenario_ids[index] in skipped_ids])
+        clear_screen()
+        console.print(f"[info]Chapter {chapter_num}: {'revisit scenarios' if untracked_replay else 'skipped scenarios'}[/info]")
+        if not skipped:
+            console.print("[success]No skipped scenarios left.[/success]")
+            read_prompt("\nPress Enter to return to chapters...")
+            return
+        if untracked_replay:
+            console.print("[hint]No tracked skips. Older completed sections may have lost skip details; choose any scenario to revisit.[/hint]")
+        for index, scenario in enumerate(skipped, 1):
+            console.print(f"  [info]\\[{index}][/info] {scenario.get('title', scenario.get('id', 'Scenario'))}")
+        console.print("[hint]Choose a scenario, or q to return to chapters. Retries do not advance the lesson or award XP.[/hint]")
+        try:
+            choice = read_prompt("> ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            return
+        if choice in {"q", ""}:
+            return
+        if choice.isdigit() and 1 <= int(choice) <= len(skipped):
+            result = interactive_scenarios(chapter_num, [skipped[int(choice) - 1]], chapter["chapter"], review_only=True)
+            if result == "passed":
+                mark_reviewed_scenarios_passed(chapter_num, scenario_ids)
+        else:
+            console.print("[warning]Choose a listed number.[/warning]")
             read_prompt("Press Enter...")
 
 
