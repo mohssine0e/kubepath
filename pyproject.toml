@@ -1,6 +1,6 @@
 [project]
 name = "kubepath"
-version = "0.2.4"
+version = "0.2.5"
 description = "Interactive CLI application for learning Kubernetes"
 readme = "README.md"
 license = {text = "Apache-2.0"}

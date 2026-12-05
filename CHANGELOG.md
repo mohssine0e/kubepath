@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5 — 2026-12-05
+
+- Keep command history and cursor editing active when a launcher redirects standard
+  input but output still has a terminal. Use the controlling terminal when needed.
+- Add a regression test for arrow keys with redirected standard input.
+
 ## 0.2.4 — 2026-12-05
 
 - Show skipped scenario counts in the chapter browser. Enter `r <chapter>` to

@@ -6,6 +6,7 @@ import typer
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.history import InMemoryHistory
+from prompt_toolkit.input.defaults import create_input
 from prompt_toolkit.output.defaults import create_output
 
 from kubepath import __version__
@@ -192,11 +193,25 @@ app = typer.Typer(
 
 
 def read_prompt(message: str = "", history: InMemoryHistory | None = None) -> str:
-    """Read a line with terminal editing when attached to a terminal."""
-    if sys.stdin.isatty():
+    """Use a terminal editor even when only output owns the terminal."""
+    if any(stream is not None and stream.isatty()
+           for stream in (sys.stdin, sys.stdout, sys.stderr)):
         return PromptSession(
-            history=history, output=create_output(always_prefer_tty=True)
+            history=history,
+            input=create_input(always_prefer_tty=True),
+            output=create_output(always_prefer_tty=True),
         ).prompt(message)
+    # Some launchers pipe all standard streams but leave a controlling terminal.
+    # Keep keyboard editing on that terminal instead of reading escape bytes as text.
+    try:
+        with open("/dev/tty", "r+", encoding="utf-8") as terminal:
+            return PromptSession(
+                history=history,
+                input=create_input(stdin=terminal),
+                output=create_output(stdout=terminal),
+            ).prompt(message)
+    except OSError:
+        pass
     return input(message)
 
 

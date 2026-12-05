@@ -208,7 +208,7 @@ This may take a few minutes the first time as it downloads the Kubernetes compon
 
 ```bash
 # Install the release as an isolated uv tool
-uv tool install https://github.com/mohssine0e/kubepath/releases/download/v0.2.4/kubepath-0.2.4-py3-none-any.whl
+uv tool install https://github.com/mohssine0e/kubepath/releases/download/v0.2.5/kubepath-0.2.5-py3-none-any.whl
 
 # Run it from any directory without activating an environment
 kubepath --version
@@ -402,7 +402,7 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 **Ready to master Kubernetes?** Start your journey today:
 
 ```bash
-uv tool install https://github.com/mohssine0e/kubepath/releases/download/v0.2.4/kubepath-0.2.4-py3-none-any.whl && kubepath
+uv tool install https://github.com/mohssine0e/kubepath/releases/download/v0.2.5/kubepath-0.2.5-py3-none-any.whl && kubepath
 ```
 
 Happy learning!

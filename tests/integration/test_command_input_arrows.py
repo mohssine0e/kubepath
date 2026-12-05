@@ -1,7 +1,11 @@
 """Terminal key behavior for the command prompt."""
 
 import os
+import pty
+import select
+import subprocess
 import sys
+import time
 
 import pexpect
 import pytest
@@ -54,6 +58,39 @@ def test_arrow_editing_when_stdout_is_redirected(tmp_path):
         assert result_file.read_text().strip() == "RESULT:'echo abXc'"
     finally:
         child.close()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="requires a POSIX PTY")
+def test_arrow_editing_when_stdin_is_redirected():
+    master, slave = pty.openpty()
+    code = (
+        "from kubepath.cli import get_command_input; "
+        "print('RESULT:' + repr(get_command_input(['echo abc'])), flush=True)"
+    )
+    process = subprocess.Popen(
+        [sys.executable, "-c", code], stdin=subprocess.PIPE,
+        stdout=slave, stderr=slave,
+        env={**os.environ, "TERM": "dumb", "KUBEPATH_NO_UPDATE": "1"},
+    )
+    os.close(slave)
+    output = bytearray()
+    try:
+        deadline = time.monotonic() + 10
+        while b"$" not in output and time.monotonic() < deadline:
+            if select.select([master], [], [], 0.1)[0]:
+                output.extend(os.read(master, 4096))
+        assert b"$" in output
+        os.write(master, b"\x1b[A\x1b[DX\r")
+        while b"RESULT:" not in output and time.monotonic() < deadline:
+            if select.select([master], [], [], 0.1)[0]:
+                output.extend(os.read(master, 4096))
+        assert b"RESULT:'echo abXc'" in output
+    finally:
+        if process.poll() is None:
+            process.terminate()
+        process.wait(timeout=5)
+        os.close(master)
+        process.stdin.close()
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="pexpect requires a POSIX PTY")
