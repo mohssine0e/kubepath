@@ -119,6 +119,16 @@ def test_scenario_checkpoint_uses_ids_after_reordering(tmp_path, monkeypatch):
     assert resolve_scenario_state(legacy, ["first", "second"])[:3] == (1, {0}, 15)
 
 
+def test_new_scenario_before_saved_cursor_is_not_missed(tmp_path, monkeypatch):
+    monkeypatch.setenv("KUBEPATH_PROGRESS_DIR", str(tmp_path))
+    save_scenario_state(8, 2, {0}, 15, scenario_ids=["first", "skipped", "current"])
+    saved = load_scenario_state(8)
+    assert saved["scenario_ids"] == ["first", "skipped", "current"]
+    assert resolve_scenario_state(saved, ["first", "new", "skipped", "current"])[:3] == (1, {0}, 15)
+    # Skipped items already in the catalog remain behind the cursor.
+    assert resolve_scenario_state(saved, ["first", "skipped", "current"])[:3] == (2, {0}, 15)
+
+
 class TestSaveProgress:
     """Tests for save_progress function."""
 

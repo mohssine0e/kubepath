@@ -1159,6 +1159,13 @@ def interactive_scenarios(
                 return "quit"
 
             if user_input.lower() in ("s", "skip"):
+                console.print("[warning]Skip this scenario and move on? [y/N][/warning]")
+                try:
+                    confirmed = read_prompt("> ").strip().lower() in {"y", "yes"}
+                except (EOFError, KeyboardInterrupt):
+                    confirmed = False
+                if not confirmed:
+                    continue
                 engine.skip_scenario()
                 # Save state after skipping (no current_scenario)
                 save_scenario_state(

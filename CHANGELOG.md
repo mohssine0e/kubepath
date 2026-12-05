@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3 — 2026-12-05
+
+- Ask before skipping a scenario, reducing accidental advances.
+- Include the scenario catalog in checkpoints so newly inserted exercises before
+  a saved cursor are visited when learning resumes.
+- Label progress bars as route position; skipped sections still do not count as
+  mastery.
+
 ## 0.2.2 — 2026-12-03
 
 - Use terminal-aware input for menu, lesson, quiz, and pause prompts so arrow

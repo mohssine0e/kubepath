@@ -61,7 +61,7 @@ class TestCLIApp:
     def test_version_command(self):
         result = runner.invoke(app, ["--version"])
         assert result.exit_code == 0
-        assert result.stdout.strip() == "Kubepath 0.2.2"
+        assert result.stdout.strip() == "Kubepath 0.2.3"
 
     def test_stats_command_is_read_only(self, tmp_path):
         result = runner.invoke(app, ["stats"])

@@ -473,6 +473,7 @@ def save_scenario_state(
         },
     }
     if scenario_ids is not None:
+        state["scenario_ids"] = list(scenario_ids)
         state["current_id"] = scenario_ids[current_index] if current_index < len(scenario_ids) else None
         state["completed_ids"] = [scenario_ids[index] for index in sorted(completed) if index < len(scenario_ids)]
     progress["chapters"][chapter_key]["scenario_state"] = state
@@ -527,6 +528,18 @@ def resolve_scenario_state(state: dict[str, Any] | None, scenario_ids: list[str]
         if not isinstance(current, int) or not 0 <= current <= len(scenario_ids):
             current = 0
         resume = state.get("current_scenario")
+    # An added item before the saved cursor is still new work. Existing skipped
+    # items were part of the old catalog, so do not replay them automatically.
+    previous_ids = state.get("scenario_ids")
+    if isinstance(previous_ids, list):
+        previous_set = set(previous_ids)
+        inserted_before = next(
+            (index for index, item_id in enumerate(scenario_ids[:current])
+             if item_id not in previous_set and index not in completed), None
+        )
+        if inserted_before is not None:
+            current = inserted_before
+            resume = None
     points = state.get("total_points", 0)
     return current, completed, points if isinstance(points, int) and points >= 0 else 0, resume
 
