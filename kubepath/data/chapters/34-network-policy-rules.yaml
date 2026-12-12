@@ -241,9 +241,9 @@ command_practice:
   - id: "cmd-01"
     title: "Create Multi-Source Ingress"
     instructions: |
-      **What we're doing:** Allow traffic from multiple sources (OR logic).
+      Allow traffic from multiple sources (OR logic).
 
-      **Why this matters:** Real apps often need access from multiple sources.
+      Real apps often need access from multiple sources.
 
       Create a policy allowing frontend OR monitoring:
     command_hint: |
@@ -277,9 +277,9 @@ command_practice:
   - id: "cmd-02"
     title: "Create Egress to External"
     instructions: |
-      **What we're doing:** Allow pods to access external HTTPS endpoints.
+      Allow pods to access external HTTPS endpoints.
 
-      **Why this matters:** Apps often need to call external APIs.
+      Apps often need to call external APIs.
 
       Create egress policy for HTTPS:
     command_hint: |
@@ -316,9 +316,9 @@ command_practice:
   - id: "cmd-03"
     title: "View Policy Details"
     instructions: |
-      **What we're doing:** Inspect the rules in a network policy.
+      Inspect the rules in a network policy.
 
-      **Why this matters:** Understanding existing policies is crucial
+      Understanding existing policies is crucial
       for debugging.
 
       Describe a network policy:

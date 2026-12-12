@@ -172,9 +172,9 @@ command_practice:
   - id: "cmd-01"
     title: "Create a Service"
     instructions: |
-      **What we're doing:** Create a Service to expose pods.
+      Create a Service to expose pods.
 
-      **Why this matters:** Services are essential for pod-to-pod communication.
+      Services are essential for pod-to-pod communication.
 
       First create a deployment, then expose it:
     command_hint: "kubectl create deployment web --image=nginx --replicas=3 && kubectl expose deployment web --port=80"
@@ -189,9 +189,9 @@ command_practice:
   - id: "cmd-02"
     title: "View Service Endpoints"
     instructions: |
-      **What we're doing:** See which pod IPs the Service routes to.
+      See which pod IPs the Service routes to.
 
-      **Why this matters:** Endpoints show you the actual pod IPs behind a Service.
+      Endpoints show you the actual pod IPs behind a Service.
       Useful for debugging when Services don't work.
 
       View the endpoints:
@@ -206,9 +206,9 @@ command_practice:
   - id: "cmd-03"
     title: "Test Service DNS"
     instructions: |
-      **What we're doing:** Verify DNS resolution works for the Service.
+      Verify DNS resolution works for the Service.
 
-      **Why this matters:** If pods can't resolve Service names, they can't communicate.
+      If pods can't resolve Service names, they can't communicate.
 
       Run a DNS lookup from inside a pod:
     command_hint: "kubectl run dns-test --image=busybox --rm -it --restart=Never -- nslookup web.default.svc.cluster.local"

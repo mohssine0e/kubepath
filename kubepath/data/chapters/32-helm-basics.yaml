@@ -255,9 +255,9 @@ command_practice:
   - id: "cmd-01"
     title: "Inspect a Chart's Values"
     instructions: |
-      **What we're doing:** Inspect the default values of Kubepath's local chart.
+      Inspect the default values of Kubepath's local chart.
 
-      **Why this matters:** Values are the chart's inputs. Here, `image` controls
+      Values are the chart's inputs. Here, `image` controls
       the Deployment container image used by the upcoming scenarios.
 
       Run `helm show values` with the bundled chart path:
@@ -272,9 +272,9 @@ command_practice:
   - id: "cmd-02"
     title: "Lint the Local Chart"
     instructions: |
-      **What we're doing:** Check that the chart's templates and metadata are valid.
+      Check that the chart's templates and metadata are valid.
 
-      **Why this matters:** `helm lint` catches chart problems before install.
+      `helm lint` catches chart problems before install.
 
       Lint the bundled chart:
     command_hint: "helm lint {helm_chart}"
@@ -288,9 +288,9 @@ command_practice:
   - id: "cmd-03"
     title: "Render a Value Override"
     instructions: |
-      **What we're doing:** Render the chart with a different image value.
+      Render the chart with a different image value.
 
-      **Why this matters:** `helm template` shows the Kubernetes manifests
+      `helm template` shows the Kubernetes manifests
       before you install anything. Check the rendered Deployment image.
 
       Render a preview using `--set-string image=nginx:1.27-alpine`:

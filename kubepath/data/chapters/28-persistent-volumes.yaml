@@ -236,9 +236,9 @@ command_practice:
   - id: "cmd-01"
     title: "Create a PersistentVolume"
     instructions: |
-      **What we're doing:** Create a PV as the storage administrator.
+      Create a PV as the storage administrator.
 
-      **Why this matters:** PVs are the foundation for persistent storage.
+      PVs are the foundation for persistent storage.
 
       Create a PV:
     command_hint: |
@@ -269,9 +269,9 @@ command_practice:
   - id: "cmd-02"
     title: "Create a PersistentVolumeClaim"
     instructions: |
-      **What we're doing:** Request storage as a user/developer.
+      Request storage as a user/developer.
 
-      **Why this matters:** PVCs are how applications request storage.
+      PVCs are how applications request storage.
 
       Create a PVC that binds to the PV:
     command_hint: |
@@ -300,9 +300,9 @@ command_practice:
   - id: "cmd-03"
     title: "Use PVC in a Pod"
     instructions: |
-      **What we're doing:** Create a pod that uses the PVC.
+      Create a pod that uses the PVC.
 
-      **Why this matters:** This completes the storage chain: PV → PVC → Pod.
+      This completes the storage chain: PV → PVC → Pod.
 
       Create a pod using the PVC:
     command_hint: "kubectl run pvc-user --image=nginx --overrides='{\"spec\":{\"volumes\":[{\"name\":\"data\",\"persistentVolumeClaim\":{\"claimName\":\"practice-pvc\"}}],\"containers\":[{\"name\":\"pvc-user\",\"image\":\"nginx\",\"volumeMounts\":[{\"name\":\"data\",\"mountPath\":\"/data\"}]}]}}'"

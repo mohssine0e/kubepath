@@ -243,9 +243,9 @@ command_practice:
   - id: "cmd-01"
     title: "View Pod Logs"
     instructions: |
-      **What we're doing:** Retrieve logs from a running container.
+      Retrieve logs from a running container.
 
-      **Why this matters:** Logs are your first debugging tool.
+      Logs are your first debugging tool.
 
       Create a pod and view its logs:
     command_hint: "kubectl run log-pod --image=busybox --restart=Never -- sh -c 'echo Started; sleep 3600'"
@@ -260,9 +260,9 @@ command_practice:
   - id: "cmd-02"
     title: "Follow Logs"
     instructions: |
-      **What we're doing:** Stream logs in real-time.
+      Stream logs in real-time.
 
-      **Why this matters:** Watch live application output.
+      Watch live application output.
 
       Wait for the Pod, then read the latest log lines:
     command_hint: "kubectl wait --for=condition=Ready pod/log-pod --timeout=90s && kubectl logs log-pod --tail=10"
@@ -277,9 +277,9 @@ command_practice:
   - id: "cmd-03"
     title: "Inspect Pod Events"
     instructions: |
-      **What we're doing:** Inspect the Pod's configuration, status, and events.
+      Inspect the Pod's configuration, status, and events.
 
-      **Why this matters:** Events often explain scheduling and startup trouble.
+      Events often explain scheduling and startup trouble.
 
       If your cluster provides a Metrics API, also try `kubectl top pods`
       to inspect current CPU and memory usage.

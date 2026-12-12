@@ -196,9 +196,9 @@ command_practice:
   - id: "cmd-01"
     title: "Create Pod with Init Container"
     instructions: |
-      **What we're doing:** Create a pod that waits for something before starting.
+      Create a pod that waits for something before starting.
 
-      **Why this matters:** Init containers ensure dependencies are ready
+      Init containers ensure dependencies are ready
       before your app tries to use them.
 
       Create a YAML file with an init container, then apply it:
@@ -230,11 +230,10 @@ command_practice:
   - id: "cmd-02"
     title: "View Init Container Logs"
     instructions: |
-      **What we're doing:** Check what happened in the init container.
+      Check what happened in the init container.
 
-      **Why this matters:** Init container logs help you debug startup issues.
+      Init container logs help you debug startup issues.
 
-      **The command:**
       ```
       kubectl logs <pod> -c <container-name>
                          ↑
@@ -253,9 +252,9 @@ command_practice:
   - id: "cmd-03"
     title: "Create Multi-Container Pod"
     instructions: |
-      **What we're doing:** Create a pod with two containers that share a volume.
+      Create a pod with two containers that share a volume.
 
-      **Why this matters:** This is the foundation for sidecar patterns.
+      This is the foundation for sidecar patterns.
 
       Create a pod with main app and sidecar:
     command_hint: |
@@ -330,6 +329,9 @@ scenarios:
 
   - id: "scenario-02"
     title: "Wrong Container Logs"
+    debrief:
+      cause: "The Pod has more than one container, and the default logs command did not select the sidecar."
+      fix: "Use kubectl logs multi-logs -c sidecar to select the container whose output you need."
     description: |
       You're trying to view logs from a multi-container pod but getting the wrong container's output.
 

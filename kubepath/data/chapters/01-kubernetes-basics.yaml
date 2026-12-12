@@ -148,14 +148,14 @@ command_practice:
   - id: "cmd-01"
     title: "Check kubectl Installation"
     instructions: |
-      **What we're doing:** Verify that kubectl (the Kubernetes command-line tool) is installed.
+      Verify that kubectl (the Kubernetes command-line tool) is installed.
 
-      **Why this matters:** kubectl is your primary way to interact with Kubernetes.
+      kubectl is your primary way to interact with Kubernetes.
       Everything you do with K8s goes through this tool.
 
       **Memory trick:** kubectl = "kube control" = control your Kubernetes cluster
 
-      Run this command to see your kubectl version:
+      Try a command to see your kubectl version:
     command_hint: "kubectl version --client"
     validation:
       type: "command_output"
@@ -167,14 +167,14 @@ command_practice:
   - id: "cmd-02"
     title: "Check Cluster Connection"
     instructions: |
-      **What we're doing:** Verify your kubectl can talk to a Kubernetes cluster.
+      Verify your kubectl can talk to a Kubernetes cluster.
 
-      **Why this matters:** Before you can deploy anything, you need to confirm
+      Before you can deploy anything, you need to confirm
       your cluster is accessible.
 
       **Memory trick:** cluster-info = "tell me about the cluster"
 
-      Run this command to see your cluster details:
+      Try a command to see your cluster details:
     command_hint: "kubectl cluster-info"
     validation:
       type: "command_output"
@@ -186,9 +186,9 @@ command_practice:
   - id: "cmd-03"
     title: "List Cluster Nodes"
     instructions: |
-      **What we're doing:** See all the machines (nodes) in your cluster.
+      See all the machines (nodes) in your cluster.
 
-      **Why this matters:** Nodes are the workers that run your containers.
+      Nodes are the workers that run your containers.
       Knowing how many nodes you have tells you your cluster's capacity.
 
       **The command pattern:**
@@ -201,7 +201,7 @@ command_practice:
 
       **Memory trick:** "get" = "show me all the ___"
 
-      Run this command to list your nodes:
+      Try a command to list your nodes:
     command_hint: "kubectl get nodes"
     validation:
       type: "command_output"

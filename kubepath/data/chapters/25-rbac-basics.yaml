@@ -223,9 +223,9 @@ command_practice:
   - id: "cmd-01"
     title: "Create a Role"
     instructions: |
-      **What we're doing:** Create a Role that allows reading pods.
+      Create a Role that allows reading pods.
 
-      **Why this matters:** This is how you define permissions in Kubernetes.
+      This is how you define permissions in Kubernetes.
 
       Create a pod-reader role:
     command_hint: "kubectl create role pod-reader --verb=get,list,watch --resource=pods"
@@ -240,9 +240,9 @@ command_practice:
   - id: "cmd-02"
     title: "Create a RoleBinding"
     instructions: |
-      **What we're doing:** Bind the Role to a ServiceAccount.
+      Bind the Role to a ServiceAccount.
 
-      **Why this matters:** Without a binding, the Role has no effect.
+      Without a binding, the Role has no effect.
 
       Create a RoleBinding:
     command_hint: "kubectl create rolebinding pod-reader-binding --role=pod-reader --serviceaccount=default:default"
@@ -257,9 +257,9 @@ command_practice:
   - id: "cmd-03"
     title: "Check Permissions"
     instructions: |
-      **What we're doing:** Verify what actions are allowed.
+      Verify what actions are allowed.
 
-      **Why this matters:** `kubectl auth can-i` helps debug permission issues.
+      `kubectl auth can-i` helps debug permission issues.
 
       Check if the default ServiceAccount can list pods:
     command_hint: "kubectl auth can-i list pods --as=system:serviceaccount:default:default"

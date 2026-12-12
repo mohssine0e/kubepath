@@ -222,9 +222,9 @@ command_practice:
   - id: "cmd-01"
     title: "Run Pod as Non-Root"
     instructions: |
-      **What we're doing:** Create a pod that runs as a specific user ID.
+      Create a pod that runs as a specific user ID.
 
-      **Why this matters:** Running as root inside containers is a
+      Running as root inside containers is a
       security risk.
 
       Create a pod running as UID 1000:
@@ -240,9 +240,9 @@ command_practice:
   - id: "cmd-02"
     title: "Check Container User"
     instructions: |
-      **What we're doing:** Verify the user ID inside a running container.
+      Verify the user ID inside a running container.
 
-      **Why this matters:** Confirms the security settings are applied.
+      Confirms the security settings are applied.
 
       Wait for the Pod to start, then check who the container is running as:
     command_hint: "kubectl wait --for=condition=Ready pod/nonroot-pod --timeout=90s && kubectl exec nonroot-pod -- id"
@@ -257,9 +257,9 @@ command_practice:
   - id: "cmd-03"
     title: "Test Read-Only Filesystem"
     instructions: |
-      **What we're doing:** Create a pod with read-only root filesystem.
+      Create a pod with read-only root filesystem.
 
-      **Why this matters:** Prevents attackers from writing malware to
+      Prevents attackers from writing malware to
       the container filesystem.
 
       Note: The pod might fail since nginx needs to write - this demonstrates
@@ -276,6 +276,9 @@ command_practice:
 scenarios:
   - id: "scenario-01"
     title: "Pod Runs as Root"
+    debrief:
+      cause: "The Pod's process uses UID 0 because it has no non-root security context."
+      fix: "Run the replacement Pod with a nonzero runAsUser and runAsNonRoot enabled, then verify the process UID."
     description: |
       Security scan found a pod running as root!
 

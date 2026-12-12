@@ -213,9 +213,9 @@ command_practice:
   - id: "cmd-01"
     title: "Add Labels to a Pod"
     instructions: |
-      **What we're doing:** Create a pod with labels, then add more labels.
+      Create a pod with labels, then add more labels.
 
-      **Why this matters:** Labels are essential for organization. You'll use
+      Labels are essential for organization. You'll use
       them constantly in production.
 
       **Adding labels at creation:**
@@ -241,9 +241,9 @@ command_practice:
   - id: "cmd-02"
     title: "Select Pods by Label"
     instructions: |
-      **What we're doing:** Find pods using label selectors.
+      Find pods using label selectors.
 
-      **Why this matters:** In a cluster with hundreds of pods, selectors
+      In a cluster with hundreds of pods, selectors
       let you find exactly what you need.
 
       **The -l flag:**
@@ -265,9 +265,9 @@ command_practice:
   - id: "cmd-03"
     title: "View All Labels"
     instructions: |
-      **What we're doing:** See labels on all pods in a tabular format.
+      See labels on all pods in a tabular format.
 
-      **Why this matters:** Quick way to see how pods are organized.
+      Quick way to see how pods are organized.
 
       **The --show-labels flag:**
       ```

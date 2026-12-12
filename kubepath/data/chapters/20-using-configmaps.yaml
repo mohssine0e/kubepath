@@ -7,6 +7,46 @@ chapter_summary:
   - "Use configMapKeyRef for selected environment variables; use envFrom for every key."
   - "Mount a ConfigMap as files when the application reads configuration from disk."
   - "Environment variables need a pod restart to change; volume files update eventually, except subPath mounts."
+  - "A referenced key must exist: a missing key can stop container configuration before the application starts."
+  - "Use Pod events and the ConfigMap's data keys to diagnose a failed reference before changing the manifest."
+
+recall:
+  commands:
+    - "kubectl describe pod broken-env-pod"
+    - "kubectl get configmap app-config -o yaml"
+    - "kubectl exec broken-env-pod -- printenv DATABASE_URL"
+  traps:
+    - "Changing a ConfigMap does not refresh environment variables already captured by a running container."
+    - "A ConfigMap file mounted through subPath does not receive automatic updates."
+  questions:
+    - id: cm-missing-key
+      type: multiple_choice
+      question: "A Pod requests DATABASE_URL from app-config, but the ConfigMap only has DB_URL. What is the likely failure?"
+      options:
+        - "The container starts with an empty DATABASE_URL."
+        - "The container cannot be configured because the requested key is missing."
+        - "The ConfigMap is deleted automatically."
+        - "The Pod silently uses DB_URL instead."
+      correct: 1
+      explanation: "configMapKeyRef names an exact key. Check Pod events and the ConfigMap keys to find the mismatch."
+    - id: cm-inspect-pod
+      type: command_challenge
+      question: "Write a kubectl command to inspect events and configuration errors for Pod broken-env-pod."
+      expected_contains: "kubectl describe pod broken-env-pod"
+      alternatives:
+        - "kubectl describe pod broken-env-pod"
+        - "kubectl describe pods broken-env-pod"
+      explanation: "kubectl describe pod broken-env-pod shows events, including missing ConfigMap key errors."
+    - id: cm-update-behavior
+      type: multiple_choice
+      question: "A running Pod reads LOG_LEVEL through an environment variable. You update its ConfigMap. What should you expect?"
+      options:
+        - "The environment variable changes immediately."
+        - "The container keeps its old value until a new Pod starts."
+        - "Kubernetes removes the environment variable."
+        - "The ConfigMap becomes immutable."
+      correct: 1
+      explanation: "Environment variables are captured when the container starts; replace the Pod to read the new value."
 
 concepts:
   - title: "ConfigMaps as Environment Variables"
@@ -94,11 +134,21 @@ concepts:
 
       **Key insight:** Use `envFrom` for simplicity. Use `valueFrom`
       when you need to cherry-pick or rename variables.
+
+      **Editing a live ConfigMap:** First inspect it with
+      `kubectl get configmap NAME -o yaml`. Run `kubectl edit configmap NAME`
+      to open the resource in your terminal editor; save and exit to apply the
+      change. `kubectl patch configmap NAME --type merge -p '{"data":{"KEY":"value"}}'`
+      is a non-interactive alternative for changing a data key. In Kubepath's
+      scenario prompt, `kubectl edit` opens the editor directly. Pod environment
+      references are usually immutable after creation, so change a controller
+      or recreate the Pod if the reference itself must change.
     key_points:
       - "valueFrom.configMapKeyRef for individual keys"
       - "envFrom.configMapRef for all keys at once"
       - "Keys become environment variable names"
       - "envFrom is simpler but less flexible"
+      - "Inspect a live ConfigMap before editing; kubectl edit opens an editor, while kubectl patch changes selected fields"
 
   - title: "ConfigMaps as Volumes"
     content: |
@@ -274,9 +324,9 @@ command_practice:
   - id: "cmd-01"
     title: "Use ConfigMap in Env Vars"
     instructions: |
-      **What we're doing:** Create a pod that reads ConfigMap as environment variables.
+      Create a pod that reads ConfigMap as environment variables.
 
-      **Why this matters:** This is how most applications consume configuration.
+      This is how most applications consume configuration.
 
       Apply the ConfigMap and a Pod whose envFrom references it:
     command_hint: |
@@ -319,9 +369,9 @@ command_practice:
   - id: "cmd-02"
     title: "Mount ConfigMap as Volume"
     instructions: |
-      **What we're doing:** Mount a ConfigMap as files in a container.
+      Mount a ConfigMap as files in a container.
 
-      **Why this matters:** Applications often expect config files at
+      Applications often expect config files at
       specific paths (like /etc/nginx/nginx.conf).
 
       Apply a ConfigMap and a Pod that mounts it at /etc/app:
@@ -368,9 +418,9 @@ command_practice:
   - id: "cmd-03"
     title: "Verify ConfigMap in Pod"
     instructions: |
-      **What we're doing:** Check that the ConfigMap values are visible in the pod.
+      Check that the ConfigMap values are visible in the pod.
 
-      **Why this matters:** Always verify your configuration is correctly
+      Always verify your configuration is correctly
       injected before assuming it works.
 
       Check the environment variables in the pod:
@@ -386,16 +436,18 @@ command_practice:
 scenarios:
   - id: "scenario-01"
     title: "ConfigMap Key Missing"
+    tools:
+      - "kubectl describe pod broken-env-pod to read the failure"
+      - "kubectl get configmap app-config -o yaml to compare keys"
+      - "kubectl edit configmap app-config to change its data; type kubectl edit at the $ prompt"
+    debrief:
+      cause: "The Pod requests DATABASE_URL, but app-config contains DB_URL. ConfigMap key references must match exactly."
+      fix: "Add DATABASE_URL with the intended value to app-config, then let the Pod start and verify its environment variable. Editing the Pod's key reference is another valid repair if you recreate the Pod."
+    migrate_existing_pods: true
+    preload_kind_images: true
     description: |
-      A pod fails with:
-
-      ```
-      CreateContainerConfigError: configmap key "DATABASE_URL" not found
-      ```
-
-      The ConfigMap exists but the pod can't find the key!
-
-      Your mission: Fix the configuration mismatch!
+      A Pod reports `CreateContainerConfigError: configmap key "DATABASE_URL" not found`.
+      The ConfigMap exists. Find the mismatch and repair the Pod's configuration.
     manifest: |
       apiVersion: v1
       kind: ConfigMap
@@ -412,7 +464,8 @@ scenarios:
       spec:
         containers:
         - name: app
-          image: nginx
+          image: nginx:alpine
+          imagePullPolicy: IfNotPresent
           env:
           - name: DATABASE_URL
             valueFrom:
@@ -437,6 +490,14 @@ scenarios:
 
   - id: "scenario-02"
     title: "ConfigMap Not Updating"
+    tools:
+      - "kubectl get configmap update-config -o yaml to inspect LOG_LEVEL"
+      - "kubectl edit configmap update-config to change the value"
+      - "kubectl rollout restart deployment/update-app to replace Pods"
+    debrief:
+      cause: "The running container captured LOG_LEVEL from the ConfigMap when it started; changing the ConfigMap does not refresh that environment variable."
+      fix: "Set LOG_LEVEL=debug in update-config, restart update-app, and verify the new container reads debug."
+    preload_kind_images: true
     description: |
       A Deployment reads LOG_LEVEL from a ConfigMap. It currently sees "info".
       Change the ConfigMap to "debug", replace the running pod through the

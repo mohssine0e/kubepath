@@ -237,12 +237,11 @@ command_practice:
   - id: "cmd-01"
     title: "Create ConfigMap from Literals"
     instructions: |
-      **What we're doing:** Create a ConfigMap with key-value pairs.
+      Create a ConfigMap with key-value pairs.
 
-      **Why this matters:** This is the quickest way to create config
+      This is the quickest way to create config
       for testing and simple use cases.
 
-      **The command:**
       ```
       kubectl create configmap <name> --from-literal=KEY=value
       ```
@@ -260,9 +259,9 @@ command_practice:
   - id: "cmd-02"
     title: "Create ConfigMap from File"
     instructions: |
-      **What we're doing:** Create a ConfigMap that contains a config file.
+      Create a ConfigMap that contains a config file.
 
-      **Why this matters:** Many applications need config files
+      Many applications need config files
       (nginx.conf, application.properties, etc.).
 
       First create a file, then create the ConfigMap:
@@ -278,9 +277,9 @@ command_practice:
   - id: "cmd-03"
     title: "View ConfigMap Contents"
     instructions: |
-      **What we're doing:** Inspect what's stored in a ConfigMap.
+      Inspect what's stored in a ConfigMap.
 
-      **Why this matters:** You need to verify your configuration is correct
+      You need to verify your configuration is correct
       before using it in pods.
 
       **Two ways to view:**
@@ -301,6 +300,13 @@ command_practice:
 scenarios:
   - id: "scenario-01"
     title: "ConfigMap Key Not Found"
+    tools:
+      - "kubectl describe pod config-pod to inspect the error"
+      - "kubectl get configmap to compare names"
+      - "kubectl create configmap NAME --from-literal=LOG_LEVEL=debug to add a correctly named ConfigMap"
+    debrief:
+      cause: "The Pod references app-settings, but the existing ConfigMap is named app-setting. Names must match exactly."
+      fix: "Create a ConfigMap with the referenced name and data, or recreate the Pod with a reference to the existing name; then confirm LOG_LEVEL is present."
     description: |
       A pod is failing to start with this error:
 
@@ -348,6 +354,12 @@ scenarios:
 
   - id: "scenario-02"
     title: "ConfigMap Value is a Number"
+    tools:
+      - "kubectl get configmap app-numbers -o yaml to inspect its data"
+      - "kubectl edit configmap app-numbers to add or change string values"
+    debrief:
+      cause: "ConfigMap data values must be strings; the installed ConfigMap also lacks PORT and TIMEOUT."
+      fix: "Add PORT and TIMEOUT as string data values, then inspect the stored ConfigMap to confirm both keys."
     description: |
       A ConfigMap was created but the application is getting wrong data types.
       Numbers are being read as strings.

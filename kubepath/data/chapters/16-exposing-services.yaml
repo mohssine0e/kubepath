@@ -216,9 +216,9 @@ command_practice:
   - id: "cmd-01"
     title: "Create a NodePort Service"
     instructions: |
-      **What we're doing:** Expose a deployment externally using NodePort.
+      Expose a deployment externally using NodePort.
 
-      **Why this matters:** NodePort is the simplest way to get external access
+      NodePort is the simplest way to get external access
       without cloud infrastructure.
 
       First create a deployment, then expose it with NodePort:
@@ -234,9 +234,9 @@ command_practice:
   - id: "cmd-02"
     title: "Find the NodePort"
     instructions: |
-      **What we're doing:** Discover which port was assigned to the Service.
+      Discover which port was assigned to the Service.
 
-      **Why this matters:** You need the nodePort to access the service externally.
+      You need the nodePort to access the service externally.
 
       **Reading the output:**
       ```
@@ -259,9 +259,9 @@ command_practice:
   - id: "cmd-03"
     title: "Create with Specific NodePort"
     instructions: |
-      **What we're doing:** Create a NodePort Service with a specific port number.
+      Create a NodePort Service with a specific port number.
 
-      **Why this matters:** Sometimes you need a predictable port for firewall rules
+      Sometimes you need a predictable port for firewall rules
       or documentation.
 
       Create a service YAML with nodePort specified:
@@ -335,6 +335,9 @@ scenarios:
 
   - id: "scenario-02"
     title: "LoadBalancer Stuck Pending"
+    debrief:
+      cause: "This practice cluster has no load balancer implementation to assign an external address."
+      fix: "Change my-lb to NodePort and inspect the allocated node port to access it through a node address."
     description: |
       A LoadBalancer service shows EXTERNAL-IP as <pending> indefinitely:
 

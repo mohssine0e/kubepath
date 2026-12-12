@@ -189,9 +189,9 @@ command_practice:
   - id: "cmd-01"
     title: "Check Pod Status"
     instructions: |
-      **What we're doing:** Get a quick overview of pod health.
+      Get a quick overview of pod health.
 
-      **Why this matters:** The first step in debugging is understanding
+      The first step in debugging is understanding
       the current state.
 
       **Useful flags:**
@@ -212,9 +212,9 @@ command_practice:
   - id: "cmd-02"
     title: "Describe Pod Details"
     instructions: |
-      **What we're doing:** Get detailed information about a pod.
+      Get detailed information about a pod.
 
-      **Why this matters:** Describe shows events, conditions, and
+      Describe shows events, conditions, and
       configuration - essential for understanding failures.
 
       **What to look for:**
@@ -234,9 +234,9 @@ command_practice:
   - id: "cmd-03"
     title: "View Container Logs"
     instructions: |
-      **What we're doing:** See what the container is outputting.
+      See what the container is outputting.
 
-      **Why this matters:** Application errors and startup messages
+      Application errors and startup messages
       appear in logs. This is often where you find the root cause.
 
       View the nginx access logs:

@@ -186,9 +186,9 @@ command_practice:
   - id: "cmd-01"
     title: "Scale a Deployment"
     instructions: |
-      **What we're doing:** Increase the number of running pods.
+      Increase the number of running pods.
 
-      **Why this matters:** Scaling is how you handle increased load
+      Scaling is how you handle increased load
       or reduce costs during quiet periods.
 
       First create a deployment, scale it, then wait for the replicas:
@@ -205,11 +205,10 @@ command_practice:
   - id: "cmd-02"
     title: "Update Deployment Image"
     instructions: |
-      **What we're doing:** Change the container image to trigger a rolling update.
+      Change the container image to trigger a rolling update.
 
-      **Why this matters:** This is how you deploy new versions of your app.
+      This is how you deploy new versions of your app.
 
-      **The command:**
       ```
       kubectl set image deployment/<name> <container>=<new-image>
       ```
@@ -227,11 +226,10 @@ command_practice:
   - id: "cmd-03"
     title: "Watch Rollout Status"
     instructions: |
-      **What we're doing:** Monitor the progress of a rolling update.
+      Monitor the progress of a rolling update.
 
-      **Why this matters:** You need to verify updates complete successfully.
+      You need to verify updates complete successfully.
 
-      **The command:**
       ```
       kubectl rollout status deployment/<name>
       ```
@@ -248,6 +246,9 @@ command_practice:
 scenarios:
   - id: "scenario-01"
     title: "Handle Traffic Spike"
+    debrief:
+      cause: "The Deployment has two replicas, fewer than the ten needed for the traffic spike."
+      fix: "Scale traffic-spike to ten replicas with kubectl scale, then inspect the Deployment to confirm the desired count."
     description: |
       Your website is getting more traffic than expected!
 

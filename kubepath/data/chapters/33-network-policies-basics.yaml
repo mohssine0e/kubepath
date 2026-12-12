@@ -67,7 +67,10 @@ concepts:
       - Defense in depth
 
       **Key insight:** Network Policies are firewall rules for pods.
-      They require a CNI that supports them (Calico, Cilium, etc.).
+      **CNI** means Container Network Interface: the networking plugin that
+      connects Pods. The plugin must implement NetworkPolicy enforcement;
+      Calico and Cilium are examples. A policy object alone does not block
+      traffic if your cluster's plugin ignores NetworkPolicies.
     key_points:
       - "Default: all pods can communicate"
       - "Network Policies restrict traffic"
@@ -256,9 +259,9 @@ command_practice:
   - id: "cmd-01"
     title: "Create Deny-All Policy"
     instructions: |
-      **What we're doing:** Block all incoming traffic to pods in the namespace.
+      Block all incoming traffic to pods in the namespace.
 
-      **Why this matters:** This is the foundation of zero-trust networking.
+      This is the foundation of zero-trust networking.
 
       Create a deny-all ingress policy:
     command_hint: |
@@ -284,9 +287,9 @@ command_practice:
   - id: "cmd-02"
     title: "Allow Specific Traffic"
     instructions: |
-      **What we're doing:** Allow traffic from frontend to backend pods.
+      Allow traffic from frontend to backend pods.
 
-      **Why this matters:** After deny-all, you need explicit allows.
+      After deny-all, you need explicit allows.
 
       Create an allow policy:
     command_hint: |
@@ -319,9 +322,9 @@ command_practice:
   - id: "cmd-03"
     title: "View Network Policies"
     instructions: |
-      **What we're doing:** List and inspect network policies.
+      List and inspect network policies.
 
-      **Why this matters:** You need to see what policies exist.
+      You need to see what policies exist.
 
       View network policies:
     command_hint: "kubectl get networkpolicies"

@@ -241,9 +241,9 @@ command_practice:
   - id: "cmd-01"
     title: "View Deployment Strategy"
     instructions: |
-      **What we're doing:** Check the current deployment strategy settings.
+      Check the current deployment strategy settings.
 
-      **Why this matters:** Understanding your strategy helps plan updates.
+      Understanding your strategy helps plan updates.
 
       Create a deployment and view its strategy:
     command_hint: "kubectl create deployment strategy-demo --image=nginx && kubectl get deployment strategy-demo -o yaml | grep -A5 strategy"
@@ -258,9 +258,9 @@ command_practice:
   - id: "cmd-02"
     title: "Configure Rolling Update"
     instructions: |
-      **What we're doing:** Customize the rolling update parameters.
+      Customize the rolling update parameters.
 
-      **Why this matters:** Different apps need different update speeds.
+      Different apps need different update speeds.
 
       Patch the deployment with custom strategy:
     command_hint: "kubectl patch deployment strategy-demo -p '{\"spec\":{\"strategy\":{\"type\":\"RollingUpdate\",\"rollingUpdate\":{\"maxSurge\":1,\"maxUnavailable\":0}}}}'"
@@ -275,9 +275,9 @@ command_practice:
   - id: "cmd-03"
     title: "Create Blue-Green Setup"
     instructions: |
-      **What we're doing:** Create two deployments for blue-green pattern.
+      Create two deployments for blue-green pattern.
 
-      **Why this matters:** This is the foundation for instant cutover.
+      This is the foundation for instant cutover.
 
       Create blue and green deployments:
     command_hint: "kubectl create deployment app-blue --image=nginx && kubectl label deployment app-blue version=blue && kubectl create deployment app-green --image=nginx && kubectl label deployment app-green version=green"

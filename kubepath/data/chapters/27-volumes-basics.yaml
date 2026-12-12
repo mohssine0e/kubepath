@@ -251,9 +251,9 @@ command_practice:
   - id: "cmd-01"
     title: "Create Pod with emptyDir"
     instructions: |
-      **What we're doing:** Create a pod with an emptyDir volume for scratch space.
+      Create a pod with an emptyDir volume for scratch space.
 
-      **Why this matters:** emptyDir is essential for temporary storage
+      emptyDir is essential for temporary storage
       and container communication patterns.
 
       Create a pod with emptyDir:
@@ -286,9 +286,9 @@ command_practice:
   - id: "cmd-02"
     title: "Write and Read from Volume"
     instructions: |
-      **What we're doing:** Verify the volume is writable and data persists.
+      Verify the volume is writable and data persists.
 
-      **Why this matters:** Confirms the volume is mounted correctly.
+      Confirms the volume is mounted correctly.
 
       Wait for the Pod, then write a file and read it back:
     command_hint: "kubectl wait --for=condition=Ready pod/emptydir-pod --timeout=90s && kubectl exec emptydir-pod -- sh -c 'echo hello > /scratch/test.txt && cat /scratch/test.txt'"
@@ -303,9 +303,9 @@ command_practice:
   - id: "cmd-03"
     title: "View Volume Mounts"
     instructions: |
-      **What we're doing:** Inspect the volume configuration of a pod.
+      Inspect the volume configuration of a pod.
 
-      **Why this matters:** Knowing how to inspect volumes helps with debugging.
+      Knowing how to inspect volumes helps with debugging.
 
       View the pod's volume details:
     command_hint: "kubectl describe pod emptydir-pod | grep -A5 Volumes"

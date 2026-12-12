@@ -116,6 +116,11 @@ concepts:
       ```
 
       **Common Registries:**
+      A registry is a server that stores container images. **GCP** means
+      Google Cloud Platform; **AWS** means Amazon Web Services. These are
+      cloud providers, not parts of an image name. **ECR** is AWS's Elastic
+      Container Registry.
+
       - **Docker Hub** (docker.io) - Default, public images
       - **GitHub Container Registry** (ghcr.io) - Tied to GitHub repos
       - **Google Container Registry** (gcr.io) - For GCP
@@ -145,8 +150,9 @@ concepts:
       image: nginx:1.21.3
       ```
 
-      **Key insight:** Always use specific tags in production. "latest" is for
-      development and testing only.
+      **Key insight:** Avoid mutable `latest` for deployments you need to
+      reproduce. A version tag helps, but a digest such as `@sha256:...`
+      identifies an exact image when immutability matters.
     key_points:
       - "Full image name: registry/namespace/image:tag"
       - "Default registry is Docker Hub (docker.io)"
@@ -157,15 +163,15 @@ command_practice:
   - id: "cmd-01"
     title: "List Local Images"
     instructions: |
-      **What we're doing:** See container images already on your machine.
+      See container images already on your machine.
 
-      **Why this matters:** Before pulling new images, check what Docker has
+      Before pulling new images, check what Docker has
       on your machine. A cluster node may use a separate image store, so an
       image listed here is not automatically available to its Pods.
 
       **Note:** This uses Docker/containerd directly, not kubectl.
 
-      Run this command to see local images:
+      Try a command to see local images:
     command_hint: "docker images"
     validation:
       type: "command_output"
@@ -177,12 +183,11 @@ command_practice:
   - id: "cmd-02"
     title: "Pull an Image"
     instructions: |
-      **What we're doing:** Download an image from a registry.
+      Download an image from a registry.
 
-      **Why this matters:** Kubernetes pulls images automatically, but sometimes
+      Kubernetes pulls images automatically, but sometimes
       you want to pre-load images for faster pod startup.
 
-      **The command:**
       ```
       docker pull <image>:<tag>
              ↑
@@ -202,12 +207,11 @@ command_practice:
   - id: "cmd-03"
     title: "Inspect Image Details"
     instructions: |
-      **What we're doing:** See detailed information about an image.
+      See detailed information about an image.
 
-      **Why this matters:** Image inspection shows layers, size, environment
+      Image inspection shows layers, size, environment
       variables, and the default command - helpful for debugging.
 
-      **The command:**
       ```
       docker inspect <image>
       ```

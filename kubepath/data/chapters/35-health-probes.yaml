@@ -220,9 +220,9 @@ command_practice:
   - id: "cmd-01"
     title: "Add Liveness Probe"
     instructions: |
-      **What we're doing:** Add a liveness probe to detect crashed applications.
+      Add a liveness probe to detect crashed applications.
 
-      **Why this matters:** Without liveness probes, hung applications
+      Without liveness probes, hung applications
       won't be automatically restarted.
 
       Create a pod with a liveness probe:
@@ -255,9 +255,9 @@ command_practice:
   - id: "cmd-02"
     title: "Add Readiness Probe"
     instructions: |
-      **What we're doing:** Add a readiness probe to control traffic routing.
+      Add a readiness probe to control traffic routing.
 
-      **Why this matters:** Ensures traffic only goes to ready pods.
+      Ensures traffic only goes to ready pods.
 
       Create a pod with a readiness probe:
     command_hint: |
@@ -289,9 +289,9 @@ command_practice:
   - id: "cmd-03"
     title: "Check Probe Status"
     instructions: |
-      **What we're doing:** View probe results and events.
+      View probe results and events.
 
-      **Why this matters:** Helps debug when probes fail.
+      Helps debug when probes fail.
 
       Describe the pod to see probe events:
     command_hint: "kubectl describe pod liveness-pod | grep -A5 Liveness"

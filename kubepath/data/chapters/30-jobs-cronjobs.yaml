@@ -229,9 +229,9 @@ command_practice:
   - id: "cmd-01"
     title: "Create a Job"
     instructions: |
-      **What we're doing:** Create a simple Job that runs to completion.
+      Create a simple Job that runs to completion.
 
-      **Why this matters:** Jobs are essential for one-time tasks
+      Jobs are essential for one-time tasks
       like migrations and data processing.
 
       Create a Job:
@@ -247,9 +247,9 @@ command_practice:
   - id: "cmd-02"
     title: "Wait for Job Completion"
     instructions: |
-      **What we're doing:** Monitor the job until it completes.
+      Monitor the job until it completes.
 
-      **Why this matters:** You need to verify jobs complete successfully.
+      You need to verify jobs complete successfully.
 
       Wait until the Job reports completion:
     command_hint: "kubectl wait --for=condition=complete job/hello-job --timeout=60s"
@@ -265,9 +265,9 @@ command_practice:
   - id: "cmd-03"
     title: "Create a CronJob"
     instructions: |
-      **What we're doing:** Create a scheduled job that runs periodically.
+      Create a scheduled job that runs periodically.
 
-      **Why this matters:** CronJobs automate recurring tasks.
+      CronJobs automate recurring tasks.
 
       Create a CronJob that runs every minute:
     command_hint: "kubectl create cronjob minute-job --schedule='*/1 * * * *' --image=busybox -- sh -c 'echo Running at $(date)'"

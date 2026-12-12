@@ -24,7 +24,7 @@ concepts:
       Dynamic provisioning (StorageClasses):
       - You describe what car you need
       - Company fetches a matching car automatically
-      - Always get exactly what you request
+      - Provisioning succeeds only when a matching driver and capacity exist
 
       **Static vs Dynamic:**
 
@@ -75,6 +75,13 @@ concepts:
 
   - title: "StorageClass Configuration"
     content: |
+      **CSI** means Container Storage Interface. A CSI driver is the
+      installed component that connects Kubernetes to a storage system.
+      The `provisioner` field names that driver; it is not an arbitrary
+      label. **EBS** is Amazon's Elastic Block Store, a cloud disk service.
+      The example below needs the AWS EBS CSI driver and an AWS cluster;
+      on a local cluster, inspect your installed StorageClasses instead.
+
       **StorageClass YAML:**
 
       ```yaml
@@ -229,9 +236,9 @@ command_practice:
   - id: "cmd-01"
     title: "List Storage Classes"
     instructions: |
-      **What we're doing:** See what storage classes are available.
+      See what storage classes are available.
 
-      **Why this matters:** You need to know what storage options exist
+      You need to know what storage options exist
       before creating PVCs.
 
       List all storage classes:
@@ -246,9 +253,9 @@ command_practice:
   - id: "cmd-02"
     title: "Create PVC with Storage Class"
     instructions: |
-      **What we're doing:** Create a PVC that uses dynamic provisioning.
+      Create a PVC that uses dynamic provisioning.
 
-      **Why this matters:** This is the modern way to request storage.
+      This is the modern way to request storage.
 
       Create a PVC (uses default StorageClass if available):
     command_hint: |
@@ -276,10 +283,10 @@ command_practice:
   - id: "cmd-03"
     title: "Check PVC Status"
     instructions: |
-      **What we're doing:** Verify if the PVC got bound to a dynamically
+      Verify if the PVC got bound to a dynamically
       provisioned PV.
 
-      **Why this matters:** Pending PVCs indicate provisioning issues.
+      Pending PVCs indicate provisioning issues.
 
       Check PVC details:
     command_hint: "kubectl describe pvc dynamic-pvc"

@@ -11,123 +11,94 @@ chapter_summary:
 concepts:
   - title: "Why Resources Matter"
     content: |
-      Without resource settings, pods can consume unlimited CPU and memory,
-      starving other pods or crashing nodes.
+      Without per-container limits, a busy Pod may use CPU time or memory
+      that other Pods also need. The node still has finite capacity.
 
       **The Pizza Party Analogy**
 
       Imagine ordering pizza for a party:
       - **No limits**: One person eats all 10 pizzas, others starve
-      - **Requests**: "I need at least 2 slices to be satisfied"
-      - **Limits**: "But I can't have more than 4 slices total"
+      - **Requests**: "Plan for me to need 2 slices"
+      - **Limits**: "Do not let me take more than 4 slices"
 
       **The Problem:**
 
-      ```
-      ┌─────────────────────────────────────────────────────────────┐
-      │                 NODE (8GB RAM)                              │
-      │                                                             │
-      │   Without limits:                                           │
-      │   ┌─────────────────────────────────────────────────┐      │
-      │   │ Pod A: "I'll take 6GB!"                         │      │
-      │   │ Pod B: "I need 3GB!"                            │      │
-      │   │ Pod C: "Me too, 2GB!"                           │      │
-      │   │                                                 │      │
-      │   │ Total: 11GB requested... Node only has 8GB!     │      │
-      │   │                                                 │      │
-      │   │ Result: OOMKilled! 💀                           │      │
-      │   └─────────────────────────────────────────────────┘      │
-      │                                                             │
-      │   With requests & limits:                                   │
-      │   ┌─────────────────────────────────────────────────┐      │
-      │   │ Pod A: Requests 1GB, Limit 2GB ✓               │      │
-      │   │ Pod B: Requests 1GB, Limit 2GB ✓               │      │
-      │   │ Pod C: Requests 1GB, Limit 2GB ✓               │      │
-      │   │                                                 │      │
-      │   │ Total requests: 3GB (fits in 8GB node)         │      │
-      │   │ Max possible: 6GB (still fits!)                 │      │
-      │   └─────────────────────────────────────────────────┘      │
-      └─────────────────────────────────────────────────────────────┘
-      ```
+      On an 8 GiB node, three containers could together try to use more
+      than 8 GiB. Requests let the scheduler account for planned usage;
+      limits set per-container ceilings. Neither value measures what an
+      application actually uses. Inspect usage and node pressure separately.
 
       **Key Terms:**
 
       | Term | Meaning |
       |------|---------|
-      | **Request** | Guaranteed minimum resources |
-      | **Limit** | Maximum resources allowed |
+      | **Request** | Amount used for scheduling; CPU share under contention |
+      | **Limit** | Container usage ceiling enforced at runtime |
       | **CPU** | Measured in cores (1, 0.5, 100m) |
       | **Memory** | Measured in bytes (128Mi, 1Gi) |
 
-      **Key insight:** Requests determine scheduling, limits prevent
-      resource hogging. Always set both!
+      A request is **not** a guarantee that memory will always remain
+      available. It helps the scheduler place Pods and influences eviction
+      decisions when a node is under pressure. A limit is enforced after
+      the Pod starts. An **OOM** (out-of-memory) event means a process ran
+      out of allowed or available memory; inspect the Pod's status to see
+      whether its own memory limit was involved.
+
+      **Key insight:** Requests affect placement; limits affect runtime
+      behavior. Pick values from observed usage, not a universal formula.
     key_points:
-      - "Requests = guaranteed minimum"
-      - "Limits = maximum allowed"
+      - "Requests guide scheduling and affect CPU share and eviction"
+      - "Limits cap container usage at runtime"
       - "Scheduler uses requests for placement"
-      - "Limits prevent resource starvation"
+      - "Measure actual usage before choosing values"
 
   - title: "CPU and Memory Units"
     content: |
-      Understanding resource units is crucial for correct configuration.
+      A resource value is a number plus an optional unit. Start with the
+      units themselves; you do not need a cloud provider to use them.
 
-      **CPU Units:**
+      **CPU is processing time.** Kubernetes calls one physical or virtual
+      CPU core `1` CPU. `m` means one-thousandth of a CPU (*milliCPU*):
 
-      ```
-      ┌─────────────────────────────────────────────────────────────┐
-      │                    CPU UNITS                                │
-      │                                                             │
-      │   1 CPU = 1 AWS vCPU = 1 GCP Core = 1 Azure Core           │
-      │                                                             │
-      │   Formats:                                                  │
-      │   ┌─────────────────────────────────────────────┐          │
-      │   │  1      = 1 full CPU core                   │          │
-      │   │  0.5    = half a CPU core                   │          │
-      │   │  500m   = 500 millicores = 0.5 cores       │          │
-      │   │  100m   = 100 millicores = 0.1 cores       │          │
-      │   │  1000m  = 1000 millicores = 1 core         │          │
-      │   └─────────────────────────────────────────────┘          │
-      │                                                             │
-      │   Memory trick: "m" = millicores (1/1000 of a core)        │
-      └─────────────────────────────────────────────────────────────┘
+      ```text
+      1 CPU   = 1000m
+      0.5 CPU =  500m
+      0.1 CPU =  100m
       ```
 
-      **Memory Units:**
+      For example, requesting `250m` asks the scheduler to account for a
+      quarter of one CPU. It does **not** mean 25% of the entire node:
+      `250m` is the same CPU quantity on a 2-core or 16-core node.
 
-      ```
-      ┌─────────────────────────────────────────────────────────────┐
-      │                   MEMORY UNITS                              │
-      │                                                             │
-      │   Base-2 (binary, use these!):                             │
-      │   ┌─────────────────────────────────────────────┐          │
-      │   │  Ki  = Kibibyte = 1024 bytes               │          │
-      │   │  Mi  = Mebibyte = 1024 Ki = 1,048,576 bytes│          │
-      │   │  Gi  = Gibibyte = 1024 Mi                  │          │
-      │   └─────────────────────────────────────────────┘          │
-      │                                                             │
-      │   Base-10 (decimal, less common):                          │
-      │   ┌─────────────────────────────────────────────┐          │
-      │   │  K   = Kilobyte = 1000 bytes               │          │
-      │   │  M   = Megabyte = 1000 K                   │          │
-      │   │  G   = Gigabyte = 1000 M                   │          │
-      │   └─────────────────────────────────────────────┘          │
-      │                                                             │
-      │   Memory trick: "i" in unit = binary (power of 2)          │
-      │                 Use Mi, Gi for clarity!                    │
-      └─────────────────────────────────────────────────────────────┘
+      You may see cloud names in documentation: **AWS** is Amazon Web
+      Services, **GCP** is Google Cloud Platform, and **Azure** is
+      Microsoft's cloud. They rent virtual machines whose CPU units have
+      names such as *vCPU* or *vCore*. Here, just remember that Kubernetes
+      `1` CPU means one physical or virtual core on the node. The `m`
+      suffix belongs to the CPU quantity, not to AWS or GCP.
+
+      **Memory is measured in bytes.** Kubernetes commonly uses binary
+      units: `Ki` (kibibyte) is 1,024 bytes; `Mi` (mebibyte) is 1,024 Ki;
+      `Gi` (gibibyte) is 1,024 Mi. The `i` marks a power-of-two unit.
+
+      ```text
+      128Mi = 128 × 1,048,576 bytes ≈ 134 MB
+      1Gi   = 1024Mi
       ```
 
-      **Common Examples:**
+      Decimal `M` means one million bytes, so `128M` is smaller than
+      `128Mi`. Case matters: `m` on a **memory** value means a
+      millibyte, not a mebibyte. Write `Mi` or `Gi` to make memory values
+      clear.
 
-      | Application Type | CPU Request | Memory Request |
-      |-----------------|-------------|----------------|
-      | Small web app | 100m | 128Mi |
-      | Medium API | 250m | 256Mi |
-      | Heavy processing | 500m | 512Mi |
-      | Database | 1000m | 1Gi |
+      **Try reading these aloud:** `cpu: 100m` means one tenth of a CPU;
+      `memory: 256Mi` means 256 mebibytes of memory. These are unit
+      examples, not recommended settings for every app; measure your
+      workload before choosing requests and limits.
 
-      **Key insight:** Use millicores (m) for CPU and Mebibytes (Mi) for
-      memory. These are the most common formats you'll see.
+      **Key insight:** `m` is useful for CPU fractions; `Mi` and `Gi`
+      are binary memory units. The resource name tells you which quantity
+      the suffix applies to.
     key_points:
       - "CPU: 1 core = 1000m (millicores)"
       - "Memory: Use Mi (mebibytes) and Gi (gibibytes)"
@@ -149,7 +120,7 @@ concepts:
           image: nginx
           resources:
             requests:
-              cpu: "100m"        # Minimum guaranteed
+              cpu: "100m"        # Amount used for scheduling
               memory: "128Mi"
             limits:
               cpu: "500m"        # Maximum allowed
@@ -158,52 +129,23 @@ concepts:
 
       **What Happens When Limits Are Exceeded:**
 
-      ```
-      ┌─────────────────────────────────────────────────────────────┐
-      │              EXCEEDING LIMITS                               │
-      │                                                             │
-      │   CPU Limit Exceeded:                                       │
-      │   ┌─────────────────────────────────────────────┐          │
-      │   │  Container is THROTTLED                     │          │
-      │   │  - Still runs, but slower                   │          │
-      │   │  - Won't get more CPU time                  │          │
-      │   │  - Not killed!                              │          │
-      │   └─────────────────────────────────────────────┘          │
-      │                                                             │
-      │   Memory Limit Exceeded:                                    │
-      │   ┌─────────────────────────────────────────────┐          │
-      │   │  Container is OOMKilled! 💀                 │          │
-      │   │  - Process is terminated immediately        │          │
-      │   │  - Pod restarts (if restartPolicy allows)   │          │
-      │   │  - Can cause CrashLoopBackOff              │          │
-      │   └─────────────────────────────────────────────┘          │
-      └─────────────────────────────────────────────────────────────┘
-      ```
+      | Resource | At its limit | What you observe |
+      |----------|--------------|------------------|
+      | CPU | CPU time is throttled | The app may become slower |
+      | Memory | The process can be killed | Look for `OOMKilled` and restarts |
 
       **QoS Classes (Automatically Assigned):**
 
-      ```
-      ┌─────────────────────────────────────────────────────────────┐
-      │                QOS CLASSES                                  │
-      │                                                             │
-      │   Guaranteed (highest priority):                            │
-      │   - Requests = Limits for all containers                   │
-      │   - Last to be evicted                                     │
-      │                                                             │
-      │   Burstable (medium priority):                              │
-      │   - At least one container has requests                    │
-      │   - Limits may be higher than requests                     │
-      │                                                             │
-      │   BestEffort (lowest priority):                             │
-      │   - No requests or limits set                              │
-      │   - First to be evicted when node is under pressure        │
-      └─────────────────────────────────────────────────────────────┘
-      ```
+      | Class | Resource settings | Eviction priority under pressure |
+      |-------|-------------------|----------------------------------|
+      | Guaranteed | Each container has equal CPU and memory requests and limits | Lowest |
+      | Burstable | Some request or limit, but not Guaranteed | Between the others |
+      | BestEffort | No CPU or memory requests or limits | Highest |
 
-      **Best Practice:**
+      **Example of Guaranteed QoS:**
 
       ```yaml
-      # Good: Guaranteed QoS (most stable)
+      # Equal CPU and memory requests and limits
       resources:
         requests:
           cpu: "100m"
@@ -213,9 +155,14 @@ concepts:
           memory: "128Mi"    # Same as request!
       ```
 
-      **Key insight:** Memory limits are hard - exceed them and you're killed.
-      CPU limits are soft - you just get throttled. Set limits slightly higher
-      than typical usage.
+      **QoS** means *quality of service*. It affects eviction order when a
+      node is under resource pressure; it does not make a Pod immortal.
+      To be Guaranteed, every container needs both CPU and memory requests
+      equal to its limits. Other configurations are Burstable or BestEffort.
+
+      **Key insight:** CPU limits can throttle a busy container; memory
+      limits can lead to an out-of-memory kill. Equal requests and limits
+      give Guaranteed QoS, but choose values based on measured demand.
     key_points:
       - "CPU over-limit = throttled (still runs)"
       - "Memory over-limit = OOMKilled (process dies)"
@@ -226,10 +173,10 @@ command_practice:
   - id: "cmd-01"
     title: "Create Pod with Resources"
     instructions: |
-      **What we're doing:** Create a pod with CPU and memory limits.
+      Create a pod with CPU and memory limits.
 
-      **Why this matters:** All production pods should have resource settings
-      to prevent resource starvation.
+      Resource settings help schedule this Pod and bound its usage.
+      Choose real values from the application's observed demand.
 
       Apply a Pod with explicit requests and limits:
     command_hint: |
@@ -273,10 +220,10 @@ command_practice:
   - id: "cmd-02"
     title: "Inspect Pod Resource Settings"
     instructions: |
-      **What we're doing:** Read the CPU and memory requests and limits that
+      Read the CPU and memory requests and limits that
       Kubernetes applied to the pod.
 
-      **Why this matters:** First confirm the configured values before
+      First confirm the configured values before
       comparing them with observed usage.
 
       If your cluster has a Metrics API, also try `kubectl top pod resource-pod`
@@ -300,9 +247,9 @@ command_practice:
   - id: "cmd-03"
     title: "Check QoS Class"
     instructions: |
-      **What we're doing:** Verify the QoS class assigned to the pod.
+      Verify the QoS class assigned to the pod.
 
-      **Why this matters:** QoS class determines eviction priority under
+      QoS class determines eviction priority under
       resource pressure.
 
       Check the pod's QoS class:

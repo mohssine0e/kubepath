@@ -245,9 +245,9 @@ command_practice:
   - id: "cmd-01"
     title: "Check API Versions"
     instructions: |
-      **What we're doing:** See all available API versions in your cluster.
+      See all available API versions in your cluster.
 
-      **Why this matters:** Know what APIs are available before writing YAML.
+      Know what APIs are available before writing YAML.
 
       List all API versions:
     command_hint: "kubectl api-versions"
@@ -261,9 +261,9 @@ command_practice:
   - id: "cmd-02"
     title: "Find API Resources"
     instructions: |
-      **What we're doing:** Discover resources in an API group.
+      Discover resources in an API group.
 
-      **Why this matters:** Find the correct apiVersion for resources.
+      Find the correct apiVersion for resources.
 
       List resources in the apps API group:
     command_hint: "kubectl api-resources --api-group=apps"
@@ -277,9 +277,9 @@ command_practice:
   - id: "cmd-03"
     title: "List CRDs"
     instructions: |
-      **What we're doing:** See custom resources installed in your cluster.
+      See custom resources installed in your cluster.
 
-      **Why this matters:** Understand what extensions are available.
+      Understand what extensions are available.
 
       List all Custom Resource Definitions:
     command_hint: "kubectl get crds"

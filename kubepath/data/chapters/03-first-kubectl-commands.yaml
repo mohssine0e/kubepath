@@ -122,12 +122,11 @@ command_practice:
   - id: "cmd-01"
     title: "List All Namespaces"
     instructions: |
-      **What we're doing:** See all namespaces in your cluster.
+      See all namespaces in your cluster.
 
-      **Why this matters:** Before deploying anything, know what namespaces exist.
+      Before deploying anything, know what namespaces exist.
       The system namespaces (kube-system, kube-public) contain critical components.
 
-      **The command:**
       ```
       kubectl get namespaces
               ↑    ↑
@@ -137,7 +136,7 @@ command_practice:
 
       **Short form:** You can also use `kubectl get ns` (ns = namespaces)
 
-      Run this command:
+      Try a command:
     command_hint: "kubectl get namespaces"
     validation:
       type: "command_output"
@@ -149,9 +148,9 @@ command_practice:
   - id: "cmd-02"
     title: "View System Pods"
     instructions: |
-      **What we're doing:** See the pods running Kubernetes itself.
+      See the pods running Kubernetes itself.
 
-      **Why this matters:** Understanding what runs in kube-system helps you
+      Understanding what runs in kube-system helps you
       troubleshoot cluster issues. These are the pods that keep K8s running!
 
       **Common system pods you'll see:**
@@ -159,14 +158,13 @@ command_practice:
       - **kube-proxy** - Network routing
       - **etcd** - Database (if running locally)
 
-      **The command:**
       ```
       kubectl get pods -n kube-system
                         ↑
                         └── "-n" means "in this namespace"
       ```
 
-      Run this command:
+      Try a command:
     command_hint: "kubectl get pods -n kube-system"
     validation:
       type: "command_output"
@@ -178,12 +176,11 @@ command_practice:
   - id: "cmd-03"
     title: "See Everything at Once"
     instructions: |
-      **What we're doing:** View all common resources in the current namespace.
+      View all common resources in the current namespace.
 
-      **Why this matters:** Quick way to see pods, services, and deployments
+      Quick way to see pods, services, and deployments
       all at once. Great for getting an overview.
 
-      **The command:**
       ```
       kubectl get all
                   ↑
@@ -193,7 +190,7 @@ command_practice:
       **Note:** "all" doesn't actually show EVERYTHING (secrets, configmaps are excluded).
       But it shows: pods, services, deployments, replicasets, statefulsets, jobs.
 
-      Run this command:
+      Try a command:
     command_hint: "kubectl get all"
     validation:
       type: "command_output"

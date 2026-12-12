@@ -266,9 +266,9 @@ command_practice:
   - id: "cmd-01"
     title: "Configure TCP Probe"
     instructions: |
-      **What we're doing:** Add a TCP probe for a non-HTTP service.
+      Add a TCP probe for a non-HTTP service.
 
-      **Why this matters:** Databases and caches need TCP probes.
+      Databases and caches need TCP probes.
 
       Create a pod with TCP liveness probe:
     command_hint: |
@@ -299,9 +299,9 @@ command_practice:
   - id: "cmd-02"
     title: "Configure Exec Probe"
     instructions: |
-      **What we're doing:** Add an exec probe that runs a custom command.
+      Add an exec probe that runs a custom command.
 
-      **Why this matters:** Some applications need custom health checks.
+      Some applications need custom health checks.
 
       Create a pod with exec probe:
     command_hint: |
@@ -335,9 +335,9 @@ command_practice:
   - id: "cmd-03"
     title: "Configure All Three Probes"
     instructions: |
-      **What we're doing:** Configure startup, liveness, and readiness together.
+      Configure startup, liveness, and readiness together.
 
-      **Why this matters:** Production apps often need all three.
+      Production apps often need all three.
 
       Create a pod with all probes:
     command_hint: |

@@ -18,7 +18,7 @@ concepts:
 
       Think of admission control like airport security:
       1. **Authentication**: Check your ID (who are you?)
-      2. **Authorization (RBAC)**: Check your ticket (can you fly?)
+      2. **Authorization (RBAC)**: Check your ticket (can you fly?). RBAC means role-based access control: rules about who may do what.
       3. **Admission Control**: Scan your bags (is this allowed?)
 
       **Request Flow:**
@@ -72,7 +72,11 @@ concepts:
 
   - title: "Common Admission Controllers"
     content: |
-      Kubernetes includes many built-in admission controllers.
+      Kubernetes includes many built-in admission controllers. A **PVC**
+      (PersistentVolumeClaim) is a Pod's request for persistent storage;
+      a **PV** (PersistentVolume) is the storage resource that satisfies it.
+      Chapter 28 builds those ideas step by step. Here, you only need to
+      know that admission can add defaults to a PVC before it is saved.
 
       **Important Built-in Controllers:**
 
@@ -237,9 +241,9 @@ command_practice:
   - id: "cmd-01"
     title: "Create a LimitRange"
     instructions: |
-      **What we're doing:** Set default resource limits for a namespace.
+      Set default resource limits for a namespace.
 
-      **Why this matters:** Prevents pods from consuming unlimited resources
+      Prevents pods from consuming unlimited resources
       and ensures every pod has resource settings.
 
       Create a LimitRange:
@@ -271,9 +275,9 @@ command_practice:
   - id: "cmd-02"
     title: "Create a ResourceQuota"
     instructions: |
-      **What we're doing:** Limit total resources in a namespace.
+      Limit total resources in a namespace.
 
-      **Why this matters:** Prevents one team/namespace from consuming
+      Prevents one team/namespace from consuming
       all cluster resources.
 
       Create a ResourceQuota:
@@ -288,9 +292,9 @@ command_practice:
   - id: "cmd-03"
     title: "Check Quota Usage"
     instructions: |
-      **What we're doing:** See how much of the quota is used.
+      See how much of the quota is used.
 
-      **Why this matters:** Monitor resource consumption to avoid hitting limits.
+      Monitor resource consumption to avoid hitting limits.
 
       View quota details:
     command_hint: "kubectl describe resourcequota namespace-quota"

@@ -191,12 +191,11 @@ command_practice:
   - id: "cmd-01"
     title: "View Pod YAML"
     instructions: |
-      **What we're doing:** See the full YAML of an existing pod.
+      See the full YAML of an existing pod.
 
-      **Why this matters:** Looking at running pods helps you understand
+      Looking at running pods helps you understand
       the complete structure Kubernetes uses.
 
-      **The command:**
       ```
       kubectl get pod <name> -o yaml
                               ↑
@@ -216,12 +215,11 @@ command_practice:
   - id: "cmd-02"
     title: "Find API Version"
     instructions: |
-      **What we're doing:** Look up the correct apiVersion for a resource.
+      Look up the correct apiVersion for a resource.
 
-      **Why this matters:** You need the correct apiVersion in your YAML.
+      You need the correct apiVersion in your YAML.
       This command shows you what to use.
 
-      **The command:**
       ```
       kubectl api-resources | grep <resource>
       ```
@@ -238,12 +236,11 @@ command_practice:
   - id: "cmd-03"
     title: "Explain a Resource"
     instructions: |
-      **What we're doing:** Get documentation for YAML fields.
+      Get documentation for YAML fields.
 
-      **Why this matters:** `kubectl explain` shows you what fields are
+      `kubectl explain` shows you what fields are
       available and what they mean.
 
-      **The command:**
       ```
       kubectl explain pod.spec.containers
                            ↑    ↑

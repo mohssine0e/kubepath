@@ -159,12 +159,11 @@ command_practice:
   - id: "cmd-01"
     title: "Create a Pod Imperatively"
     instructions: |
-      **What we're doing:** Create a quick test pod using a command.
+      Create a quick test pod using a command.
 
-      **Why this matters:** Fast way to test if an image works or to
+      Fast way to test if an image works or to
       debug networking issues.
 
-      **The command:**
       ```
       kubectl run <name> --image=<image>
       ```
@@ -182,12 +181,11 @@ command_practice:
   - id: "cmd-02"
     title: "Generate YAML with Dry Run"
     instructions: |
-      **What we're doing:** Generate a pod YAML file without creating the pod.
+      Generate a pod YAML file without creating the pod.
 
-      **Why this matters:** This is the fastest way to create YAML templates.
+      This is the fastest way to create YAML templates.
       Essential for the CKAD exam!
 
-      **The command:**
       ```
       kubectl run <name> --image=<image> --dry-run=client -o yaml
       ```
@@ -204,12 +202,11 @@ command_practice:
   - id: "cmd-03"
     title: "Clean Up Resources"
     instructions: |
-      **What we're doing:** Delete the pod we created.
+      Delete the pod we created.
 
-      **Why this matters:** Always clean up test resources to keep your
+      Always clean up test resources to keep your
       cluster tidy and free up resources.
 
-      **The command:**
       ```
       kubectl delete pod <name>
       ```

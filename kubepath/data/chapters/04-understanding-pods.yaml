@@ -133,7 +133,9 @@ concepts:
 
       **2. Declarative: YAML file**
 
-      For real deployments, use YAML files:
+      **YAML** is a text format for structured configuration. Indentation
+      shows which fields belong together. For repeatable deployments, save
+      the Pod definition in a YAML file:
 
       ```yaml
       apiVersion: v1          # API version
@@ -182,9 +184,9 @@ command_practice:
   - id: "cmd-01"
     title: "Create a Pod Imperatively"
     instructions: |
-      **What we're doing:** Create your first pod using a single command.
+      Create your first pod using a single command.
 
-      **Why this matters:** Quick pod creation is perfect for learning and testing.
+      Quick pod creation is perfect for learning and testing.
       You'll use this pattern constantly when experimenting.
 
       **The command pattern:**
@@ -210,12 +212,11 @@ command_practice:
   - id: "cmd-02"
     title: "List and Watch Pods"
     instructions: |
-      **What we're doing:** See your pod's status and watch it change.
+      See your pod's status and watch it change.
 
-      **Why this matters:** You need to verify pods are running correctly.
+      You need to verify pods are running correctly.
       The `-w` flag lets you watch changes in real-time.
 
-      **The command:**
       ```
       kubectl get pods
       ```
@@ -241,12 +242,11 @@ command_practice:
   - id: "cmd-03"
     title: "Delete a Pod"
     instructions: |
-      **What we're doing:** Clean up by deleting the pod we created.
+      Clean up by deleting the pod we created.
 
-      **Why this matters:** Always clean up test resources. In production,
+      Always clean up test resources. In production,
       you wouldn't manually delete pods - Deployments manage that.
 
-      **The command:**
       ```
       kubectl delete pod <pod-name>
                     ↑        ↑

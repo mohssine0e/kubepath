@@ -67,8 +67,12 @@ concepts:
       - One external IP for multiple services
       - Path-based routing (/api, /web, /admin)
       - Host-based routing (api.example.com, web.example.com)
-      - TLS/SSL termination (HTTPS)
+      - TLS termination (HTTPS): decrypt secure web traffic at the controller
       - Cost savings (fewer load balancers)
+
+      **HTTP** is the web request protocol; **HTTPS** is HTTP protected by
+      **TLS** (Transport Layer Security). **Layer 7** means routing by web
+      details such as hostname and URL path, rather than only by network port.
 
       **Key insight:** Ingress is Layer 7 (HTTP) routing. It understands
       URLs and hostnames, not just ports.
@@ -208,9 +212,9 @@ command_practice:
   - id: "cmd-01"
     title: "Check Ingress Controller Availability"
     instructions: |
-      **What we're doing:** Check whether this cluster advertises an Ingress class.
+      Check whether this cluster advertises an Ingress class.
 
-      **Why this matters:** Without a controller, Ingress resources do nothing.
+      Without a controller, Ingress resources do nothing.
 
       If no IngressClass appears, you can still create Ingress objects for
       practice, but traffic routing needs a controller installed separately.
@@ -227,9 +231,9 @@ command_practice:
   - id: "cmd-02"
     title: "Create Services for Ingress"
     instructions: |
-      **What we're doing:** Create two services that we'll route with Ingress.
+      Create two services that we'll route with Ingress.
 
-      **Why this matters:** Ingress routes to Services, not directly to Pods.
+      Ingress routes to Services, not directly to Pods.
 
       Create two deployments with services:
     command_hint: "kubectl create deployment web --image=nginx && kubectl expose deployment web --port=80 && kubectl create deployment api --image=nginx && kubectl expose deployment api --port=80"
@@ -244,10 +248,10 @@ command_practice:
   - id: "cmd-03"
     title: "Create an Ingress Resource"
     instructions: |
-      **What we're doing:** Create an Ingress that routes /web to web service
+      Create an Ingress that routes /web to web service
       and /api to api service.
 
-      **Why this matters:** This is the main Ingress use case - routing
+      This is the main Ingress use case - routing
       different paths to different services.
 
       Create the Ingress using kubectl:

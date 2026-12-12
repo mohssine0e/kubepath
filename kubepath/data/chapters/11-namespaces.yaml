@@ -11,8 +11,10 @@ chapter_summary:
 concepts:
   - title: "What are Namespaces?"
     content: |
-      **Namespaces** are virtual clusters within your Kubernetes cluster.
-      They provide isolation and organization.
+      **Namespaces** divide namespaced resources into separate groups within
+      one Kubernetes cluster. They help organize names and apply access rules
+      and quotas. They do **not** create separate clusters or block network
+      traffic between Pods by themselves.
 
       **The Office Building Analogy**
 
@@ -55,13 +57,13 @@ concepts:
       | Environment separation | dev, staging, production |
       | Team isolation | team-a, team-b |
       | Resource quotas | Limit CPU/memory per team |
-      | Access control | Different RBAC per namespace |
+      | Access control | Different role-based access control (RBAC) rules per namespace |
 
       **Key insight:** Same resource names can exist in different namespaces.
       `web-app` in `production` is different from `web-app` in `staging`.
     key_points:
-      - "Namespaces are virtual clusters within a cluster"
-      - "Provide isolation between environments/teams"
+      - "Namespaces group namespaced resources within one cluster"
+      - "Use RBAC, quotas, and NetworkPolicies for stronger boundaries"
       - "Same names can exist in different namespaces"
       - "Enable resource quotas and access control"
 
@@ -182,12 +184,11 @@ command_practice:
   - id: "cmd-01"
     title: "Create a Namespace"
     instructions: |
-      **What we're doing:** Create a new namespace for organizing resources.
+      Create a new namespace for organizing resources.
 
-      **Why this matters:** Namespaces let you separate environments (dev, staging, prod)
+      Namespaces let you separate environments (dev, staging, prod)
       or teams (team-a, team-b).
 
-      **The command:**
       ```
       kubectl create namespace <name>
       ```
@@ -205,9 +206,9 @@ command_practice:
   - id: "cmd-02"
     title: "Deploy to a Namespace"
     instructions: |
-      **What we're doing:** Create a pod in a specific namespace.
+      Create a pod in a specific namespace.
 
-      **Why this matters:** You need to know how to deploy resources to the
+      You need to know how to deploy resources to the
       correct namespace.
 
       **Two ways to specify namespace:**
@@ -231,9 +232,9 @@ command_practice:
   - id: "cmd-03"
     title: "List Resources Across Namespaces"
     instructions: |
-      **What we're doing:** See resources in all namespaces at once.
+      See resources in all namespaces at once.
 
-      **Why this matters:** Quickly find resources without knowing which
+      Quickly find resources without knowing which
       namespace they're in.
 
       **The -A flag:**
@@ -351,7 +352,7 @@ quiz:
         - "A network configuration"
         - "A storage class"
       correct: 1
-      explanation: "Namespaces are virtual clusters that provide isolation and organization within a cluster."
+      explanation: "Namespaces organize namespaced resources and let you scope RBAC and quotas; they do not provide network isolation by themselves."
       points: 5
 
     - type: "command_challenge"

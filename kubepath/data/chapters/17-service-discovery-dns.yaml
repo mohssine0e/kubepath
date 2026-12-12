@@ -217,9 +217,9 @@ command_practice:
   - id: "cmd-01"
     title: "Test DNS Resolution"
     instructions: |
-      **What we're doing:** Verify that DNS resolves service names to IPs.
+      Verify that DNS resolves service names to IPs.
 
-      **Why this matters:** If DNS doesn't work, pods can't find each other.
+      If DNS doesn't work, pods can't find each other.
 
       **The nslookup trick:**
       Run a temporary pod to do DNS lookups inside the cluster.
@@ -237,12 +237,11 @@ command_practice:
   - id: "cmd-02"
     title: "View Service Endpoints"
     instructions: |
-      **What we're doing:** See the pod IPs that a Service routes to.
+      See the pod IPs that a Service routes to.
 
-      **Why this matters:** No endpoints = no traffic flowing. This is the first
+      No endpoints = no traffic flowing. This is the first
       thing to check when a Service isn't working.
 
-      **The command:**
       ```
       kubectl get endpoints <service-name>
       ```
@@ -259,9 +258,9 @@ command_practice:
   - id: "cmd-03"
     title: "Create Headless Service"
     instructions: |
-      **What we're doing:** Create a service that returns pod IPs instead of ClusterIP.
+      Create a service that returns pod IPs instead of ClusterIP.
 
-      **Why this matters:** Some applications need direct access to each pod
+      Some applications need direct access to each pod
       (like databases or caches with custom load balancing).
 
       Create a headless service using --cluster-ip=None:

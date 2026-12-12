@@ -71,7 +71,9 @@ concepts:
       You (kubectl) ──► API Server ──► Responds with data
       ```
 
-      It's the ONLY way to interact with the cluster. Everything talks to the API Server.
+      The API server is the front door for Kubernetes API operations.
+      `kubectl`, controllers, and other clients use it to read or change
+      cluster objects.
 
       **2. Scheduler - The HR Department**
 
@@ -193,9 +195,9 @@ command_practice:
   - id: "cmd-01"
     title: "View Node Details"
     instructions: |
-      **What we're doing:** Get detailed information about your cluster nodes.
+      Get detailed information about your cluster nodes.
 
-      **Why this matters:** Understanding node capacity and status helps you
+      Understanding node capacity and status helps you
       troubleshoot deployment issues and plan resource allocation.
 
       **The -o wide flag:**
@@ -207,7 +209,7 @@ command_practice:
                               └── "wide output" = more details
       ```
 
-      Run this command to see detailed node info:
+      Try a command to see detailed node info:
     command_hint: "kubectl get nodes -o wide"
     validation:
       type: "command_output"
@@ -219,9 +221,9 @@ command_practice:
   - id: "cmd-02"
     title: "Describe a Node"
     instructions: |
-      **What we're doing:** Deep dive into a specific node's configuration and status.
+      Deep dive into a specific node's configuration and status.
 
-      **Why this matters:** `describe` shows you everything about a resource:
+      `describe` shows you everything about a resource:
       conditions, capacity, allocated resources, and recent events.
 
       **get vs describe:**
@@ -236,7 +238,7 @@ command_practice:
                   └────────────────────── "tell me everything about..."
       ```
 
-      Run this command (replace <node-name> with your actual node name):
+      Try a command (replace <node-name> with your actual node name):
     command_hint: "kubectl describe node <node-name>"
     validation:
       type: "command_output"

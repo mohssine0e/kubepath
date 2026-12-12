@@ -12,7 +12,8 @@ concepts:
   - title: "Why Deployments?"
     content: |
       Pods alone are fragile. If a pod dies, it stays dead.
-      **Deployments** ensure your pods are always running.
+      A **Deployment** asks Kubernetes to keep a chosen number of matching
+      Pods running. If one fails, its controller creates a replacement.
 
       **The Restaurant Manager Analogy**
 
@@ -57,15 +58,16 @@ concepts:
       | Scaling | Manual | Automatic |
       | Rolling updates | No | Yes |
       | Rollback | No | Yes |
-      | Use case | Testing | Production |
+      | Typical use | One-off experiment | Replicated stateless app |
 
-      **Key insight:** Never use bare Pods in production. Always use Deployments
-      for self-healing and easy updates.
+      **Key insight:** Use Deployments for long-running replicated stateless apps.
+      Jobs, StatefulSets, and DaemonSets serve other workload needs. A bare Pod
+      does not provide the self-healing and rolling updates of a Deployment.
     key_points:
       - "Deployments ensure desired number of pods run"
       - "Self-healing: dead pods are replaced"
       - "Enable scaling, updates, and rollbacks"
-      - "Use Deployments for production, not bare Pods"
+      - "Use Deployments for long-running replicated stateless apps"
 
   - title: "Deployment YAML"
     content: |
@@ -191,12 +193,11 @@ command_practice:
   - id: "cmd-01"
     title: "Create a Deployment"
     instructions: |
-      **What we're doing:** Create your first Deployment.
+      Create your first Deployment.
 
-      **Why this matters:** Deployments are the standard way to run
+      Deployments are the standard way to run
       applications in production.
 
-      **The command:**
       ```
       kubectl create deployment <name> --image=<image> --replicas=<n>
       ```
@@ -215,12 +216,11 @@ command_practice:
   - id: "cmd-02"
     title: "View Deployment Details"
     instructions: |
-      **What we're doing:** Inspect the Deployment to understand its status.
+      Inspect the Deployment to understand its status.
 
-      **Why this matters:** Describe shows you events, conditions, and
+      Describe shows you events, conditions, and
       the current state of your deployment.
 
-      **The command:**
       ```
       kubectl describe deployment <name>
       ```
@@ -237,9 +237,9 @@ command_practice:
   - id: "cmd-03"
     title: "View Pods Created by Deployment"
     instructions: |
-      **What we're doing:** See the pods that the Deployment created.
+      See the pods that the Deployment created.
 
-      **Why this matters:** Understanding the relationship between
+      Understanding the relationship between
       Deployments and Pods is crucial for debugging.
 
       **Notice:** Pod names include the deployment name and random suffix:
@@ -304,6 +304,9 @@ scenarios:
 
   - id: "scenario-02"
     title: "Deployment Selector Mismatch"
+    debrief:
+      cause: "The Deployment selector asks for app=myapp, while its Pod template labels say app=wrongapp."
+      fix: "Make the selector and template labels agree before applying the Deployment, then check the rollout."
     description: |
       Kubernetes rejects this Deployment before creating any pods because
       its selector does not match the pod template labels:
