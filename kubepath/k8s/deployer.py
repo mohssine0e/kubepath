@@ -1,5 +1,7 @@
 """Deploy and manage Kubernetes manifests."""
 
+import json
+import copy
 import subprocess
 import tempfile
 import uuid
@@ -72,6 +74,8 @@ def deploy_manifest(
     manifest_yaml: str,
     namespace: str = "default",
     timeout: int = 30,
+    resume_existing: bool = False,
+    migrate_existing_pods: bool = False,
 ) -> DeploymentResult:
     """Deploy a YAML manifest to the cluster.
 
@@ -91,6 +95,87 @@ def deploy_manifest(
         for resource in resources:
             if resource.namespace == "default":
                 resource.namespace = namespace
+
+    # Check names before applying. kubectl apply's "configured" output is not
+    # enough to tell our previous fixture from someone else's resource.
+    try:
+        documents = ([doc for doc in yaml.safe_load_all(manifest_yaml) if doc]
+                     if resume_existing else [])
+        existing = []
+        missing = []
+        for resource, document in zip(resources, documents):
+            lookup = subprocess.run(
+                ["kubectl", "get", resource.kind, resource.name, "-n",
+                 resource.namespace, "-o", "json"],
+                capture_output=True, text=True, timeout=timeout,
+            )
+            if lookup.returncode != 0:
+                if "not found" in lookup.stderr.lower():
+                    missing.append((resource, document))
+                    continue
+                return DeploymentResult(False, f"Could not inspect {resource.kind}/{resource.name}: {lookup.stderr.strip()}")
+            live = json.loads(lookup.stdout)
+            existing.append((resource, document, live))
+        if existing:
+            names = ", ".join(f"{item.kind}/{item.name} in {item.namespace}"
+                              for item, _, _ in existing)
+            if not resume_existing:
+                return DeploymentResult(False, f"Scenario resource already exists: {names}")
+            to_migrate = []
+            for resource, expected, live in existing:
+                applied = live.get("metadata", {}).get("annotations", {}).get(
+                    "kubectl.kubernetes.io/last-applied-configuration"
+                )
+                if not applied:
+                    return DeploymentResult(False, f"Cannot safely resume {resource.kind}/{resource.name}: no original manifest recorded")
+                original = json.loads(applied)
+                desired = copy.deepcopy(expected)
+                previous = copy.deepcopy(original)
+                for item in (desired, previous):
+                    item.setdefault("metadata", {}).pop("namespace", None)
+                    item["metadata"].pop("annotations", None)
+                if previous != desired:
+                    # Chapter 20 changed its starter Pod from an always-pulled
+                    # nginx image to a locally loadable image. Recreate only an
+                    # untouched Pod from that precise older starter manifest.
+                    old_shape = copy.deepcopy(desired)
+                    containers = old_shape.get("spec", {}).get("containers", [])
+                    if (not migrate_existing_pods or resource.kind != "Pod"
+                            or len(containers) != 1
+                            or containers[0].get("image") != "nginx:alpine"
+                            or containers[0].get("imagePullPolicy") != "IfNotPresent"):
+                        return DeploymentResult(False, f"Cannot safely resume {resource.kind}/{resource.name}: its original manifest differs from this scenario")
+                    containers[0]["image"] = "nginx"
+                    containers[0].pop("imagePullPolicy")
+                    if old_shape != previous or live.get("spec", {}).get("containers", [{}])[0].get("env") != previous["spec"]["containers"][0].get("env") or live["spec"]["containers"][0].get("image") != "nginx":
+                        return DeploymentResult(False, f"Cannot safely update {resource.kind}/{resource.name}: it has learner changes or an unexpected original manifest")
+                    to_migrate.append((resource, expected))
+            for resource, expected in to_migrate:
+                removed = subprocess.run(
+                    ["kubectl", "delete", resource.kind, resource.name, "-n",
+                     resource.namespace, "--wait=true"],
+                    capture_output=True, text=True, timeout=timeout,
+                )
+                if removed.returncode != 0:
+                    return DeploymentResult(False, f"Could not replace old {resource.kind}/{resource.name}: {removed.stderr.strip()}")
+                recreated = subprocess.run(
+                    ["kubectl", "apply", "-n", resource.namespace, "-f", "-"],
+                    input=yaml.safe_dump(expected), capture_output=True,
+                    text=True, timeout=timeout,
+                )
+                if recreated.returncode != 0:
+                    return DeploymentResult(False, f"Could not recreate {resource.kind}/{resource.name}: {recreated.stderr.strip()}")
+            for resource, expected in missing:
+                recreated = subprocess.run(
+                    ["kubectl", "apply", "-n", resource.namespace, "-f", "-"],
+                    input=yaml.safe_dump(expected), capture_output=True,
+                    text=True, timeout=timeout,
+                )
+                if recreated.returncode != 0:
+                    return DeploymentResult(False, f"Could not restore missing {resource.kind}/{resource.name}: {recreated.stderr.strip()}")
+            return DeploymentResult(True, "Resumed existing scenario resources", resources)
+    except (subprocess.TimeoutExpired, FileNotFoundError, ValueError, TypeError, yaml.YAMLError) as exc:
+        return DeploymentResult(False, f"Could not inspect scenario resources: {exc}")
 
     # Write manifest to temp file
     temp_file = None
@@ -125,7 +210,7 @@ def deploy_manifest(
         if any(" configured" in line or " unchanged" in line
                for line in dry_run.stdout.splitlines()):
             return DeploymentResult(False,
-                                    "A scenario resource already exists; use a clean practice cluster",
+                                    "A scenario resource appeared during startup; retry after checking the cluster",
                                     [], dry_run.stdout)
 
         result = subprocess.run(

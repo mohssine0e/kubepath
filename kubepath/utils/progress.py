@@ -1188,17 +1188,25 @@ def get_gamification_status() -> dict[str, Any]:
 
     gamification = _get_gamification_data()
     total_score = gamification.get("total_score", 0)
+    streak = dict(gamification.get("streak", {}))
+    last = streak.get("last_active_date")
+    if last:
+        try:
+            if (datetime.now().date() - datetime.fromisoformat(last).date()).days > 1:
+                streak["current"] = 0
+        except ValueError:
+            streak["current"] = 0
 
     return {
         "total_score": total_score,
         "current_level": gamification.get("current_level", 1),
         "level_name": gamification.get("level_name", "Pod Seedling"),
         "progress_to_next": get_progress_to_next_level(total_score),
-        "streak": gamification.get("streak", {
+        "streak": streak or {
             "current": 0,
             "longest": 0,
             "last_active_date": None,
-        }),
+        },
     }
 
 

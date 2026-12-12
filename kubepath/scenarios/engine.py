@@ -3,6 +3,7 @@
 import time
 import shlex
 import subprocess
+import tempfile
 from pathlib import Path
 from dataclasses import dataclass, field
 from enum import Enum
@@ -129,7 +130,7 @@ class ScenarioEngine:
         self.gemini_client = gemini_client
         self.current_context: Optional[ScenarioContext] = None
 
-    def start_scenario(self, scenario: Dict[str, Any]) -> ValidationResult:
+    def start_scenario(self, scenario: Dict[str, Any], resume_existing: bool = False) -> ValidationResult:
         """Start a new scenario.
 
         Deploys the broken manifest and sets up tracking.
@@ -208,9 +209,17 @@ class ScenarioEngine:
         # Deploy the broken manifest
         self.current_context.state = ScenarioState.DEPLOYING
 
+        if scenario.get("preload_kind_images"):
+            image_result = self._preload_kind_images(manifest)
+            if not image_result.success:
+                self.current_context.state = ScenarioState.FAILED
+                return image_result
+
         deploy_result = deploy_manifest(
             manifest_yaml=manifest,
             namespace=scenario.get("namespace", "default"),
+            resume_existing=resume_existing,
+            migrate_existing_pods=scenario.get("migrate_existing_pods", False),
         )
 
         if deploy_result.success:
@@ -221,7 +230,7 @@ class ScenarioEngine:
 
             return ValidationResult(
                 success=True,
-                message="Scenario deployed successfully",
+                message=deploy_result.message,
                 output=deploy_result.output,
             )
         else:
@@ -240,6 +249,80 @@ class ScenarioEngine:
                 message=message,
                 output=deploy_result.output,
             )
+
+    def _preload_kind_images(self, manifest: str) -> ValidationResult:
+        """Load a scenario's images into kind when its node cannot reach a registry."""
+        try:
+            context = subprocess.run(
+                ["kubectl", "config", "current-context"], capture_output=True,
+                text=True, timeout=10,
+            )
+            if context.returncode != 0 or not context.stdout.strip().startswith("kind-"):
+                return ValidationResult(True, "Image preparation not needed")
+            cluster = context.stdout.strip()[len("kind-"):]
+            images = set()
+            for document in yaml.safe_load_all(manifest):
+                if not isinstance(document, dict):
+                    continue
+                spec = document.get("spec", {})
+                if document.get("kind") in {"Deployment", "StatefulSet", "DaemonSet", "Job"}:
+                    spec = spec.get("template", {}).get("spec", {})
+                for container in spec.get("containers", []):
+                    if container.get("image"):
+                        images.add(container["image"])
+            for image in sorted(images):
+                cached = subprocess.run(
+                    ["docker", "image", "inspect", image], capture_output=True,
+                    text=True, timeout=15,
+                )
+                if cached.returncode != 0:
+                    pulled = subprocess.run(
+                        ["docker", "pull", image], capture_output=True,
+                        text=True, timeout=180,
+                    )
+                    if pulled.returncode != 0:
+                        return ValidationResult(False, f"Could not download {image} for kind: {pulled.stderr.strip()}")
+                loaded = subprocess.run(
+                    ["kind", "load", "docker-image", image, "--name", cluster],
+                    capture_output=True, text=True, timeout=180,
+                )
+                if loaded.returncode != 0:
+                    # Docker's containerd image store can export an OCI index
+                    # that refers to platforms absent locally. Exporting the
+                    # platform we actually pulled avoids kind's all-platforms
+                    # import failing on those missing digests.
+                    inspected = subprocess.run(
+                        ["docker", "image", "inspect", image,
+                         "--format", "{{.Os}}/{{.Architecture}}"],
+                        capture_output=True, text=True, timeout=15,
+                    )
+                    platform = inspected.stdout.strip()
+                    if inspected.returncode != 0 or "/" not in platform:
+                        return ValidationResult(False, f"Could not inspect {image} after kind import failed: {inspected.stderr.strip()}")
+                    archive_path = None
+                    try:
+                        with tempfile.NamedTemporaryFile(suffix=".tar", delete=False) as archive:
+                            archive_path = archive.name
+                        saved = subprocess.run(
+                            ["docker", "image", "save", "--platform", platform,
+                             "--output", archive_path, image],
+                            capture_output=True, text=True, timeout=180,
+                        )
+                        if saved.returncode != 0:
+                            return ValidationResult(False, f"Could not export {image} for kind: {saved.stderr.strip()}")
+                        loaded = subprocess.run(
+                            ["kind", "load", "image-archive", archive_path,
+                             "--name", cluster],
+                            capture_output=True, text=True, timeout=180,
+                        )
+                        if loaded.returncode != 0:
+                            return ValidationResult(False, f"Could not load {image} into kind: {loaded.stderr.strip()}")
+                    finally:
+                        if archive_path:
+                            Path(archive_path).unlink(missing_ok=True)
+            return ValidationResult(True, "Images ready in kind")
+        except (FileNotFoundError, subprocess.TimeoutExpired, OSError, yaml.YAMLError) as exc:
+            return ValidationResult(False, f"Could not prepare kind images: {exc}")
 
     def _start_helm_fixture(self, setup: Dict[str, Any]) -> ValidationResult:
         """Create a local-chart release with known revision history."""
@@ -473,11 +556,12 @@ class ScenarioEngine:
             commands_executed=self.current_context.command_history.command_count,
         )
 
-    def skip_scenario(self) -> None:
+    def skip_scenario(self) -> bool:
         """Skip the current scenario without completing."""
         if self.current_context:
             self.current_context.state = ScenarioState.SKIPPED
-            self.cleanup()
+            return self.cleanup()
+        return True
 
     def cleanup(self) -> bool:
         """Clean up all resources from the current scenario.

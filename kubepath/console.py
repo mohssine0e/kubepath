@@ -8,6 +8,7 @@ Both are useful for automated testing with pexpect.
 """
 
 import os
+import sys
 
 from rich.console import Console
 from rich.theme import Theme
@@ -51,7 +52,7 @@ def get_console() -> Console:
 
 
 def clear_screen() -> None:
-    """Clear the screen, respecting KUBEPATH_NO_CLEAR mode.
+    """Clear the active screen and scrollback, respecting KUBEPATH_NO_CLEAR mode.
 
     Set KUBEPATH_NO_CLEAR=1 to prevent screen clearing (useful for
     automated testing where you want to capture all content in the
@@ -64,14 +65,21 @@ def clear_screen() -> None:
 
     if no_clear:
         # Print separator instead of clearing - allows content to accumulate
-        console.print("\n" + "=" * 60 + "\n")
+        console.print("\n" + "=" * min(max(console.width, 1), 60) + "\n")
     else:
         console.clear()
+        if sys.stdout and hasattr(sys.stdout, "isatty") and sys.stdout.isatty():
+            sys.stdout.write("\033[3J\033[H\033[2J")
+            sys.stdout.flush()
 
 
 def print_banner():
     """Print the kubepath welcome banner."""
     console = get_console()
+    if console.width < 58:
+        console.print("[chapter]Kubepath[/chapter]")
+        console.print("[info]Learn Kubernetes interactively![/info]\n")
+        return
     console.print(
         "[chapter]"
         r"""

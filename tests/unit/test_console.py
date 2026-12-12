@@ -99,3 +99,18 @@ class TestPrintBanner:
             assert "Learn Kubernetes" in content
         finally:
             console_module._console = original_console
+
+    def test_banner_stays_within_narrow_terminal(self):
+        from rich.console import Console
+        import kubepath.console as console_module
+
+        output = StringIO()
+        original_console = console_module._console
+        console_module._console = Console(file=output, width=40, force_terminal=False)
+        try:
+            print_banner()
+        finally:
+            console_module._console = original_console
+
+        assert "Kubepath" in output.getvalue()
+        assert all(len(line) <= 40 for line in output.getvalue().splitlines())

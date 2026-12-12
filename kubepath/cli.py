@@ -1,6 +1,8 @@
 """CLI application for kubepath."""
 
 import re
+import shlex
+import subprocess
 import sys
 import typer
 
@@ -17,14 +19,13 @@ from kubepath.content import (
     get_available_chapters,
     load_modules,
     get_chapter_titles,
-    get_chapter_content_counts,
     get_all_chapter_content_counts,
     ChapterNotFoundError,
     ChapterValidationError,
     render_concept,
     render_chapter_header,
+    render_compact_breadcrumb,
     render_navigation_help,
-    render_progress_bar,
     render_command_practice,
     render_practice_navigation_help,
     render_validation_result,
@@ -38,7 +39,8 @@ from kubepath.content import (
     render_hint,
     render_command_prompt,
     render_scenario,
-    render_scenario_deployed,
+    render_scenario_debrief,
+    render_scenario_tools,
     render_scenario_hint,
     render_scenario_navigation_help,
     render_scenario_result,
@@ -46,9 +48,9 @@ from kubepath.content import (
     render_quiz_question,
     render_quiz_result,
     render_quiz_summary,
+    render_quiz_takeaways,
     render_quiz_navigation_help,
     render_course_progress,
-    render_chapter_progress,
     # Gamification
     render_player_status,
     render_level_up_celebration,
@@ -94,9 +96,7 @@ from kubepath.utils import (
     clear_quiz_state,
     record_quiz_attempt,
     get_course_progress,
-    get_chapter_progress,
     estimate_course_time_remaining,
-    estimate_chapter_time_remaining,
     # Gamification
     get_gamification_status,
     update_gamification_data,
@@ -146,6 +146,38 @@ def has_yaml_content(manifest: str) -> bool:
     lines = [line.strip() for line in manifest.split("\n")]
     content_lines = [line for line in lines if line and not line.startswith("#")]
     return len(content_lines) > 0
+
+
+def run_scenario_editor(command: str, console) -> bool:
+    """Run kubectl edit with the terminal attached; captured output breaks editors."""
+    if not re.match(r"^\s*(?:kubectl\s+edit|edit)(?:\s|$)", command):
+        return False
+    try:
+        args = shlex.split(command)
+    except ValueError as exc:
+        console.print(f"[error]Invalid edit command: {exc}[/error]")
+        return True
+    if args and args[0] == "edit":
+        args.insert(0, "kubectl")
+    if args[:2] != ["kubectl", "edit"]:
+        return False
+    if len(args) < 3:
+        console.print("[hint]Use kubectl edit TYPE NAME (for example: kubectl edit configmap app-config).[/hint]")
+        return True
+    try:
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            result = subprocess.run(args, check=False)
+        else:
+            # The prompt itself may be using /dev/tty when a launcher pipes stdio.
+            with open("/dev/tty", "r+", encoding="utf-8") as terminal:
+                result = subprocess.run(
+                    args, stdin=terminal, stdout=terminal, stderr=terminal, check=False,
+                )
+        if result.returncode:
+            console.print(f"[warning]Editor exited with code {result.returncode}. Check the resource and retry.[/warning]")
+    except OSError as exc:
+        console.print(f"[error]Could not open kubectl edit: {exc}[/error]")
+    return True
 
 
 def get_next_chapter(current: int) -> int | None:
@@ -238,7 +270,7 @@ def get_command_input(preview_commands: list[str] | None = None) -> str:
             if command and "\n" not in command:
                 history.append_string(command)
         first = read_prompt("$ ", history=history).strip()
-        if first and first.lower() not in {"q", "quit", "s", "skip", "n", "next", "p", "prev", "previous", "h", "hint", "v", "verify", "?"}:
+        if first and first.lower() not in {"q", "quit", "s", "skip", "n", "next", "p", "prev", "previous", "h", "hint", "v", "verify", "a", "ai", "?", "task", "clear", "cls", "t", "tools"}:
             _recent_commands.append(first)
             del _recent_commands[:-20]
         marker = re.search(r"<<-?['\"]?([A-Za-z_][A-Za-z_0-9]*)['\"]?\s*$", first)
@@ -420,6 +452,8 @@ def show_main_menu() -> tuple[str, int | None]:
             return ("start", chapters[0])
         elif user_input == "b":
             return ("browse", None)
+        elif user_input == "k":
+            return ("recall", None)
         elif user_input == "h":
             return ("configure_hands_on", None)
         elif user_input == "e":
@@ -548,31 +582,16 @@ def interactive_concepts(
     # Set active session
     set_active_session(chapter_num, "concepts")
 
-    # Get content counts for time estimation
-    content_counts = get_chapter_content_counts(chapter_num)
-
     while True:
         # Clear screen for clean display
         clear_screen()
-        print_banner()
-        render_chapter_header(chapter_meta, console)
-
-        # Show chapter progress bar
-        chapter_progress = get_chapter_progress(chapter_num)
-        time_remaining = estimate_chapter_time_remaining(
-            chapter_num, content_counts, chapter_progress["current_section"]
-        )
-        render_chapter_progress(
-            chapter_progress["current_section"],
-            time_remaining,
-            console,
+        render_compact_breadcrumb(
+            chapter_num, chapter_meta.get("title", ""), "Concepts",
+            current_index + 1, total, console,
         )
 
         # Render current concept (1-based for display)
         render_concept(concepts[current_index], current_index + 1, total, console)
-
-        # Render progress bar
-        render_progress_bar(current_index + 1, total, console)
 
         # Render navigation help
         render_navigation_help(current_index + 1, total, console)
@@ -673,7 +692,7 @@ def get_practice_hint(practice: dict, result) -> str:
         return practice["hint"]
 
     if result.message.startswith("Run the requested command"):
-        return "Use the command shown above for this task; printing its expected output is not enough."
+        return "Run the requested command; printing its expected output is not enough. Type 'solution' for an example."
 
     # Generate basic hints based on validation result
     validation = practice.get("validation", {})
@@ -764,26 +783,12 @@ def interactive_practice(
     # Set active session
     set_active_session(chapter_num, "practice")
 
-    # Get content counts for time estimation
-    content_counts = get_chapter_content_counts(chapter_num)
-
     while True:
         clear_screen()
-        print_banner()
-        render_chapter_header(chapter_meta, console)
-
-        # Show chapter progress bar
-        chapter_progress = get_chapter_progress(chapter_num)
-        time_remaining = estimate_chapter_time_remaining(
-            chapter_num, content_counts, chapter_progress["current_section"]
+        render_compact_breadcrumb(
+            chapter_num, chapter_meta.get("title", ""), "Practice",
+            current_index + 1, total, console,
         )
-        render_chapter_progress(
-            chapter_progress["current_section"],
-            time_remaining,
-            console,
-        )
-
-        console.print("[info]Command Practice[/info]\n")
 
         practice = prepare_practice(practices[current_index])
         render_command_practice(practice, current_index + 1, total, console)
@@ -800,7 +805,7 @@ def interactive_practice(
 
         # Show command prompt instead of navigation help
         hint = practice.get("command_hint", "")
-        render_command_prompt(hint, console)
+        render_command_prompt("", console)
 
         # Get command input from user
         user_command = get_command_input([hint] if hint else None)
@@ -830,6 +835,23 @@ def interactive_practice(
             if current_index > 0:
                 current_index -= 1
                 save_checkpoint()
+            continue
+
+        if user_command.lower() == "hint":
+            clue = practice.get("hint")
+            if not clue:
+                command = practice.get("command_hint", "")
+                family = " ".join(command.split()[:2])
+                clue = f"Start with the {family} command family." if family else "Review the task and its key points."
+            console.print(f"\n[hint]{clue}[/hint]")
+            read_prompt("\nPress Enter to continue...")
+            continue
+
+        if user_command.lower() == "solution":
+            example = practice.get("command_hint", "")
+            console.print(f"\n[hint]Example command: {example}[/hint]" if example else
+                          "\n[hint]No example command is available for this task.[/hint]")
+            read_prompt("\nPress Enter to continue...")
             continue
 
         if not user_command:
@@ -1044,8 +1066,9 @@ def interactive_scenarios(
     if not review_only:
         set_active_session(chapter_num, "scenarios")
 
-    # Get content counts for time estimation
-    content_counts = get_chapter_content_counts(chapter_num)
+    def cleanup_scenario() -> None:
+        if not engine.cleanup():
+            console.print("[warning]Kubepath could not remove every scenario resource; a later attempt may be blocked.[/warning]")
 
     def handle_start_failure(message: str) -> str:
         console.print(f"[error]Scenario could not start: {message}[/error]")
@@ -1054,7 +1077,7 @@ def interactive_scenarios(
             choice = read_prompt("> ").strip().lower()
         except (EOFError, KeyboardInterrupt):
             choice = "q"
-        engine.cleanup()
+        cleanup_scenario()
         if choice in {"q", "quit"}:
             persist_scenario(chapter_num, current_index, completed, total_points,
                                 scenario_ids=scenario_ids)
@@ -1068,23 +1091,12 @@ def interactive_scenarios(
 
     while current_index < total:
         clear_screen()
-        print_banner()
-        render_chapter_header(chapter_meta, console)
-
-        # Show chapter progress bar
-        chapter_progress = get_chapter_progress(chapter_num)
-        time_remaining = estimate_chapter_time_remaining(
-            chapter_num, content_counts, chapter_progress["current_section"]
+        render_compact_breadcrumb(
+            chapter_num, chapter_meta.get("title", ""), "Scenarios",
+            current_index + 1, total, console,
         )
-        render_chapter_progress(
-            chapter_progress["current_section"],
-            time_remaining,
-            console,
-        )
-
-        console.print("[info]Debugging Scenarios[/info]\n")
         if review_only:
-            console.print("[hint]Retry mode: leaving returns to the skipped list. Your chapter position and XP stay the same.[/hint]\n")
+            console.print("[hint]Retry mode · return to the skipped list when you leave · no XP[/hint]")
 
         scenario = scenarios[current_index]
         if review_only:
@@ -1100,7 +1112,7 @@ def interactive_scenarios(
             if nav == "n":
                 current_index += 1
             elif nav == "q":
-                engine.cleanup()
+                cleanup_scenario()
                 return "quit"
             continue
 
@@ -1109,11 +1121,16 @@ def interactive_scenarios(
 
         # Check if there's a manifest to deploy (not just comments)
         manifest = scenario.get("manifest", "")
+        resumed_resources = False
         if has_yaml_content(manifest):
             console.print()
+            if scenario.get("preload_kind_images"):
+                console.print("[info]Preparing the scenario image for kind (this may take a moment)...[/info]")
             console.print("[warning]Deploying broken resources to your cluster...[/warning]")
 
-            deploy_result = engine.start_scenario(scenario)
+            deploy_result = engine.start_scenario(
+                scenario, resume_existing=bool(resumed_scenario_state),
+            )
 
             if not deploy_result.success:
                 action = handle_start_failure(deploy_result.message)
@@ -1124,7 +1141,7 @@ def interactive_scenarios(
                     resumed_scenario_state = None
                 continue
 
-            render_scenario_deployed(scenario, console)
+            resumed_resources = deploy_result.message == "Resumed existing scenario resources"
         else:
             # No manifest - start without deployment
             start_result = engine.start_scenario(scenario)
@@ -1139,7 +1156,12 @@ def interactive_scenarios(
             if scenario.get("helm_setup"):
                 console.print(f"[info]{start_result.message}[/info]")
 
+        if not review_only and resumed_scenario_state is None:
+            persist_scenario(chapter_num, current_index, completed, total_points,
+                             scenario_ids=scenario_ids)
+
         # Restore state if resuming this scenario
+        resumed_progress = bool(resumed_scenario_state)
         if resumed_scenario_state:
             engine.restore_hint_state(
                 resumed_scenario_state.get("hints_used", 0),
@@ -1148,10 +1170,27 @@ def interactive_scenarios(
             engine.restore_command_history(
                 resumed_scenario_state.get("command_history", [])
             )
-            console.print("[info]Resuming scenario - your previous progress is restored.[/info]")
             resumed_scenario_state = None  # Only restore once
 
         preview_commands: list[str] = []
+        clear_screen()
+        render_compact_breadcrumb(
+            chapter_num, chapter_meta.get("title", ""), "Scenarios",
+            current_index + 1, total, console,
+        )
+        render_scenario(scenario, current_index + 1, total, console)
+        if resumed_progress or (has_yaml_content(manifest) and resumed_resources):
+            console.print("[info]Saved scenario state restored. Continue your diagnosis.[/info]")
+        else:
+            console.print("[success]Broken resources are ready. Diagnose and repair them.[/success]")
+
+        def show_task() -> None:
+            clear_screen()
+            render_compact_breadcrumb(
+                chapter_num, chapter_meta.get("title", ""), "Scenarios",
+                current_index + 1, total, console,
+            )
+            render_scenario(scenario, current_index + 1, total, console)
 
         # Main scenario loop
         while True:
@@ -1159,20 +1198,25 @@ def interactive_scenarios(
             hints_used = engine.current_context.hint_manager.hints_used if engine.current_context else 0
             total_hints = len(scenario.get("hints", []))
 
-            console.print()
             render_scenario_navigation_help(
-                current_index + 1, total, hints_used, total_hints, console
+                current_index + 1, total, hints_used, total_hints, console,
+                show_ai=bool(GEMINI_AVAILABLE and is_gemini_configured()),
             )
 
-            # Check if AI is available and show option
-            if GEMINI_AVAILABLE and is_gemini_configured():
-                console.print("[info]\\[a][/info]i hint")
+            # Keep empty Enter presses at the command line instead of adding
+            # another full action bar to the terminal scrollback.
+            while not (user_input := get_command_input(preview_commands)):
+                pass
 
-            # Show command prompt
-            console.print()
-            console.print("[hint]Enter a kubectl or Helm command, or use navigation keys:[/hint]")
-            console.print("[dim]↑/↓ browse recent and suggested commands; ←/→ edit.[/dim]")
-            user_input = get_command_input(preview_commands)
+            if user_input.lower() in {"task", "?"}:
+                show_task()
+                continue
+            if user_input.lower() in {"clear", "cls"}:
+                show_task()
+                continue
+            if user_input.lower() in {"t", "tools"}:
+                render_scenario_tools(scenario, console)
+                continue
 
             # Handle navigation keys
             if user_input.lower() in ("q", "quit"):
@@ -1187,7 +1231,7 @@ def interactive_scenarios(
                     command_history=engine.get_command_history_for_persistence(),
                     scenario_ids=scenario_ids,
                 )
-                engine.cleanup()
+                cleanup_scenario()
                 return "quit"
 
             if user_input.lower() in ("s", "skip"):
@@ -1198,7 +1242,8 @@ def interactive_scenarios(
                     confirmed = False
                 if not confirmed:
                     continue
-                engine.skip_scenario()
+                if not engine.skip_scenario():
+                    console.print("[warning]Kubepath could not remove every scenario resource; a later attempt may be blocked.[/warning]")
                 set_scenario_skipped(chapter_num, scenario_ids[current_index], True)
                 # Save state after skipping (no current_scenario)
                 persist_scenario(
@@ -1224,10 +1269,11 @@ def interactive_scenarios(
                         hint_penalty=scenario.get("hint_penalty", 5),
                         console=console,
                     )
+                    render_scenario_debrief(scenario, console)
                     completed.add(current_index)
                     set_scenario_skipped(chapter_num, scenario_ids[current_index], False)
                     total_points += points
-                    engine.cleanup()
+                    cleanup_scenario()
 
                     # Save state after completing scenario (no current_scenario)
                     persist_scenario(
@@ -1315,6 +1361,8 @@ def interactive_scenarios(
 
             # Execute as kubectl command
             if user_input:
+                if run_scenario_editor(user_input, console):
+                    continue
                 result = engine.execute_learner_command(user_input)
                 render_command_output(result.output, console)
                 if not result.success:
@@ -1413,27 +1461,15 @@ def interactive_quiz(
     # Set active session
     set_active_session(chapter_num, "quiz")
 
-    # Get content counts for time estimation
-    content_counts = get_chapter_content_counts(chapter_num)
-
     # Quiz header
     total_questions = len(engine.questions)
     passing_score = engine.passing_score
 
     while not engine.is_complete():
         clear_screen()
-        print_banner()
-        render_chapter_header(chapter_meta, console)
-
-        # Show chapter progress bar
-        chapter_progress = get_chapter_progress(chapter_num)
-        time_remaining = estimate_chapter_time_remaining(
-            chapter_num, content_counts, chapter_progress["current_section"]
-        )
-        render_chapter_progress(
-            chapter_progress["current_section"],
-            time_remaining,
-            console,
+        render_compact_breadcrumb(
+            chapter_num, chapter_meta.get("title", ""), "Quiz",
+            engine.current_index + 1, total_questions, console,
         )
 
         # Show quiz header
@@ -1583,6 +1619,7 @@ def interactive_quiz(
         console=console,
         first_try_correct=summary["first_try_correct"],
     )
+    render_quiz_takeaways(engine.questions, console)
 
     # Show additional stats
     console.print()
@@ -1607,11 +1644,22 @@ def interactive_quiz(
                     console,
                 )
                 _handle_share_prompt(level_up["level"], level_up["name"], console)
+                clear_screen()
+                print_banner()
+                render_chapter_header(chapter_meta, console)
+                render_quiz_summary(
+                    score=summary["score"], max_score=summary["max_score"],
+                    correct_count=summary["correct"], total_questions=summary["total"],
+                    passed=summary["passed"], passing_score=passing_score,
+                    console=console, first_try_correct=summary["first_try_correct"],
+                )
+                render_quiz_takeaways(engine.questions, console)
 
     # Clear quiz state
     clear_quiz_state(chapter_num)
 
-    pause()
+    if summary["passed"]:
+        pause("\nPress Enter to continue to chapter completion...")
     return "passed" if summary["passed"] else "failed"
 
 
@@ -1807,14 +1855,26 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 mark_section_completed(chapter_num, "quiz")
                 section = "completed"
             elif result == "failed":
-                console.print("[hint]Review missed questions and retry this chapter's quiz when ready.[/hint]")
-                return
+                while True:
+                    console.print("\n[hint][r] retry quiz  [s] restart chapter from scratch  [q] menu[/hint]")
+                    choice = get_user_input()
+                    if choice == "r":
+                        break
+                    if choice == "s":
+                        clear_progress(chapter_num)
+                        section = "concepts"
+                        start_from_last = False
+                        env_check_passed = False
+                        break
+                    if choice == "q":
+                        return
+                continue
 
         elif section == "completed":
             # Show chapter completion
             clear_screen()
             print_banner()
-            render_chapter_complete(chapter_meta, console=console)
+            render_chapter_complete(chapter_meta, mastered=get_chapter_mastery(chapter_num), console=console)
 
             # Check for next chapter
             next_chapter = get_next_chapter(chapter_num)
@@ -2154,7 +2214,7 @@ def browse_chapters():
 
             console.print()
 
-        console.print("[hint]Enter chapter number, 'r <chapter>' to retry skipped scenarios, or 'q' to go back:[/hint]")
+        console.print("[hint]Enter chapter number, 'card <chapter>' for recall notes, 'k <chapter>' to practice, 'r <chapter>' to retry skipped scenarios, or 'q':[/hint]")
 
         try:
             user_input = read_prompt("> ").strip().lower()
@@ -2163,6 +2223,16 @@ def browse_chapters():
 
         if user_input == "q" or user_input == "":
             return
+
+        if user_input.startswith(("card ", "k ")):
+            command, chapter_text = user_input.split(" ", 1)
+            if chapter_text.isdigit() and int(chapter_text) in chapters:
+                from kubepath.content.recall import run_recall
+                run_recall(int(chapter_text), card=command == "card")
+            else:
+                console.print("[warning]Choose a listed chapter number.[/warning]")
+            read_prompt("Press Enter to return to chapters...")
+            continue
 
         if user_input.startswith("r "):
             chapter_text = user_input[2:].strip()
@@ -2292,14 +2362,9 @@ def main(
     if not is_hands_on_configured():
         prompt_hands_on_mode_choice()
 
-    # Record activity for streak tracking
-    console = get_console()
-    streak_milestone = record_activity()
-    if streak_milestone:
-        clear_screen()
-        print_banner()
-        render_streak_milestone(streak_milestone["milestone"], console)
-        _handle_streak_share_prompt(streak_milestone["milestone"], console)
+    # Opening the menu is not a learning action. Offer a catch-up before resuming.
+    from kubepath.content.recall import offer_comeback
+    offer_comeback()
 
     # Check for active session
     session = get_active_session()
@@ -2315,6 +2380,10 @@ def main(
                     run_chapter(chapter)
                 elif action == "browse":
                     browse_chapters()
+                elif action == "recall":
+                    from kubepath.content.recall import run_recall
+                    run_recall()
+                    read_prompt("\nPress Enter to return to the menu...")
                 elif action == "configure_hands_on":
                     interactive_configure_hands_on()
                 elif action == "doctor":
@@ -2334,6 +2403,10 @@ def main(
             run_chapter(chapter)
         elif action == "browse":
             browse_chapters()
+        elif action == "recall":
+            from kubepath.content.recall import run_recall
+            run_recall()
+            read_prompt("\nPress Enter to return to the menu...")
         elif action == "configure_hands_on":
             interactive_configure_hands_on()
         elif action == "doctor":
@@ -2386,6 +2459,8 @@ def stats():
     console.print(f"[hint]Completed with a skipped stage: {len(skipped)}[/hint]")
     console.print(f"[hint]Legacy completions without mastery evidence: {len(legacy)}[/hint]")
     console.print(f"[hint]Questions in review bank: {len(load_error_bank())} (due: {get_due_review_count()})[/hint]")
+    from kubepath.content.recall import due_items
+    console.print(f"[hint]Chapter recall questions due: {len(due_items())}[/hint]")
     if progress.get("active_chapter"):
         console.print(f"[chapter]Resume: Chapter {progress['active_chapter']} · {progress.get('active_section', 'concepts')}[/chapter]")
 
@@ -2474,19 +2549,35 @@ def _run_standalone_challenge(chapter: int, scenario_id: str) -> bool:
     if selected is None:
         console.print(f"[error]Scenario {scenario_id} is not in chapter {chapter}.[/error]")
         raise typer.Exit(code=1)
-    render_scenario(selected, scenarios.index(selected) + 1, len(scenarios), console)
-    console.print("[hint]This standalone lab does not change progress or award points.[/hint]")
+    position = scenarios.index(selected) + 1
+    clear_screen()
+    render_compact_breadcrumb(chapter, chapter_data["chapter"].get("title", ""), "Challenge", position, len(scenarios), console)
+    render_scenario({**selected, "points": 0}, position, len(scenarios), console)
+    console.print("[hint]Standalone challenge · course progress and XP stay the same[/hint]")
     engine = create_scenario_engine(enable_ai=False)
     try:
         start_result = engine.start_scenario(selected)
         if not start_result.success:
             console.print(f"[error]Scenario could not start: {start_result.message}[/error]")
             raise typer.Exit(code=1)
-        console.print("[hint]Enter a kubectl or Helm command; h = hint, v = verify, q = quit.[/hint]")
+        clear_screen()
+        render_compact_breadcrumb(chapter, chapter_data["chapter"].get("title", ""), "Challenge", position, len(scenarios), console)
+        render_scenario({**selected, "points": 0}, position, len(scenarios), console)
+        console.print("[success]Broken resources are ready. Diagnose and repair them.[/success]")
+        render_scenario_navigation_help(position, len(scenarios), 0, len(selected.get("hints", [])), console)
         while True:
             command = get_command_input()
+            if command.lower() in {"task", "?", "clear", "cls"}:
+                clear_screen()
+                render_compact_breadcrumb(chapter, chapter_data["chapter"].get("title", ""), "Challenge", position, len(scenarios), console)
+                render_scenario({**selected, "points": 0}, position, len(scenarios), console)
+                render_scenario_navigation_help(position, len(scenarios), 0, len(selected.get("hints", [])), console)
+                continue
             if command.lower() in {"q", "quit"}:
                 return False
+            if command.lower() in {"t", "tools"}:
+                render_scenario_tools(selected, console)
+                continue
             if command.lower() in {"h", "hint"}:
                 hint = engine.get_hint()
                 if hint:
@@ -2498,9 +2589,12 @@ def _run_standalone_challenge(chapter: int, scenario_id: str) -> bool:
                 result = engine.validate_solution()
                 render_scenario_result(result.success, result.message, console=console)
                 if result.success:
+                    render_scenario_debrief(selected, console)
                     return True
                 continue
             if command:
+                if run_scenario_editor(command, console):
+                    continue
                 result = engine.execute_learner_command(command)
                 render_command_output(result.output, console)
                 if not result.success:
@@ -2557,6 +2651,17 @@ def module_challenge(
                 console.print(f"[hint]Review paused after {index} completed lab(s).[/hint]")
                 return
     console.print(f"[success]Module review complete: {len(labs)}/{len(labs)} labs solved.[/success]")
+
+
+@app.command()
+def recall(
+    chapter: int | None = typer.Argument(None, help="Chapter number; omit for due questions"),
+    card: bool = typer.Option(False, "--card", help="Read the chapter reference without changing progress"),
+    exam: bool = typer.Option(False, "--exam", help="Take an optional cumulative check"),
+):
+    """Revisit chapter ideas and answer scheduled questions."""
+    from kubepath.content.recall import run_recall
+    run_recall(chapter, card=card, exam=exam)
 
 
 @app.command()

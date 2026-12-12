@@ -1,8 +1,9 @@
 """Content renderer for kubepath using Rich."""
 
+import re
 from typing import Any
 
-from rich.console import Console
+from rich.console import Console, Group
 from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.progress_bar import ProgressBar
@@ -10,6 +11,81 @@ from rich.table import Table
 from rich.text import Text
 
 from kubepath.console import get_console
+
+
+def _terminal_width(console: Console) -> int | None:
+    """Use the current terminal width when it is available."""
+    width = getattr(console, "width", None)
+    return width if isinstance(width, int) and width > 0 else None
+
+
+_BOX_CHARS = "┌┐└┘├┤┬┴┼│─╔╗╚╝╠╣║═╭╮╰╯"
+_FENCED_BLOCK = re.compile(r"(^[ \t]*```[^\n]*\n.*?^[ \t]*```[ \t]*$)", re.MULTILINE | re.DOTALL)
+
+
+def _align_box_edges(body: str) -> str:
+    """Correct small spacing errors on nested box edges."""
+    aligned = []
+    active = []
+    for line in body.splitlines():
+        active.extend((m.start(), m.end() - 1) for m in re.finditer(r"┌─+┐", line))
+        for left, right in sorted(active, reverse=True):
+            if left >= len(line) or line[left] != "│":
+                continue
+            candidates = [pos for pos in range(max(left + 1, right - 3), min(len(line), right + 4))
+                          if line[pos] == "│"]
+            if candidates:
+                pos = min(candidates, key=lambda value: abs(value - right))
+                if pos > right and line[right:pos].strip():
+                    continue
+                if pos < right and line[pos + 1:right + 1].strip():
+                    continue
+                line = line[:pos] + " " * max(0, right - pos) + line[pos:] if pos < right else line[:right] + line[pos:]
+        active = [(left, right) for left, right in active
+                  if not (left < len(line) and line[left] == "└" and
+                          abs(line.find("┘", left) - right) <= 3)]
+        aligned.append(line)
+    return "\n".join(aligned)
+
+
+def _diagram_outline(body: str) -> str:
+    """Keep labels and relationships readable when a box cannot fit."""
+    lines = []
+    for line in body.splitlines():
+        cells = []
+        for cell in re.split(r"[│║┃]", line):
+            readable = cell.strip(" " + _BOX_CHARS)
+            readable = re.sub(r"[─═-]*[►▶>][─═-]*", " → ", readable).strip()
+            if readable and not all(char in _BOX_CHARS + " +-<>vV" for char in readable):
+                cells.append(readable)
+        if cells:
+            lines.append(" → ".join(cells))
+    return "\n".join(lines)
+
+
+def _concept_content(content: str, console: Console) -> Any:
+    """Render boxed code blocks as text so Markdown cannot wrap their borders."""
+    parts = []
+    cursor = 0
+    for match in _FENCED_BLOCK.finditer(content):
+        block = match.group(0)
+        if not any(char in block for char in _BOX_CHARS):
+            continue
+        if match.start() > cursor:
+            parts.append(Markdown(content[cursor:match.start()].strip()))
+        body = block.split("\n", 1)[1].rsplit("\n", 1)[0]
+        width = _terminal_width(console) or 80
+        if max(map(len, body.splitlines()), default=0) > width - 4:
+            body = _diagram_outline(body)
+        else:
+            body = _align_box_edges(body)
+        parts.append(Text(body, style="cyan", overflow="fold"))
+        cursor = match.end()
+    if not parts:
+        return Markdown(content)
+    if content[cursor:].strip():
+        parts.append(Markdown(content[cursor:].strip()))
+    return Group(*parts)
 
 
 def render_concepts(concepts: list[dict[str, Any]], console: Console | None = None) -> None:
@@ -52,7 +128,7 @@ def render_concept(
     panel_title = f"[chapter]{index}/{total}[/chapter] {title}"
 
     # Render content as markdown
-    md_content = Markdown(content)
+    md_content = _concept_content(content, console)
 
     # Create panel with content
     panel = Panel(
@@ -60,7 +136,8 @@ def render_concept(
         title=panel_title,
         title_align="left",
         border_style="cyan",
-        padding=(1, 2),
+        padding=(0, 1),
+        width=_terminal_width(console),
     )
     console.print(panel)
 
@@ -105,7 +182,42 @@ def render_chapter_header(
     console.print(f"[chapter]Chapter {number}: {title}[/chapter]")
     if description:
         console.print(f"[hint]{description}[/hint]")
+    objectives = chapter.get("objectives", [])
+    if objectives:
+        console.print("[info]You will be able to:[/info]")
+        for objective in objectives:
+            console.print(f"  • {objective}")
     console.print()
+
+
+def render_compact_breadcrumb(
+    chapter_num: int,
+    chapter_title: str,
+    section: str,
+    current: int | None = None,
+    total: int | None = None,
+    console: Console | None = None,
+) -> None:
+    """Keep the current chapter and task visible without the full course banner."""
+    if console is None:
+        console = get_console()
+    position = f" ({current}/{total})" if current is not None and total is not None else ""
+    width = _terminal_width(console)
+    if width is not None and width < 70:
+        line = Text.assemble(
+            (f"Chapter {chapter_num}: {chapter_title}", "bold magenta"),
+            ("\n", ""),
+            (f"{section}{position}", "yellow"),
+        )
+    else:
+        line = Text.assemble(
+            ("Kubepath", "bold cyan"),
+            (" › ", "dim"),
+            (f"Chapter {chapter_num}: {chapter_title}", "bold magenta"),
+            (" › ", "dim"),
+            (f"{section}{position}", "yellow"),
+        )
+    console.print(Panel(line, border_style="cyan", padding=(0, 1), width=width))
 
 
 def render_progress_bar(
@@ -203,7 +315,6 @@ def render_command_practice(
 
     title = practice.get("title", "Untitled Practice")
     instructions = practice.get("instructions", "")
-    command_hint = practice.get("command_hint", "")
     points = practice.get("points", 0)
 
     # Create panel title with progress indicator
@@ -224,15 +335,10 @@ def render_command_practice(
         title=panel_title,
         title_align="left",
         border_style="green",
-        padding=(1, 2),
+        padding=(0, 1),
+        width=_terminal_width(console),
     )
     console.print(panel)
-
-    # Show command hint
-    if command_hint:
-        console.print()
-        console.print("[hint]Command to run:[/hint]")
-        console.print(f"  [success]{command_hint}[/success]")
 
 
 def render_practice_navigation_help(
@@ -329,6 +435,7 @@ def render_main_menu(
         options.append(f"[info]\\[s][/info] Start Learning ({first_title})")
 
     options.append("[info]\\[b][/info] Browse Chapters")
+    options.append("[info]\\[k][/info] Recall [dim](due chapter questions)[/dim]")
 
     # Hands-on mode toggle with status
     if hands_on_mode:
@@ -474,6 +581,7 @@ def render_chapter_complete(
     chapter_meta: dict,
     total_points: int = 0,
     console: Console | None = None,
+    mastered: bool = True,
 ) -> None:
     """Render chapter completion screen.
 
@@ -489,7 +597,10 @@ def render_chapter_complete(
     title = chapter_meta.get("title", "Untitled")
 
     console.print()
-    console.print("[success]🎉 Chapter Complete![/success]")
+    if mastered:
+        console.print("[success]Chapter mastered![/success]")
+    else:
+        console.print("[warning]Chapter finished. Some practice, scenarios, or quiz work was skipped.[/warning]")
     console.print(f"[chapter]Chapter {number}: {title}[/chapter]")
 
     if total_points > 0:
@@ -588,8 +699,8 @@ def render_command_prompt(
     if hint:
         console.print(f"[hint]Hint: {hint}[/hint]")
         console.print()
-    console.print("[info]Enter your command (or 's' to skip, '?' to ask AI, 'q' to quit):[/info]")
-    console.print("[dim]↑ recalls the shown command; ↓ returns to your draft; ←/→ move the cursor.[/dim]")
+    console.print("[info]Enter your command (hint, solution, s skip, ? ask AI, q quit):[/info]")
+    console.print("[dim]↑/↓ browse suggested commands; ←/→ move the cursor.[/dim]")
 
 
 # =============================================================================
@@ -631,9 +742,45 @@ def render_scenario(
         title=panel_title,
         title_align="left",
         border_style="yellow",
-        padding=(1, 2),
+        padding=(0, 1),
+        width=_terminal_width(console),
     )
     console.print(panel)
+    tools = scenario.get("tools", [])
+    if tools:
+        console.print(Text("Suggested tools:", style="dim"))
+        for tool in tools:
+            console.print(Text(f"  • {tool}", style="dim"))
+
+
+def render_scenario_debrief(scenario: dict[str, Any], console: Console | None = None) -> None:
+    """Explain the cause and repair only after the learner verifies a solution."""
+    if console is None:
+        console = get_console()
+    debrief = scenario.get("debrief", {})
+    cause = debrief.get("cause") or " ".join(scenario.get("description", "").strip().split("\n\n", 1)[0].split())
+    fix = debrief.get("fix") or (scenario.get("hints") or [""])[-1]
+    console.print()
+    console.print(Text("Problem", style="bold cyan"))
+    console.print(Text(str(cause).strip()))
+    console.print(Text("Resolution", style="bold green"))
+    console.print(Text(str(fix).strip()))
+
+
+def render_scenario_tools(scenario: dict[str, Any], console: Console | None = None) -> None:
+    """Show available methods without revealing the scenario's repair."""
+    if console is None:
+        console = get_console()
+    console.print("[info]Useful methods[/info]")
+    if scenario.get("tools"):
+        for tool in scenario["tools"]:
+            console.print(Text(f"  • {tool}"))
+    else:
+        console.print("  • Inspect: kubectl get TYPE NAME -o yaml; kubectl describe TYPE NAME; kubectl logs POD")
+    console.print("[dim]Edit: kubectl edit TYPE NAME opens an editor (save and close to apply).[/dim]")
+    console.print("[dim]Patch: kubectl patch configmap NAME --type merge -p '{\"data\":{\"KEY\":\"VALUE\"}}' changes one data key.[/dim]")
+    console.print("[dim]Set: kubectl set image deployment/NAME CONTAINER=IMAGE updates a Deployment image.[/dim]")
+    console.print("[dim]Pod specs are often immutable: change a controller or recreate the Pod when needed.[/dim]")
 
 
 def render_scenario_deployed(
@@ -686,6 +833,7 @@ def render_scenario_navigation_help(
     hints_used: int,
     total_hints: int,
     console: Console | None = None,
+    show_ai: bool = False,
 ) -> None:
     """Render navigation help for scenario mode.
 
@@ -700,19 +848,14 @@ def render_scenario_navigation_help(
         console = get_console()
 
     console.print()
-
-    # Build navigation options
-    nav_parts = []
-    nav_parts.append("[info]\\[v][/info]erify solution")
-
-    if hints_used < total_hints:
-        nav_parts.append(f"[info]\\[h][/info]int ({hints_used}/{total_hints})")
-
-    nav_parts.append("[info]\\[s][/info]kip")
-    nav_parts.append("[info]\\[q][/info]uit")
-
-    nav_text = "  ".join(nav_parts)
-    console.print(nav_text)
+    actions = ["[info]\\[v][/info] Verify"]
+    if total_hints:
+        actions.append(f"[info]\\[h][/info] Hint {hints_used}/{total_hints}")
+    actions.extend(("[info]\\[t][/info] Tools", "[info]\\[s][/info] Skip", "[info]\\[q][/info] Quit"))
+    if show_ai:
+        actions.append("[info]\\[a][/info] AI Hint")
+    console.print("  ".join(actions))
+    console.print("[dim]↑/↓ command history · ←/→ move cursor · task or clear: show task[/dim]")
 
 
 def render_scenario_result(
@@ -773,10 +916,17 @@ def render_quiz_header(
     if console is None:
         console = get_console()
 
-    console.print()
-    console.print("[info]📝 Quiz Time![/info]")
-    console.print(f"[hint]Answer {total_questions} questions. Passing score: {passing_score}%[/hint]")
-    console.print()
+    console.print(f"[hint]{total_questions} questions · Pass at {passing_score}%[/hint]")
+
+
+def _labeled_options(options: list[str]) -> Table:
+    """Align answer letters and wrap long options within their own column."""
+    table = Table.grid(expand=True, padding=(0, 1))
+    table.add_column(width=3, no_wrap=True)
+    table.add_column(ratio=1, overflow="fold")
+    for index, option in enumerate(options):
+        table.add_row(Text(f"{chr(65 + index)}.", style="bold cyan"), Text(str(option)))
+    return table
 
 
 def render_quiz_question(
@@ -807,20 +957,14 @@ def render_quiz_question(
 
     # Build question content based on type
     if q_type == "multiple_choice":
-        options = question.get("options", [])
-        content_parts = [q_text, ""]
-        for i, opt in enumerate(options):
-            content_parts.append(f"  [{chr(65 + i)}] {opt}")
-        content = "\n".join(content_parts)
+        content = Group(Markdown(q_text), Text(""), _labeled_options(question.get("options", [])))
 
     elif q_type == "true_false":
-        content = f"{q_text}\n\n  [A] True\n  [B] False"
+        content = Group(Markdown(q_text), Text(""), _labeled_options(["True", "False"]))
 
     elif q_type == "command_challenge":
         hint = question.get("hint", "")
-        content = q_text
-        if hint:
-            content += f"\n\n[hint]Hint: {hint}[/hint]"
+        content = Group(Markdown(q_text), Text(f"Hint: {hint}", style="hint")) if hint else Markdown(q_text)
 
     elif q_type == "fill_yaml":
         template = question.get("yaml_template", "")
@@ -830,11 +974,12 @@ def render_quiz_question(
         content = q_text
 
     panel = Panel(
-        Markdown(content) if q_type in ["command_challenge", "fill_yaml"] else content,
+        Markdown(content) if q_type == "fill_yaml" else content,
         title=panel_title,
         title_align="left",
         border_style="magenta",
-        padding=(1, 2),
+        padding=(0, 1),
+        width=_terminal_width(console),
     )
     console.print(panel)
 
@@ -936,6 +1081,18 @@ def render_quiz_summary(
         console.print(f"Correct on first try: {first_try_correct}/{total_questions}")
 
 
+def render_quiz_takeaways(questions: list[dict], console: Console | None = None) -> None:
+    """Show every explanation from the completed quiz for review."""
+    if console is None:
+        console = get_console()
+    console.print()
+    console.print("[bold]Quiz takeaways[/bold]")
+    for number, question in enumerate(questions, 1):
+        explanation = question.get("explanation", "").strip()
+        if explanation:
+            console.print(Text(f"{number}. {explanation}"))
+
+
 def render_quiz_navigation_help(
     console: Console | None = None,
 ) -> None:
@@ -995,6 +1152,12 @@ def render_course_progress(
         console = get_console()
 
     percentage = int((completed_chapters / total_chapters) * 100) if total_chapters > 0 else 0
+
+    if (_terminal_width(console) or 80) < 60:
+        console.print(f"[info]Course path:[/info] {completed_chapters}/{total_chapters} chapters ({percentage}%)")
+        if time_remaining_minutes > 0:
+            console.print(f"[hint]Estimated time remaining: {format_time_remaining(time_remaining_minutes)}[/hint]")
+        return
 
     # Create progress bar
     progress_bar = ProgressBar(
@@ -1073,6 +1236,12 @@ def render_chapter_progress(
         "completed": "Complete",
     }.get(current_section, current_section.capitalize())
 
+    if (_terminal_width(console) or 80) < 60:
+        console.print(f"[success]Chapter path:[/success] {section_display} ({percentage}%)")
+        if time_remaining_minutes > 0 and current_section != "completed":
+            console.print(f"[hint]Estimated: {time_str}[/hint]")
+        return
+
     # Use Table.grid for inline layout
     table = Table.grid(padding=(0, 1))
     table.add_column()  # Label
@@ -1132,6 +1301,15 @@ def render_player_status(
 
     # Score line with emoji
     score_text = f"💰 Score: {total_score:,} pts"
+
+    if (_terminal_width(console) or 80) < 60:
+        progress_text = (
+            f"{current_towards}/{needed_for_next} to Level {level + 1}"
+            if needed_for_next > 0 else "🏆 MAX LEVEL"
+        )
+        compact = Text("\n".join((level_text, streak_text, score_text, progress_text)))
+        console.print(Panel(compact, border_style="yellow", padding=(0, 1), width=_terminal_width(console)))
+        return
 
     # Progress bar to next level
     if needed_for_next > 0:

@@ -133,6 +133,9 @@ def _validate_chapter(data: dict[str, Any], filepath: Path) -> None:
                 f"Chapter file {filepath}: 'chapter_summary' must be a non-empty list of text points"
             )
 
+    if "recall" in data:
+        _validate_recall(data["recall"], filepath)
+
     # Validate optional command_practice section
     if "command_practice" in data:
         _validate_command_practice(data["command_practice"], filepath)
@@ -144,6 +147,38 @@ def _validate_chapter(data: dict[str, Any], filepath: Path) -> None:
     # Validate optional quiz section
     if "quiz" in data:
         _validate_quiz(data["quiz"], filepath)
+
+
+def _validate_recall(recall: Any, filepath: Path) -> None:
+    if not isinstance(recall, dict):
+        raise ChapterValidationError(f"Chapter file {filepath}: recall must be a mapping")
+    for field in ("takeaways", "commands", "traps"):
+        if field in recall and (not isinstance(recall[field], list) or any(
+            not isinstance(item, str) or not item.strip() for item in recall[field]
+        )):
+            raise ChapterValidationError(f"Chapter file {filepath}: recall.{field} must contain non-empty text")
+    questions = recall.get("questions", [])
+    if not isinstance(questions, list):
+        raise ChapterValidationError(f"Chapter file {filepath}: recall.questions must be a list")
+    ids = set()
+    for question in questions:
+        if not isinstance(question, dict) or not isinstance(question.get("id"), str) or not question["id"].strip():
+            raise ChapterValidationError(f"Chapter file {filepath}: each recall question needs a stable id")
+        if question["id"] in ids:
+            raise ChapterValidationError(f"Chapter file {filepath}: duplicate recall question id {question['id']}")
+        ids.add(question["id"])
+        if not isinstance(question.get("question"), str) or not question["question"].strip() or not isinstance(question.get("explanation"), str) or not question["explanation"].strip():
+            raise ChapterValidationError(f"Chapter file {filepath}: recall question {question['id']} needs a prompt and explanation")
+        kind = question.get("type", "multiple_choice")
+        answer_field = {"multiple_choice": "correct", "true_false": "correct", "fill_yaml": "expected", "command_challenge": "expected_contains"}.get(kind)
+        if answer_field is None or answer_field not in question:
+            raise ChapterValidationError(f"Chapter file {filepath}: recall question {question['id']} has no supported answer rule")
+        if kind == "multiple_choice" and (not isinstance(question.get("options"), list) or not 2 <= len(question["options"]) <= 4 or any(not isinstance(option, str) or not option.strip() for option in question["options"]) or type(question["correct"]) is not int or not 0 <= question["correct"] < len(question["options"])):
+            raise ChapterValidationError(f"Chapter file {filepath}: recall question {question['id']} has invalid choices")
+        if kind == "true_false" and type(question["correct"]) is not bool:
+            raise ChapterValidationError(f"Chapter file {filepath}: recall question {question['id']} needs a true/false answer")
+        if kind in {"fill_yaml", "command_challenge"} and (not isinstance(question[answer_field], str) or not question[answer_field].strip()):
+            raise ChapterValidationError(f"Chapter file {filepath}: recall question {question['id']} needs a non-empty answer")
 
 
 def _validate_command_practice(practices: Any, filepath: Path) -> None:
@@ -227,6 +262,20 @@ def _validate_scenarios(scenarios: Any, filepath: Path) -> None:
         if not isinstance(scenario["hints"], list) or len(scenario["hints"]) == 0:
             raise ChapterValidationError(
                 f"Chapter file {filepath}: scenarios[{i}].hints must be a non-empty list"
+            )
+
+        tools = scenario.get("tools", [])
+        if not isinstance(tools, list) or any(not isinstance(tool, str) or not tool.strip() for tool in tools):
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: scenarios[{i}].tools must be a list of non-empty strings"
+            )
+        debrief = scenario.get("debrief", {})
+        if not isinstance(debrief, dict) or (debrief and any(
+            key not in debrief or not isinstance(debrief[key], str) or not debrief[key].strip()
+            for key in ("cause", "fix")
+        )):
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: scenarios[{i}].debrief needs non-empty cause and fix"
             )
 
         # Validate solution_validation sub-structure

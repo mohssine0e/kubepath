@@ -82,8 +82,8 @@ concepts:
 ## Command Practice Section (Optional)
 
 Hands-on exercises where learners run kubectl commands. Each practice includes:
-- Clear instructions with "why this matters"
-- Command hints with memory tricks
+- A clear task and a short reason for doing it
+- An example command available through `solution` and optional clues through `hint`
 - Validation to check success
 - Points awarded on completion
 
@@ -92,15 +92,15 @@ command_practice:
   - id: "cmd-01"                      # Unique identifier within chapter
     title: "Check Cluster Info"       # Display title
     instructions: |                   # Markdown instructions
-      **What we're doing:** Verify your Kubernetes cluster is running.
+      Verify your Kubernetes cluster is running.
 
-      **Why this matters:** Before deploying apps, you need to confirm
+      Before deploying apps, you need to confirm
       the cluster is healthy and accessible.
 
       **Memory trick:** `cluster-info` = "tell me about the cluster"
 
       Run this command:
-    command_hint: "kubectl cluster-info"
+    command_hint: "kubectl cluster-info" # Revealed with `solution`
     why_this_command: |               # Optional: explain the command
       - `kubectl` = the CLI tool for Kubernetes
       - `cluster-info` = show cluster endpoint information
@@ -175,6 +175,12 @@ scenarios:
       - "Check the pod status with `kubectl describe pod broken-app`"
       - "Look at the Events section - what error message do you see?"
       - "The image name looks suspicious... is 'ngnix' spelled correctly?"
+    tools:                            # Optional methods shown before the task
+      - "kubectl describe pod broken-app to inspect events"
+      - "kubectl edit deployment NAME to change a controller"
+    debrief:                          # Optional explanation shown after success
+      cause: "The image name is misspelled, so Kubernetes cannot pull it."
+      fix: "Correct the image reference and verify a new Pod runs."
     solution_validation:
       type: "resource_state"          # Validation type
       resource: "pod/broken-app"      # Resource to check
@@ -184,6 +190,14 @@ scenarios:
     points: 25                        # Points awarded on success
     hint_penalty: 5                   # Optional: points deducted per hint used
 ```
+
+If `debrief` is omitted, the success screen uses the first line of the task
+description and the final hint as a short fallback. Author `cause` and `fix`
+where those do not explain the problem clearly. List suitable inspection or
+editing methods in `tools` without giving away the answer. At the scenario
+prompt, `kubectl edit TYPE NAME` opens an interactive editor; `kubectl patch`
+and `kubectl set` run as regular commands. Immutable Pod fields may require
+replacing the Pod or changing its controller.
 
 ### Common Scenario Types
 
@@ -339,9 +353,9 @@ command_practice:
   - id: "cmd-01"
     title: "List All Pods"
     instructions: |
-      **What we're doing:** See all pods in the default namespace.
+      See all pods in the default namespace.
 
-      **Why this matters:** This is the most common command you'll use!
+      This is the most common command you'll use!
 
       **Memory trick:** `get` = "show me" | `pods` = what you want
     command_hint: "kubectl get pods"
@@ -354,9 +368,9 @@ command_practice:
   - id: "cmd-02"
     title: "Describe a Pod"
     instructions: |
-      **What we're doing:** Get detailed info about a specific pod.
+      Get detailed info about a specific pod.
 
-      **Why this matters:** When debugging, `describe` shows you events,
+      When debugging, `describe` shows you events,
       conditions, and configuration details.
     command_hint: "kubectl describe pod <pod-name>"
     validation:
@@ -502,3 +516,7 @@ quiz:
 4. `command_challenge` needs: `expected_contains`
 5. `fill_yaml` needs: `yaml_template`, `expected`
 6. `true_false` needs: `correct` (boolean)
+
+## Optional chapter Recall card
+
+A chapter may add `recall` near `chapter_summary`. `takeaways`, `commands`, and `traps` are lists of non-empty strings; include as many as the chapter needs. `questions` is a list of stable-ID quiz questions with a prompt, deterministic answer rule, and explanation. Supported types are `multiple_choice`, `true_false`, `fill_yaml`, and `command_challenge`. IDs must be unique within the chapter. If `recall.questions` is absent, chapter quiz questions provide a temporary fallback. The Recall schedule is independent of chapter progress and XP.

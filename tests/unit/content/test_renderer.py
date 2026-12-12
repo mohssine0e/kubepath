@@ -6,6 +6,7 @@ from io import StringIO
 from unittest.mock import patch, MagicMock
 
 from rich.console import Console
+from rich.cells import cell_len
 
 from kubepath.content.renderer import (
     render_concepts,
@@ -20,6 +21,12 @@ from kubepath.content.renderer import (
     render_command_output,
     render_hint,
     render_command_prompt,
+    render_compact_breadcrumb,
+    render_scenario,
+    render_quiz_question,
+    render_course_progress,
+    render_chapter_progress,
+    render_player_status,
 )
 
 
@@ -34,6 +41,36 @@ def make_test_console() -> tuple[Console, StringIO]:
     output = StringIO()
     console = Console(file=output, force_terminal=True, width=80)
     return console, output
+
+
+@pytest.mark.parametrize("width", [48, 80, 140])
+def test_learning_cards_follow_terminal_width(width):
+    output = StringIO()
+    console = Console(file=output, force_terminal=False, width=width, color_system=None)
+    render_compact_breadcrumb(20, "Using ConfigMaps", "Scenarios", 1, 2, console)
+    render_concept({"title": "ConfigMaps", "content": "Read the Pod events."}, 1, 2, console)
+    render_command_practice({"title": "Inspect a Pod", "instructions": "Run kubectl describe."}, 1, 2, console)
+    render_scenario({"title": "Missing key", "description": "Find the missing ConfigMap key."}, 1, 2, console)
+    render_quiz_question({"type": "multiple_choice", "question": "What failed?", "options": ["The ConfigMap key is missing", "The Pod was deleted"]}, 1, 2, console)
+
+    lines = output.getvalue().splitlines()
+    assert lines
+    assert all(cell_len(line) <= width for line in lines)
+    assert len([line for line in lines if line.startswith("╭") and cell_len(line) == width]) == 5
+
+
+def test_narrow_progress_uses_compact_layout():
+    output = StringIO()
+    console = Console(file=output, force_terminal=False, width=40, color_system=None)
+    render_course_progress(10, 30, 45, console)
+    render_chapter_progress("scenarios", 24, console)
+    render_player_status(150, 2, "Explorer", (20, 100), 3, 5, console)
+
+    result = output.getvalue()
+    assert "10/30 chapters (33%)" in result
+    assert "Scenarios (50%)" in result
+    assert "20/100 to Level 3" in result
+    assert all(cell_len(line) <= 40 for line in result.splitlines())
 
 
 class TestRenderConcepts:
@@ -342,8 +379,8 @@ class TestRenderCommandPractice:
 
         assert "+10 pts" in output.getvalue()
 
-    def test_renders_command_hint(self):
-        """Test that command hint is shown."""
+    def test_keeps_example_command_behind_solution(self):
+        """Practice card offers help without revealing the example command."""
         console, output = make_test_console()
         practice = {
             "title": "Test",
@@ -354,8 +391,8 @@ class TestRenderCommandPractice:
         render_command_practice(practice, 1, 1, console)
 
         result = output.getvalue()
-        assert "kubectl get pods" in result
-        assert "Command to run" in result
+        assert "kubectl get pods" not in result
+        assert "Command to run" not in result
 
     def test_handles_missing_command_hint(self):
         """Test that missing command hint is handled."""
