@@ -4,6 +4,10 @@ import re
 import shlex
 import subprocess
 import sys
+import os
+import shutil
+import tempfile
+from pathlib import Path
 import typer
 
 from prompt_toolkit import PromptSession
@@ -60,7 +64,7 @@ from kubepath.content import (
     render_hands_on_skip_message,
     render_hands_on_toggle_menu,
 )
-from kubepath.content.practice import prepare_practice, grade_practice_attempt
+from kubepath.content.practice import prepare_practice, grade_practice_attempt, diagnose_heredoc_practice
 from kubepath.utils import (
     ProgressCorruptionError,
     get_current_concept,
@@ -270,10 +274,10 @@ def get_command_input(preview_commands: list[str] | None = None) -> str:
             if command and "\n" not in command:
                 history.append_string(command)
         first = read_prompt("$ ", history=history).strip()
-        if first and first.lower() not in {"q", "quit", "s", "skip", "n", "next", "p", "prev", "previous", "h", "hint", "v", "verify", "a", "ai", "?", "task", "clear", "cls", "t", "tools"}:
+        if first and first.lower() not in {"q", "quit", "s", "skip", "n", "next", "p", "prev", "previous", "h", "hint", "v", "verify", "a", "ai", "?", "task", "clear", "cls", "t", "tools", "edit", "solution"}:
             _recent_commands.append(first)
             del _recent_commands[:-20]
-        marker = re.search(r"<<-?['\"]?([A-Za-z_][A-Za-z_0-9]*)['\"]?\s*$", first)
+        marker = re.search(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z_0-9]*)['\"]?\s*$", first)
         if not marker:
             return first
         lines = [first]
@@ -284,6 +288,49 @@ def get_command_input(preview_commands: list[str] | None = None) -> str:
                 return "\n".join(lines)
     except (EOFError, KeyboardInterrupt):
         return "q"
+
+
+def edit_practice_manifest(practice: dict, console, draft: str | None = None) -> str | None:
+    """Open a YAML file in a real terminal editor and return an apply command."""
+    editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "nano"
+    try:
+        editor_args = shlex.split(editor)
+    except ValueError:
+        editor_args = []
+    if not editor_args or not shutil.which(editor_args[0]):
+        console.print("[warning]No terminal editor found. Set EDITOR or enter YAML at the ... prompts.[/warning]")
+        return None
+    hint = practice.get("command_hint", "")
+    first_line = hint.splitlines()[0] if hint else ""
+    match = re.search(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z_0-9]*)['\"]?\s*$", first_line)
+    if not match:
+        console.print("[warning]This practice has no YAML input command.[/warning]")
+        return None
+    marker = match.group(1)
+    template = draft if draft is not None else practice.get("editor_template", "# Write your Kubernetes manifest below.\n")
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", prefix="kubepath-practice-", delete=False) as handle:
+        path = Path(handle.name)
+        handle.write(template)
+    try:
+        try:
+            if sys.stdin.isatty() and sys.stdout.isatty():
+                result = subprocess.run([*editor_args, str(path)], check=False)
+            else:
+                with open("/dev/tty", "r+", encoding="utf-8") as terminal:
+                    result = subprocess.run([*editor_args, str(path)], stdin=terminal, stdout=terminal, stderr=terminal, check=False)
+        except OSError as exc:
+            console.print(f"[warning]Could not open the editor: {exc}[/warning]")
+            return None
+        if result.returncode:
+            console.print("[warning]Editor closed without a usable manifest.[/warning]")
+            return None
+        body = path.read_text(encoding="utf-8").rstrip("\n")
+        if not body.strip() or all(not line.strip() or line.lstrip().startswith("#") for line in body.splitlines()):
+            console.print("[warning]The manifest is empty. Add YAML and save the file before closing the editor.[/warning]")
+            return None
+        return f"{first_line}\n{body}\n{marker}"
+    finally:
+        path.unlink(missing_ok=True)
 
 
 def _handle_share_prompt(level: int, level_name: str, console) -> None:
@@ -740,6 +787,7 @@ def interactive_practice(
     completed = set()
     total_points = 0
     earned_points = {}
+    manifest_drafts: dict[str, str] = {}
 
     practice_ids = [str(practice.get("id") or f"index:{index}")
                     for index, practice in enumerate(practices)]
@@ -805,7 +853,7 @@ def interactive_practice(
 
         # Show command prompt instead of navigation help
         hint = practice.get("command_hint", "")
-        render_command_prompt("", console)
+        render_command_prompt("", console, multiline=practice.get("validation", {}).get("allow_heredoc", False))
 
         # Get command input from user
         user_command = get_command_input([hint] if hint else None)
@@ -853,6 +901,12 @@ def interactive_practice(
                           "\n[hint]No example command is available for this task.[/hint]")
             read_prompt("\nPress Enter to continue...")
             continue
+
+        if user_command.lower() == "edit" and practice.get("validation", {}).get("allow_heredoc"):
+            user_command = edit_practice_manifest(practice, console, manifest_drafts.get(practice_ids[current_index]))
+            if user_command is None:
+                read_prompt("\nPress Enter to try again...")
+                continue
 
         if not user_command:
             continue  # Empty input, redraw
@@ -914,6 +968,20 @@ def interactive_practice(
         if current_index in completed:
             console.print("\n[hint]Already completed! Type 's' or 'n' to continue.[/hint]")
             read_prompt("Press Enter...")
+            continue
+
+        # Catch malformed YAML and misplaced fields before touching the cluster.
+        if practice.get("validation", {}).get("allow_heredoc") and "<<" in user_command:
+            lines = user_command.splitlines()
+            if len(lines) >= 3:
+                manifest_drafts[practice_ids[current_index]] = "\n".join(lines[1:-1]) + "\n"
+        manifest_issues = diagnose_heredoc_practice(practice, user_command)
+        if manifest_issues:
+            console.print("\n[warning]Check your YAML before applying it:[/warning]")
+            for issue in manifest_issues:
+                console.print(f"[warning]• {issue}[/warning]")
+            console.print("[dim]Type edit to correct your saved draft, or solution to see a complete example.[/dim]")
+            read_prompt("\nPress Enter to try again...")
             continue
 
         # Execute the user's command

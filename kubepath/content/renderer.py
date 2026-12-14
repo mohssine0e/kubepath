@@ -685,6 +685,7 @@ def render_hint(
 def render_command_prompt(
     hint: str,
     console: Console | None = None,
+    multiline: bool = False,
 ) -> None:
     """Render the command input prompt with hint.
 
@@ -701,6 +702,8 @@ def render_command_prompt(
         console.print()
     console.print("[info]Enter your command (hint, solution, s skip, ? ask AI, q quit):[/info]")
     console.print("[dim]↑/↓ browse suggested commands; ←/→ move the cursor.[/dim]")
+    if multiline:
+        console.print("[dim]Type edit to write YAML in your editor, or enter a <<'EOF' command and finish with EOF alone.[/dim]")
 
 
 # =============================================================================

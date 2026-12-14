@@ -5,8 +5,8 @@ chapter:
 
 chapter_summary:
   - Requests guide scheduling; limits cap usage after a container starts.
-  - CPU limit pressure and memory OOM failures have different symptoms.
-  - Inspect measured usage, QoS, requests, and limits before tuning resources.
+  - CPU limits can slow a container; memory pressure can kill a process.
+  - Inspect usage, requests, limits, and eviction priority before tuning resources.
 
 concepts:
   - title: "Why Resources Matter"
@@ -23,8 +23,9 @@ concepts:
 
       **The Problem:**
 
-      On an 8 GiB node, three containers could together try to use more
-      than 8 GiB. Requests let the scheduler account for planned usage;
+      On a node with about 8 GB of memory, three containers could together
+      try to use more than the node has. Requests let the scheduler account
+      for planned usage;
       limits set per-container ceilings. Neither value measures what an
       application actually uses. Inspect usage and node pressure separately.
 
@@ -34,15 +35,17 @@ concepts:
       |------|---------|
       | **Request** | Amount used for scheduling; CPU share under contention |
       | **Limit** | Container usage ceiling enforced at runtime |
-      | **CPU** | Measured in cores (1, 0.5, 100m) |
-      | **Memory** | Measured in bytes (128Mi, 1Gi) |
+      | **CPU** | Processing capacity, measured in cores; fractions are explained next |
+      | **Memory** | Working space, measured in bytes; `Mi` and `Gi` are explained next |
 
       A request is **not** a guarantee that memory will always remain
       available. It helps the scheduler place Pods and influences eviction
       decisions when a node is under pressure. A limit is enforced after
-      the Pod starts. An **OOM** (out-of-memory) event means a process ran
-      out of allowed or available memory; inspect the Pod's status to see
-      whether its own memory limit was involved.
+      the Pod starts. **OOM** stands for *out of memory*. A process can be
+      killed when it exceeds its container's memory limit or when the node
+      itself runs short of memory. Kubernetes may report the container state
+      as **OOMKilled**: *out of memory killed*. Check the Pod's events and
+      limits to find which pressure caused it.
 
       **Key insight:** Requests affect placement; limits affect runtime
       behavior. Pick values from observed usage, not a universal formula.
@@ -79,11 +82,14 @@ concepts:
 
       **Memory is measured in bytes.** Kubernetes commonly uses binary
       units: `Ki` (kibibyte) is 1,024 bytes; `Mi` (mebibyte) is 1,024 Ki;
-      `Gi` (gibibyte) is 1,024 Mi. The `i` marks a power-of-two unit.
+      `Gi` (gibibyte) is 1,024 Mi. These are close to the familiar
+      megabyte (MB) and gigabyte (GB), but the `i` means they use
+      multiples of 1,024 instead of 1,000.
 
       ```text
       128Mi = 128 × 1,048,576 bytes ≈ 134 MB
-      1Gi   = 1024Mi
+      1Gi   = 1024Mi = 1,073,741,824 bytes ≈ 1.07 GB
+      1GB   = 1,000,000,000 bytes
       ```
 
       Decimal `M` means one million bytes, so `128M` is smaller than
@@ -101,7 +107,7 @@ concepts:
       the suffix applies to.
     key_points:
       - "CPU: 1 core = 1000m (millicores)"
-      - "Memory: Use Mi (mebibytes) and Gi (gibibytes)"
+      - "Memory: Mi and Gi are binary units; 1Gi ≈ 1.07 GB"
       - "100m CPU = 0.1 cores = 10% of a core"
       - "256Mi = 256 mebibytes ≈ 268MB"
 
@@ -129,10 +135,20 @@ concepts:
 
       **What Happens When Limits Are Exceeded:**
 
+      **Throttled** means *forced to run more slowly*. If a container tries
+      to use more CPU time than its limit allows, Kubernetes makes it wait
+      for more CPU time. The container keeps running, but the app may
+      respond more slowly.
+
       | Resource | At its limit | What you observe |
       |----------|--------------|------------------|
-      | CPU | CPU time is throttled | The app may become slower |
-      | Memory | The process can be killed | Look for `OOMKilled` and restarts |
+      | CPU | CPU time is throttled (slowed down) | The app may respond more slowly |
+      | Memory | The process can be killed | Look for `OOMKilled` (out of memory killed) and restarts |
+
+      **QoS** stands for *Quality of Service*. Kubernetes assigns each Pod
+      a QoS class based on its CPU and memory requests and limits. This
+      class helps decide which Pods are evicted (removed from a pressured
+      node) first; it does not guarantee that a Pod cannot fail.
 
       **QoS Classes (Automatically Assigned):**
 
@@ -155,16 +171,14 @@ concepts:
           memory: "128Mi"    # Same as request!
       ```
 
-      **QoS** means *quality of service*. It affects eviction order when a
-      node is under resource pressure; it does not make a Pod immortal.
       To be Guaranteed, every container needs both CPU and memory requests
       equal to its limits. Other configurations are Burstable or BestEffort.
 
-      **Key insight:** CPU limits can throttle a busy container; memory
+      **Key insight:** CPU limits can slow down a busy container; memory
       limits can lead to an out-of-memory kill. Equal requests and limits
       give Guaranteed QoS, but choose values based on measured demand.
     key_points:
-      - "CPU over-limit = throttled (still runs)"
+      - "CPU over-limit = slowed down (throttled), but still runs"
       - "Memory over-limit = OOMKilled (process dies)"
       - "Guaranteed QoS: requests = limits"
       - "BestEffort pods are evicted first"
@@ -178,7 +192,11 @@ command_practice:
       Resource settings help schedule this Pod and bound its usage.
       Choose real values from the application's observed demand.
 
-      Apply a Pod with explicit requests and limits:
+      Create `resource-pod` with one `nginx` container. Set its requests to
+      CPU `100m` and memory `128Mi`, and its limits to CPU `200m` and memory
+      `256Mi`. Put `resources:` inside the container, below `image:`.
+
+      Apply the Pod with explicit requests and limits:
     command_hint: |
       kubectl apply -f - <<'EOF'
       apiVersion: v1
@@ -197,6 +215,22 @@ command_practice:
               cpu: 200m
               memory: 256Mi
       EOF
+    editor_template: |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: resource-pod
+      spec:
+        containers:
+        - name: app
+          image: nginx
+          resources:
+            requests:
+              cpu: ""
+              memory: ""
+            limits:
+              cpu: ""
+              memory: ""
     validation:
       type: "all_of"
       check_cluster_state: true
@@ -357,7 +391,7 @@ quiz:
         - "The pod is evicted from the node"
         - "Nothing, CPU limits are just suggestions"
       correct: 1
-      explanation: "CPU limits cause throttling, not termination. Memory limits cause OOMKilled."
+      explanation: "A CPU limit can throttle a container: it keeps running but may slow down. A memory limit can cause OOMKilled."
       points: 5
 
     - type: "fill_yaml"
@@ -426,7 +460,7 @@ quiz:
         - "OOMKilled"
         - "Evicted"
       correct: 2
-      explanation: "OOMKilled (Out Of Memory Killed) means the container exceeded its memory limit."
+      explanation: "OOMKilled means out of memory killed. Check the container's memory limit and node events to diagnose the cause."
       points: 5
 
     - type: multiple_choice

@@ -3,13 +3,80 @@
 import copy
 import shlex
 import time
+import re
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 from kubepath.k8s.validator import ValidationResult, validate_output, validate_from_spec, has_shell_operator
 
 
 HELM_CHART = Path(__file__).resolve().parents[1] / "data" / "fixtures" / "helm-nginx"
+
+
+def diagnose_heredoc_practice(practice: dict[str, Any], command: str) -> list[str]:
+    """Explain common manifest mistakes before a practice command reaches kubectl."""
+    if not practice.get("validation", {}).get("allow_heredoc") or "<<" not in command:
+        return []
+    lines = command.splitlines()
+    if len(lines) < 3:
+        return []
+    marker = lines[0].rsplit("<<", 1)[-1].strip().strip("'\"")
+    if not marker or lines[-1] != marker:
+        return []
+
+    body = lines[1:-1]
+    issues = []
+    quoted_marker = (f"'{marker}'", f'"{marker}"')
+    if any(line.strip() in quoted_marker for line in body):
+        issues.append(
+            f"The final {marker} must be alone, without quotes. Remove the extra quoted {marker} line."
+        )
+        body = [line for line in body if line.strip() not in quoted_marker]
+    try:
+        documents = list(yaml.safe_load_all("\n".join(body)))
+    except yaml.YAMLError as exc:
+        location = getattr(exc, "problem_mark", None)
+        where = f" near YAML line {location.line + 1}" if location else ""
+        issues.append(f"The manifest has invalid YAML{where}. Check indentation and `key: value` pairs.")
+        return issues
+    if not documents or any(not isinstance(doc, dict) for doc in documents):
+        issues.append("The YAML must contain a Kubernetes object with `apiVersion`, `kind`, and `metadata`.")
+        return issues
+
+    for document in documents:
+        if document.get("kind") != "Pod":
+            continue
+        spec = document.get("spec") or {}
+        if not isinstance(spec, dict):
+            continue
+        misplaced_resources = "requests" in spec or "limits" in spec or "resources" in spec
+        if misplaced_resources:
+            issues.append("Put `resources:`, then `requests:` and `limits:`, inside the container entry under `spec.containers`.")
+        containers = spec.get("containers") or []
+        if not isinstance(containers, list):
+            continue
+        for container in containers:
+            if not isinstance(container, dict):
+                continue
+            resources = container.get("resources") or {}
+            if not isinstance(resources, dict):
+                continue
+            for check in ([] if misplaced_resources else practice.get("validation", {}).get("checks", [])):
+                path = re.search(r"\.spec\.containers\[0\]\.resources\.(requests|limits)\.(cpu|memory)", check.get("command", ""))
+                if not path:
+                    continue
+                section, resource = path.groups()
+                expected = check.get("expected_equals")
+                values = resources.get(section) or {}
+                if not isinstance(values, dict):
+                    continue
+                actual = values.get(resource)
+                if expected is not None and str(actual) != str(expected):
+                    current = "missing" if actual is None else str(actual)
+                    issues.append(f"This exercise asks for {section}.{resource}: {expected}; your YAML has {current}.")
+    return issues
 
 
 def prepare_practice(practice: dict[str, Any]) -> dict[str, Any]:
