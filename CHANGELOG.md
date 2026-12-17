@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.10 — 2026-12-17
+
+- Escape remaining dynamic terminal messages, titles, paths, and hints so bracketed content never breaks Rich rendering.
+- Handle empty/non-string command output safely and guard EOF/interrupt on scenario setup prompts.
+
 ## 0.2.9 — 2026-12-17
 
 - Fix the missing Rich `escape`/`Text` imports so failed commands and bracketed error output report normally instead of raising `NameError`.
