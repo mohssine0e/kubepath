@@ -84,6 +84,49 @@ def test_helm_fixture_refuses_existing_release(scenario_no_manifest):
     assert run.call_count == 1
 
 
+def test_fresh_start_removes_leftover_annotated_lab_resource():
+    import json
+    scenario = {
+        "id": "stale-lab",
+        "title": "Stale Lab",
+        "description": "Fix it",
+        "manifest": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: memory-hog\nspec:\n  containers:\n  - name: app\n    image: nginx\n",
+        "hints": ["hint"],
+        "solution_validation": {"type": "resource_exists", "resource": "pod/memory-hog"},
+        "points": 25,
+    }
+    engine = ScenarioEngine()
+    lookup = MagicMock(returncode=0, stdout=json.dumps({
+        "metadata": {"annotations": {"kubectl.kubernetes.io/last-applied-configuration": "{}"}}
+    }))
+    delete = MagicMock(returncode=0)
+    deployed = MagicMock(success=True, message="ok", resources=[])
+    with patch("kubepath.scenarios.engine.subprocess.run", side_effect=[lookup, delete]) as run, \
+         patch("kubepath.scenarios.engine.deploy_manifest", return_value=deployed):
+        assert engine.start_scenario(scenario, fresh=True).success
+    assert run.call_args_list[1].args[0][:3] == ["kubectl", "delete", "Pod"]
+    assert run.call_args_list[1].args[0][3] == "memory-hog"
+
+
+def test_fresh_start_does_not_delete_untracked_preexisting_resource():
+    import json
+    scenario = {
+        "id": "keep-user-pod",
+        "title": "Keep Pod",
+        "description": "Fix it",
+        "manifest": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: memory-hog\nspec:\n  containers:\n  - name: app\n    image: nginx\n",
+        "hints": ["hint"],
+        "solution_validation": {"type": "resource_exists", "resource": "pod/memory-hog"},
+        "points": 25,
+    }
+    engine = ScenarioEngine()
+    lookup = MagicMock(returncode=0, stdout=json.dumps({"metadata": {"annotations": {}}}))
+    with patch("kubepath.scenarios.engine.subprocess.run", return_value=lookup) as run, \
+         patch("kubepath.scenarios.engine.deploy_manifest", return_value=MagicMock(success=True, resources=[])):
+        assert engine.start_scenario(scenario, fresh=True).success
+    assert run.call_count == 1
+
+
 # Test fixtures
 @pytest.fixture
 def sample_scenario():

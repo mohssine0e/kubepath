@@ -1,5 +1,6 @@
 """Core scenario engine for debugging challenges."""
 
+import json
 import time
 import shlex
 import subprocess
@@ -15,6 +16,7 @@ from kubepath.k8s.deployer import (
     DeployedResource,
     DeploymentResult,
     deploy_manifest,
+    parse_manifest_resources,
 )
 from kubepath.k8s.validator import (
     ValidationResult,
@@ -130,7 +132,48 @@ class ScenarioEngine:
         self.gemini_client = gemini_client
         self.current_context: Optional[ScenarioContext] = None
 
-    def start_scenario(self, scenario: Dict[str, Any], resume_existing: bool = False) -> ValidationResult:
+    def _cleanup_stale_manifest_resources(self, scenario: Dict[str, Any]) -> None:
+        """Remove leftover resources from an interrupted attempt of this lab.
+
+        Only resources declared in the scenario manifest that carry kubectl's
+        last-applied annotation are removed. Unknown pre-existing resources are
+        left alone so the deployer can refuse them safely.
+        """
+        manifest = scenario.get("manifest", "")
+        if not has_yaml_content(manifest):
+            return
+        scenario_namespace = scenario.get("namespace", "default")
+        for resource in parse_manifest_resources(manifest):
+            if resource.kind == "Namespace":
+                continue
+            namespace = resource.namespace
+            if namespace == "default" and scenario_namespace != "default":
+                namespace = scenario_namespace
+            try:
+                lookup = subprocess.run(
+                    ["kubectl", "get", resource.kind, resource.name, "-n", namespace, "-o", "json"],
+                    capture_output=True, text=True, timeout=30,
+                )
+                if lookup.returncode != 0:
+                    continue
+                live = json.loads(lookup.stdout)
+                annotations = live.get("metadata", {}).get("annotations", {}) or {}
+                if "kubectl.kubernetes.io/last-applied-configuration" not in annotations:
+                    continue
+                subprocess.run(
+                    ["kubectl", "delete", resource.kind, resource.name, "-n", namespace,
+                     "--ignore-not-found", "--wait=true"],
+                    capture_output=True, text=True, timeout=60,
+                )
+            except (subprocess.TimeoutExpired, FileNotFoundError, OSError, ValueError, json.JSONDecodeError):
+                continue
+
+    def start_scenario(
+        self,
+        scenario: Dict[str, Any],
+        resume_existing: bool = False,
+        fresh: bool = False,
+    ) -> ValidationResult:
         """Start a new scenario.
 
         Deploys the broken manifest and sets up tracking.
@@ -145,6 +188,8 @@ class ScenarioEngine:
                 - solution_validation: Validation spec dict
                 - points: Base points (default 25)
                 - hint_penalty: Points per hint (default 5)
+            fresh: Remove leftover Kubepath-created resources from an
+                interrupted attempt before deploying the starter again.
 
         Returns:
             ValidationResult indicating if deployment succeeded.
@@ -198,7 +243,7 @@ class ScenarioEngine:
             # No manifest or only comments - just activate for investigation scenarios
             track_learner_resources()
             if scenario.get("helm_setup"):
-                return self._start_helm_fixture(scenario["helm_setup"])
+                return self._start_helm_fixture(scenario["helm_setup"], fresh=fresh)
             self.current_context.state = ScenarioState.ACTIVE
             return ValidationResult(
                 success=True,
@@ -208,6 +253,9 @@ class ScenarioEngine:
 
         # Deploy the broken manifest
         self.current_context.state = ScenarioState.DEPLOYING
+
+        if fresh:
+            self._cleanup_stale_manifest_resources(scenario)
 
         if scenario.get("preload_kind_images"):
             image_result = self._preload_kind_images(manifest)
@@ -324,7 +372,7 @@ class ScenarioEngine:
         except (FileNotFoundError, subprocess.TimeoutExpired, OSError, yaml.YAMLError) as exc:
             return ValidationResult(False, f"Could not prepare kind images: {exc}")
 
-    def _start_helm_fixture(self, setup: Dict[str, Any]) -> ValidationResult:
+    def _start_helm_fixture(self, setup: Dict[str, Any], fresh: bool = False) -> ValidationResult:
         """Create a local-chart release with known revision history."""
         release = setup["release"]
         namespace = setup.get("namespace", "default")
@@ -338,8 +386,16 @@ class ScenarioEngine:
                 capture_output=True, text=True, timeout=30,
             )
             if existing.returncode == 0:
-                self.current_context.state = ScenarioState.FAILED
-                return ValidationResult(False, f"Helm release {release} already exists; use a clean practice cluster")
+                if not fresh:
+                    self.current_context.state = ScenarioState.FAILED
+                    return ValidationResult(False, f"Helm release {release} already exists; use a clean practice cluster")
+                removed_stale = subprocess.run(
+                    ["helm", "uninstall", release, "--namespace", namespace],
+                    capture_output=True, text=True, timeout=60,
+                )
+                if removed_stale.returncode != 0:
+                    self.current_context.state = ScenarioState.FAILED
+                    return ValidationResult(False, f"Could not remove stale Helm release {release}: {removed_stale.stderr.strip()}")
             for index, image in enumerate(images):
                 action = "install" if index == 0 else "upgrade"
                 command = ["helm", action, release, str(chart), "--namespace", namespace,

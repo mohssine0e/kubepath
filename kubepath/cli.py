@@ -1219,7 +1219,7 @@ def interactive_scenarios(
                 console.print("[info]Preparing the scenario image for kind (this may take a moment)...[/info]")
             console.print("[warning]Deploying broken resources to your cluster...[/warning]")
 
-            deploy_result = engine.start_scenario(scenario)
+            deploy_result = engine.start_scenario(scenario, fresh=True)
 
             if not deploy_result.success:
                 action = handle_start_failure(deploy_result.message)
@@ -1230,7 +1230,7 @@ def interactive_scenarios(
                 continue
         else:
             # No manifest - start without deployment
-            start_result = engine.start_scenario(scenario)
+            start_result = engine.start_scenario(scenario, fresh=True)
             if not start_result.success:
                 action = handle_start_failure(start_result.message)
                 if action == "quit":
