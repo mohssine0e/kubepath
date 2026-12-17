@@ -501,16 +501,30 @@ def show_main_menu() -> tuple[str, int | None]:
         except Exception:
             due_recall = 0
 
+        course_chapters = [ch for ch in chapters if ch > 0]
+        completed_course = [
+            ch for ch in course_chapters
+            if records.get(str(ch), {}).get("section") == "completed"
+        ]
+        continue_chapter = None
+        if not session and any(records.get(str(ch), {}) for ch in course_chapters):
+            next_after = max(completed_course, default=0) + 1
+            candidate = next_after if next_after in chapters else start_chapter
+            if candidate in chapters and records.get(str(candidate), {}).get("section") != "completed":
+                continue_chapter = candidate
+        continue_section = records.get(str(continue_chapter), {}).get("section", "concepts") if continue_chapter else "concepts"
+
         render_main_menu(
             chapters, session, chapter_titles, hands_on_mode, console,
             due_recall=due_recall, start_chapter=start_chapter,
+            continue_chapter=continue_chapter, continue_section=continue_section,
         )
         console.print()
 
         while True:
             user_input = get_user_input()
-            if user_input == "c" and session:
-                return ("continue", session["chapter"])
+            if user_input == "c" and (session or continue_chapter):
+                return ("continue", session["chapter"] if session else continue_chapter)
             elif user_input == "s" and chapters:
                 return ("start", start_chapter)
             elif user_input == "b":

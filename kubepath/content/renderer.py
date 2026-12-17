@@ -308,6 +308,8 @@ def render_main_menu(
     console: Console | None = None,
     due_recall: int = 0,
     start_chapter: int | None = None,
+    continue_chapter: int | None = None,
+    continue_section: str = "concepts",
 ) -> None:
     """Render the main menu.
 
@@ -326,18 +328,24 @@ def render_main_menu(
     # Build menu options
     options = []
 
+    section_labels = {
+        "concepts": "Concepts",
+        "practice": "Command Practice",
+        "scenarios": "Debugging Scenarios",
+        "quiz": "Quiz",
+    }
     if active_session:
         ch = active_session["chapter"]
         section = active_session["section"]
         title = chapter_titles.get(ch, f"Chapter {ch}")
-        section_labels = {
-            "concepts": "Concepts",
-            "practice": "Command Practice",
-            "scenarios": "Debugging Scenarios",
-            "quiz": "Quiz",
-        }
         section_label = section_labels.get(section, section.capitalize())
         options.append(f"[info]\\[c][/info] Continue {title} → {section_label}")
+    elif continue_chapter in chapters:
+        title = chapter_titles.get(continue_chapter, f"Chapter {continue_chapter}")
+        section_label = section_labels.get(continue_section, continue_section.capitalize())
+        options.append(
+            f"[info]\\[c][/info] Continue Chapter {continue_chapter}: {escape(str(title))} → {section_label}"
+        )
 
     if chapters:
         first_chapter = start_chapter if start_chapter in chapters else chapters[0]
