@@ -1450,6 +1450,25 @@ def interactive_scenarios(
     return outcome
 
 
+def _saved_quiz_matches_content(saved_state: dict, quiz_data: dict) -> bool:
+    """Return False when a saved attempt was created from older quiz content."""
+    saved_questions = saved_state.get("questions")
+    current_questions = quiz_data.get("questions", [])
+    if not isinstance(saved_questions, list) or not saved_questions:
+        return True
+    if len(saved_questions) != len(current_questions):
+        return False
+    for index, saved in enumerate(saved_questions):
+        if not isinstance(saved, dict):
+            return False
+        if saved.get("_from_error_bank"):
+            continue
+        current = current_questions[index]
+        if saved.get("question") != current.get("question"):
+            return False
+    return True
+
+
 def interactive_quiz(
     chapter_num: int,
     quiz_data: dict,
@@ -1487,10 +1506,16 @@ def interactive_quiz(
     # Load saved state if resuming
     saved_state = load_quiz_state(chapter_num)
     if saved_state:
-        engine.restore_state(saved_state)
-        console.print("[info]Resuming quiz from where you left off.[/info]")
-        if not pause():
-            return "quit"
+        if _saved_quiz_matches_content(saved_state, quiz_data):
+            engine.restore_state(saved_state)
+            console.print("[info]Resuming quiz from where you left off.[/info]")
+            if not pause():
+                return "quit"
+        else:
+            clear_quiz_state(chapter_num)
+            console.print("[warning]Saved quiz used older course questions; starting this quiz fresh.[/warning]")
+            if not pause():
+                return "quit"
 
     # Set active session
     set_active_session(chapter_num, "quiz")

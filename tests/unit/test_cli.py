@@ -749,3 +749,11 @@ class TestInteractivePractice:
                 mock_console.return_value = MagicMock()
                 result = interactive_practice(1, practices, chapter_meta)
                 assert result == "quit"
+
+
+def test_stale_quiz_state_is_rejected_after_content_change():
+    from kubepath.cli import _saved_quiz_matches_content
+    quiz_data = {"questions": [{"type": "true_false", "question": "Current question", "correct": True}]}
+    assert _saved_quiz_matches_content({"questions": [{"type": "true_false", "question": "Current question"}]}, quiz_data)
+    assert not _saved_quiz_matches_content({"questions": [{"type": "command_challenge", "question": "Old question"}]}, quiz_data)
+    assert _saved_quiz_matches_content({"questions": [{"type": "true_false", "question": "Old error-bank question", "_from_error_bank": True}]}, quiz_data)
