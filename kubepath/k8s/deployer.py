@@ -91,9 +91,20 @@ def deploy_manifest(
     namespace = namespace or get_default_namespace()
     # Parse resources first to track what we're deploying
     resources = parse_manifest_resources(manifest_yaml)
+    try:
+        parsed_documents = [doc for doc in yaml.safe_load_all(manifest_yaml) if isinstance(doc, dict)]
+    except yaml.YAMLError:
+        parsed_documents = []
+    explicit_namespaces = {
+        doc.get("metadata", {}).get("namespace")
+        for doc in parsed_documents
+        if isinstance(doc.get("metadata"), dict) and doc.get("metadata", {}).get("namespace")
+    }
+    mixed_namespaces = any(ns != namespace for ns in explicit_namespaces)
+    apply_with_namespace = namespace != "default" and not mixed_namespaces
 
     # Update namespace if specified
-    if namespace != "default":
+    if apply_with_namespace:
         for resource in resources:
             if resource.namespace == "default":
                 resource.namespace = namespace
@@ -191,7 +202,7 @@ def deploy_manifest(
         # Validate every document before applying any of them. A multi-document
         # apply can otherwise create the first resource and fail on a later one.
         cmd = ["kubectl", "apply", "-f", temp_file.name]
-        if namespace != "default":
+        if apply_with_namespace:
             cmd.extend(["-n", namespace])
 
         # Server dry run processes documents independently: a Pod can report
@@ -201,7 +212,7 @@ def deploy_manifest(
                                    for resource in resources) and len(resources) > 1
         dry_run_mode = "client" if inline_prerequisites else "server"
         dry_run_cmd = ["kubectl", "apply", f"--dry-run={dry_run_mode}", "-f", temp_file.name]
-        if namespace != "default":
+        if apply_with_namespace:
             dry_run_cmd.extend(["-n", namespace])
         dry_run = subprocess.run(
             dry_run_cmd, capture_output=True, text=True, timeout=timeout,
