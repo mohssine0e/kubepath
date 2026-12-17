@@ -450,7 +450,7 @@ quiz:
         - "kubectl get pv"
         - "kubectl get persistentvolume"
         - "kubectl get persistentvolumes"
-      hint: "Use kubectl get"
+      hint: "Format: kubectl get persistentvolumes (or pv)."
       explanation: "`kubectl get pv` lists all PersistentVolumes."
       points: 10
 

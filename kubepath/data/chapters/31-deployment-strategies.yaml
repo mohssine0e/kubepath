@@ -500,7 +500,7 @@ quiz:
       expected_contains: "rollout pause"
       alternatives:
         - "kubectl rollout pause deployment/myapp"
-      hint: "Use kubectl rollout pause"
+      hint: "Format: kubectl rollout pause deployment/<name>."
       explanation: "`kubectl rollout pause` stops the rollout for inspection."
       points: 10
 

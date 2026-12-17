@@ -428,7 +428,7 @@ quiz:
       alternatives:
         - "kubectl top pod web"
         - "kubectl top pods web"
-      hint: "Use kubectl top"
+      hint: "Format: kubectl top pod <pod-name> (requires metrics-server)."
       explanation: "`kubectl top pod web` shows CPU and memory usage (requires metrics-server)."
       points: 10
 

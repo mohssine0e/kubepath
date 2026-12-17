@@ -385,7 +385,7 @@ quiz:
       alternatives:
         - "kubectl create deployment api --image=node --replicas=2"
         - "kubectl create deploy api --image=node --replicas=2"
-      hint: "Use kubectl create deployment with --replicas"
+      hint: "Format: kubectl create deployment <name> --image=<image> --replicas=<count>."
       explanation: "`kubectl create deployment api --image=node --replicas=2`"
       points: 10
 
@@ -413,7 +413,7 @@ quiz:
         - "kubectl get deployments"
         - "kubectl get deployment"
         - "kubectl get deploy"
-      hint: "Use 'kubectl get' with the resource type"
+      hint: "Format: kubectl get deployments (or deploy)."
       explanation: "`kubectl get deployments` or `kubectl get deploy` for short."
       points: 10
 

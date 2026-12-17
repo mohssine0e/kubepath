@@ -369,7 +369,7 @@ quiz:
       alternatives:
         - "kubectl logs web -f"
         - "kubectl logs -f web"
-      hint: "Use -f flag to follow"
+      hint: "Format: kubectl logs -f <pod>."
       explanation: "`kubectl logs web -f` follows logs in real-time."
       points: 10
 
@@ -409,7 +409,7 @@ quiz:
       alternatives:
         - "kubectl top pods -n prod"
         - "kubectl top pod -n prod"
-      hint: "Use -n for namespace"
+      hint: "Format: kubectl top pods -n <namespace>."
       explanation: "`kubectl top pods -n prod`"
       points: 10
 
@@ -430,7 +430,7 @@ quiz:
       alternatives:
         - "kubectl logs web -c sidecar"
         - "kubectl logs -c sidecar web"
-      hint: "Use -c to specify container"
+      hint: "Format: kubectl logs <pod> -c <container>."
       explanation: "`kubectl logs web -c sidecar`"
       points: 10
 

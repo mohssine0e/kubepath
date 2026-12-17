@@ -425,7 +425,7 @@ quiz:
       alternatives:
         - "docker pull nginx:alpine"
         - "docker image pull nginx:alpine"
-      hint: "Use 'docker pull' with image:tag format"
+      hint: "Format: docker pull <repository>:<tag>. The tag goes after the colon."
       explanation: "`docker pull nginx:alpine` downloads the alpine variant, which is smaller than the default."
       points: 10
 

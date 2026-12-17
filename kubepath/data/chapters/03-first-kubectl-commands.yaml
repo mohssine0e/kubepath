@@ -380,7 +380,7 @@ quiz:
         - "kubectl get pod -n kube-system"
         - "kubectl get po -n kube-system"
         - "kubectl -n kube-system get pods"
-      hint: "You need the -n flag to specify the namespace"
+      hint: "Format: kubectl get <resource> -n <namespace>. Use the plural Pod resource and the target namespace."
       explanation: "Use `-n kube-system` to look in the kube-system namespace."
       points: 10
       retry_hint: "Name both the Pod resource and the target namespace in your command."
@@ -430,7 +430,7 @@ quiz:
         - "kubectl describe pod web -n staging"
         - "kubectl describe pods web --namespace=staging"
         - "kubectl -n staging describe pod web"
-      hint: "You need the detailed view and the correct namespace."
+      hint: "Format: kubectl describe pod <name> -n <namespace>. Describe gives full events and conditions."
       explanation: "kubectl describe pod web -n staging shows the Pod's conditions and events in staging."
       retry_hint: "Combine the detail verb, Pod name, and namespace flag."
       points: 10

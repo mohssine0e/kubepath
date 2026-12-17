@@ -496,7 +496,7 @@ quiz:
         - "kubectl get networkpolicies"
         - "kubectl get netpol"
         - "kubectl get networkpolicy"
-      hint: "Use kubectl get"
+      hint: "Format: kubectl get networkpolicy."
       explanation: "`kubectl get networkpolicies` or `kubectl get netpol`"
       points: 10
 

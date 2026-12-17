@@ -312,7 +312,7 @@ quiz:
       alternatives:
         - "kubectl run test --image=busybox"
         - "kubectl run test --image busybox"
-      hint: "Use 'kubectl run' with --image flag"
+      hint: "Format: kubectl run <pod-name> --image=<image>."
       explanation: "`kubectl run test --image=busybox` creates a pod imperatively."
       points: 10
 
@@ -350,7 +350,7 @@ quiz:
       alternatives:
         - "kubectl run nginx --image=nginx --dry-run=client -o yaml"
         - "kubectl run test --image=nginx --dry-run=client -o yaml"
-      hint: "Combine --dry-run=client with -o yaml"
+      hint: "Format: kubectl run <name> --image=<image> --dry-run=client -o yaml."
       explanation: "Use `--dry-run=client -o yaml` to generate templates. This is essential for CKAD!"
       points: 10
 

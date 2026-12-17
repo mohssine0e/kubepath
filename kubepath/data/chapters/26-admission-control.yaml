@@ -461,7 +461,7 @@ quiz:
       alternatives:
         - "kubectl describe resourcequota dev-quota"
         - "kubectl describe quota dev-quota"
-      hint: "Use kubectl describe"
+      hint: "Format: kubectl describe resourcequota <name>."
       explanation: "`kubectl describe resourcequota dev-quota` shows usage and limits."
       points: 10
 

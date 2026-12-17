@@ -459,7 +459,7 @@ quiz:
       alternatives:
         - "kubectl describe pod my-pod | grep -A5 Volumes"
         - "kubectl get pod my-pod -o yaml | grep volumes"
-      hint: "Use describe or get -o yaml"
+      hint: "Format: kubectl describe pod <name> (or kubectl get pod <name> -o yaml)."
       explanation: "kubectl describe or get -o yaml shows volume configuration."
       points: 10
 

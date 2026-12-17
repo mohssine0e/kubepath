@@ -412,7 +412,7 @@ quiz:
       alternatives:
         - "kubectl get pods -l app=frontend"
         - "kubectl get pod -l app=frontend"
-      hint: "Use -l for label selector"
+      hint: "Format: kubectl get pods -l <key>=<value>."
       explanation: "`kubectl get pods -l app=frontend` finds pods with that label."
       points: 10
 
@@ -444,7 +444,7 @@ quiz:
       alternatives:
         - "kubectl label pod api tier=backend"
         - "kubectl label pods api tier=backend"
-      hint: "Use 'kubectl label' command"
+      hint: "Format: kubectl label pod <name> <key>=<value>."
       explanation: "`kubectl label pod api tier=backend` adds a label to an existing pod."
       points: 10
 
@@ -471,7 +471,7 @@ quiz:
       alternatives:
         - "kubectl get pods --show-labels"
         - "kubectl get pod --show-labels"
-      hint: "There's a flag to show labels in the output"
+      hint: "Format: kubectl get pods --show-labels."
       explanation: "`--show-labels` adds a LABELS column to the output."
       points: 10
 

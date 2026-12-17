@@ -357,7 +357,7 @@ quiz:
         - "kubectl get pod nginx -o yaml"
         - "kubectl get po nginx -o yaml"
         - "kubectl get pod -o yaml"
-      hint: "Use -o yaml flag with kubectl get"
+      hint: "Format: kubectl get pod <name> -o <format>."
       explanation: "`kubectl get pod <name> -o yaml` shows the complete YAML including status."
       points: 10
 
@@ -388,7 +388,7 @@ quiz:
       alternatives:
         - "kubectl explain pod.spec.containers"
         - "kubectl explain pods.spec.containers"
-      hint: "Use 'kubectl explain' with dot notation to drill down"
+      hint: "Format: kubectl explain pod.spec.containers. Use dot notation to drill into fields."
       explanation: "`kubectl explain pod.spec.containers` shows field documentation."
       points: 10
 

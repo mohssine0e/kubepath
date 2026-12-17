@@ -353,7 +353,7 @@ quiz:
       alternatives:
         - "kubectl expose deployment api --port=3000"
         - "kubectl expose deploy api --port=3000"
-      hint: "Use 'kubectl expose deployment'"
+      hint: "Format: kubectl expose deployment <name> --port=<port>."
       explanation: "`kubectl expose deployment api --port=3000` creates a ClusterIP Service."
       points: 10
 

@@ -421,7 +421,7 @@ quiz:
       alternatives:
         - "kubectl run web --image=nginx"
         - "kubectl run web --image nginx"
-      hint: "Use 'kubectl run' with --image flag"
+      hint: "Format: kubectl run <pod-name> --image=<image>."
       explanation: "`kubectl run web --image=nginx` creates a pod imperatively."
       points: 10
 
@@ -454,7 +454,7 @@ quiz:
         - "kubectl delete pod old-app"
         - "kubectl delete pods old-app"
         - "kubectl delete po old-app"
-      hint: "Use 'delete' verb with 'pod' noun"
+      hint: "Format: kubectl delete pod <pod-name>."
       explanation: "`kubectl delete pod old-app` removes the pod from the cluster."
       points: 10
 

@@ -405,7 +405,7 @@ quiz:
       expected_contains: "can-i"
       alternatives:
         - "kubectl auth can-i delete pods"
-      hint: "Use kubectl auth can-i"
+      hint: "Format: kubectl auth can-i <verb> <resource>."
       explanation: "`kubectl auth can-i delete pods` checks your permissions."
       points: 10
 
@@ -443,7 +443,7 @@ quiz:
       alternatives:
         - "kubectl create role secret-reader --verb=get --resource=secrets"
         - "kubectl create role secret-reader --verb=get,list --resource=secrets"
-      hint: "Use kubectl create role with --verb and --resource"
+      hint: "Format: kubectl create role <name> --verb=<verb> --resource=<resource>."
       explanation: "`kubectl create role secret-reader --verb=get --resource=secrets`"
       points: 10
 

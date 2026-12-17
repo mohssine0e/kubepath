@@ -421,7 +421,7 @@ quiz:
       alternatives:
         - "kubectl logs myapp -c sidecar"
         - "kubectl logs -c sidecar myapp"
-      hint: "Use the -c flag to specify the container"
+      hint: "Format: kubectl logs <pod> -c <container>."
       explanation: "`kubectl logs <pod> -c <container>` shows logs from a specific container."
       points: 10
 

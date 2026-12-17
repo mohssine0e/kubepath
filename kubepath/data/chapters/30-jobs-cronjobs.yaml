@@ -432,7 +432,7 @@ quiz:
       alternatives:
         - "kubectl create job test --image=busybox"
         - "kubectl create job test --image=busybox -- echo test"
-      hint: "Use kubectl create job"
+      hint: "Format: kubectl create job <name> --image=<image>."
       explanation: "`kubectl create job test --image=busybox`"
       points: 10
 

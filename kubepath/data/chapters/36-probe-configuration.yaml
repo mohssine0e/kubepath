@@ -539,7 +539,7 @@ quiz:
         - "cat /tmp/ready"
         - "test -f /tmp/ready"
         - "ls /tmp/ready"
-      hint: "Use cat or test command"
+      hint: "Format: test -f <path> (or cat <path>); probe commands run inside the container."
       explanation: "cat /tmp/ready or test -f /tmp/ready checks file existence."
       points: 10
 

@@ -498,7 +498,7 @@ quiz:
       alternatives:
         - "kubectl describe networkpolicy my-policy"
         - "kubectl describe netpol my-policy"
-      hint: "Use kubectl describe"
+      hint: "Format: kubectl describe networkpolicy <name>."
       explanation: "`kubectl describe networkpolicy my-policy`"
       points: 10
 

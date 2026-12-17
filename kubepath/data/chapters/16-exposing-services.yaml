@@ -471,7 +471,7 @@ quiz:
       alternatives:
         - "kubectl expose deployment api --port=80 --type=NodePort"
         - "kubectl expose deploy api --port=80 --type=NodePort"
-      hint: "Use kubectl expose with --type flag"
+      hint: "Format: kubectl expose deployment <name> --type=NodePort --port=<port>."
       explanation: "`kubectl expose deployment api --port=80 --type=NodePort`"
       points: 10
 

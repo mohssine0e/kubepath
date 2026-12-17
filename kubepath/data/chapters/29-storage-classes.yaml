@@ -441,7 +441,7 @@ quiz:
         - "kubectl get storageclass"
         - "kubectl get sc"
         - "kubectl get storageclasses"
-      hint: "Use kubectl get with storageclass or sc"
+      hint: "Format: kubectl get storageclass (or sc)."
       explanation: "`kubectl get sc` or `kubectl get storageclass`"
       points: 10
 

@@ -424,7 +424,7 @@ quiz:
       alternatives:
         - "kubectl exec my-pod -- id"
         - "kubectl exec -it my-pod -- id"
-      hint: "Use kubectl exec to run the 'id' command"
+      hint: "Format: kubectl exec <pod> -- <command>."
       explanation: "`kubectl exec my-pod -- id` shows the UID, GID, and groups."
       points: 10
 

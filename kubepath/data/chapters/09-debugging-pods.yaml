@@ -102,7 +102,6 @@ concepts:
 
       ```
       $ kubectl describe pod web
-      ...
       Events:
         Type     Reason     Message
         ────     ──────     ───────
@@ -337,7 +336,7 @@ quiz:
       alternatives:
         - "kubectl describe pod web"
         - "kubectl describe pods web"
-      hint: "The 'describe' command shows full details"
+      hint: "Format: kubectl describe pod <name>."
       explanation: "`kubectl describe pod web` shows events, conditions, and configuration."
       points: 10
 
@@ -358,7 +357,7 @@ quiz:
       alternatives:
         - "kubectl logs app -f"
         - "kubectl logs -f app"
-      hint: "Use -f flag to follow logs"
+      hint: "Format: kubectl logs -f <pod>."
       explanation: "`kubectl logs -f` streams logs like 'tail -f'."
       points: 10
 

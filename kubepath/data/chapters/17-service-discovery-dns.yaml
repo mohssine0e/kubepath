@@ -474,7 +474,7 @@ quiz:
       alternatives:
         - "kubectl get endpoints web"
         - "kubectl get ep web"
-      hint: "Use kubectl get endpoints"
+      hint: "Format: kubectl get endpoints <service-name>."
       explanation: "`kubectl get endpoints web` shows pod IPs behind the service."
       points: 10
 

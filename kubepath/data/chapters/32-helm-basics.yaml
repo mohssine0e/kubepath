@@ -419,7 +419,7 @@ quiz:
       alternatives:
         - "helm uninstall my-app"
         - "helm delete my-app"
-      hint: "Use helm uninstall"
+      hint: "Format: helm uninstall <release>."
       explanation: "`helm uninstall my-app` removes all resources."
       points: 10
 
@@ -445,7 +445,7 @@ quiz:
       expected_contains: "repo add"
       alternatives:
         - "helm repo add myrepo https://example.com/charts"
-      hint: "Use helm repo add"
+      hint: "Format: helm repo add <name> <url>."
       explanation: "`helm repo add myrepo https://example.com/charts`"
       points: 10
 

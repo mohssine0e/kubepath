@@ -456,7 +456,7 @@ quiz:
       alternatives:
         - "kubectl create configmap app-config --from-literal=LOG_LEVEL=debug"
         - "kubectl create cm app-config --from-literal=LOG_LEVEL=debug"
-      hint: "Use --from-literal for key=value pairs"
+      hint: "Format: kubectl create configmap <name> --from-literal=<key>=<value>."
       explanation: "`kubectl create configmap app-config --from-literal=LOG_LEVEL=debug`"
       points: 10
       retry_hint: "Use the create command's literal-key option rather than a file source."
@@ -500,7 +500,7 @@ quiz:
       alternatives:
         - "kubectl create configmap file-config --from-file=config.txt"
         - "kubectl create cm file-config --from-file=config.txt"
-      hint: "Use --from-file flag"
+      hint: "Format: kubectl create configmap <name> --from-file=<path>."
       explanation: "`kubectl create configmap file-config --from-file=config.txt`"
       points: 10
       retry_hint: "Choose the option that reads a local file into the ConfigMap."

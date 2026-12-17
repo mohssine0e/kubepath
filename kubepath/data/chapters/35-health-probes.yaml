@@ -482,7 +482,7 @@ quiz:
       expected_contains: "describe"
       alternatives:
         - "kubectl describe pod my-pod"
-      hint: "Use kubectl describe"
+      hint: "Format: kubectl describe pod <name>."
       explanation: "`kubectl describe pod my-pod` shows events including probe results."
       points: 10
 

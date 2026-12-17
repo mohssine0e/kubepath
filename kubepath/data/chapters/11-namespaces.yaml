@@ -361,7 +361,7 @@ quiz:
       alternatives:
         - "kubectl create namespace production"
         - "kubectl create ns production"
-      hint: "Use 'kubectl create namespace'"
+      hint: "Format: kubectl create namespace <name>."
       explanation: "`kubectl create namespace production` creates a new namespace."
       points: 10
 
@@ -421,7 +421,7 @@ quiz:
         - "kubectl get pods -n development"
         - "kubectl get pod -n development"
         - "kubectl get pods --namespace development"
-      hint: "Use -n to specify namespace"
+      hint: "Format: kubectl get pods -n <namespace>."
       explanation: "`kubectl get pods -n development` lists pods in that namespace."
       points: 10
 

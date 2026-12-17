@@ -339,7 +339,7 @@ quiz:
       alternatives:
         - "kubectl scale deployment api --replicas=10"
         - "kubectl scale deploy api --replicas=10"
-      hint: "Use 'kubectl scale deployment'"
+      hint: "Format: kubectl scale deployment <name> --replicas=<count>."
       explanation: "`kubectl scale deployment api --replicas=10`"
       points: 10
 
@@ -395,7 +395,7 @@ quiz:
       alternatives:
         - "kubectl rollout history deployment/app"
         - "kubectl rollout history deployment app"
-      hint: "Use 'kubectl rollout history'"
+      hint: "Format: kubectl rollout history deployment/<name>."
       explanation: "`kubectl rollout history deployment/app` shows past revisions."
       points: 10
 

@@ -352,7 +352,7 @@ quiz:
       alternatives:
         - "kubectl rollout undo deployment/api"
         - "kubectl rollout undo deployment api"
-      hint: "Use 'kubectl rollout undo'"
+      hint: "Format: kubectl rollout undo deployment/<name>."
       explanation: "`kubectl rollout undo deployment/api` goes back one revision."
       points: 10
 
@@ -372,7 +372,7 @@ quiz:
       expected_contains: "--to-revision=2"
       alternatives:
         - "kubectl rollout undo deployment/web --to-revision=2"
-      hint: "Use --to-revision flag"
+      hint: "Format: kubectl rollout undo deployment/<name> --to-revision=<n>."
       explanation: "`--to-revision=2` rolls back to a specific revision."
       points: 10
 
@@ -406,7 +406,7 @@ quiz:
       expected_contains: "--revision=3"
       alternatives:
         - "kubectl rollout history deployment/web --revision=3"
-      hint: "Add --revision flag to history command"
+      hint: "Format: kubectl rollout history deployment/<name> --revision=<n>."
       explanation: "`kubectl rollout history deployment/web --revision=3` shows that revision."
       points: 10
 

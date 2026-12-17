@@ -378,7 +378,7 @@ quiz:
       expected_contains: "api-versions"
       alternatives:
         - "kubectl api-versions"
-      hint: "Use kubectl api-versions"
+      hint: "Format: kubectl api-versions."
       explanation: "`kubectl api-versions` lists all available API versions."
       points: 10
 
@@ -420,7 +420,7 @@ quiz:
         - "kubectl get crds"
         - "kubectl get crd"
         - "kubectl get customresourcedefinitions"
-      hint: "Use kubectl get with the CRD resource type"
+      hint: "Format: kubectl get customresourcedefinitions (or crd)."
       explanation: "`kubectl get crds` lists all Custom Resource Definitions."
       points: 10
 

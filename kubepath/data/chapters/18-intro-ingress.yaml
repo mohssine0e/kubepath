@@ -479,7 +479,7 @@ quiz:
       expected_contains: "ingress"
       alternatives:
         - "minikube addons enable ingress"
-      hint: "Use minikube addons command"
+      hint: "Format: minikube addons enable <addon-name>."
       explanation: "`minikube addons enable ingress` enables NGINX Ingress Controller."
       points: 10
 
