@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.14 — 2026-12-17
+
+- Restore the main menu `[c]` Continue option for the next unfinished chapter even when no active session is stored.
+
 ## 0.2.13 — 2026-12-17
 
 - Start the next chapter when pressing Enter after chapter completion instead of returning to the menu and dropping the active session.
