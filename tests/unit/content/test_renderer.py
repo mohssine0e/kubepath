@@ -14,10 +14,7 @@ from kubepath.content.renderer import (
     render_key_points,
     render_chapter_header,
     render_navigation_help,
-    render_progress_bar,
     render_command_practice,
-    render_practice_navigation_help,
-    render_validation_result,
     render_command_output,
     render_hint,
     render_command_prompt,
@@ -239,52 +236,6 @@ class TestRenderChapterHeader:
         assert "Basics" in output.getvalue()
 
 
-class TestRenderProgressBar:
-    """Tests for render_progress_bar function."""
-
-    def test_shows_progress_label(self):
-        """Test that Progress: label is shown."""
-        console, output = make_test_console()
-        render_progress_bar(2, 4, console)
-        assert "Progress" in output.getvalue()
-
-    def test_shows_fraction(self):
-        """Test that index/total fraction is shown."""
-        console, output = make_test_console()
-        render_progress_bar(2, 4, console)
-        assert "2/4" in output.getvalue()
-
-    def test_shows_percentage(self):
-        """Test that percentage is shown."""
-        console, output = make_test_console()
-        render_progress_bar(2, 4, console)
-        assert "50%" in output.getvalue()
-
-    def test_progress_at_start(self):
-        """Test progress bar at first concept."""
-        console, output = make_test_console()
-        render_progress_bar(1, 4, console)
-        result = output.getvalue()
-        assert "1/4" in result
-        assert "25%" in result
-
-    def test_progress_at_end(self):
-        """Test progress bar at last concept."""
-        console, output = make_test_console()
-        render_progress_bar(4, 4, console)
-        result = output.getvalue()
-        assert "4/4" in result
-        assert "100%" in result
-
-    def test_single_concept(self):
-        """Test progress bar with single concept."""
-        console, output = make_test_console()
-        render_progress_bar(1, 1, console)
-        result = output.getvalue()
-        assert "1/1" in result
-        assert "100%" in result
-
-
 class TestRenderNavigationHelp:
     """Tests for render_navigation_help function."""
 
@@ -405,105 +356,6 @@ class TestRenderCommandPractice:
         # Should not raise
         render_command_practice(practice, 1, 1, console)
         assert "Test" in output.getvalue()
-
-
-class TestRenderPracticeNavigationHelp:
-    """Tests for render_practice_navigation_help function."""
-
-    def test_shows_check_option(self):
-        """Test that check option is shown."""
-        console, output = make_test_console()
-
-        render_practice_navigation_help(1, 3, console)
-
-        result = strip_ansi(output.getvalue())
-        assert "[c]" in result
-
-    def test_shows_skip_option(self):
-        """Test that skip option is shown."""
-        console, output = make_test_console()
-
-        render_practice_navigation_help(1, 3, console)
-
-        result = strip_ansi(output.getvalue())
-        assert "[s]" in result
-
-    def test_shows_quit_option(self):
-        """Test that quit option is shown."""
-        console, output = make_test_console()
-
-        render_practice_navigation_help(1, 3, console)
-
-        result = strip_ansi(output.getvalue())
-        assert "[q]" in result
-
-    def test_shows_prev_when_not_first(self):
-        """Test that prev is shown when not on first practice."""
-        console, output = make_test_console()
-
-        render_practice_navigation_help(2, 3, console)
-
-        result = strip_ansi(output.getvalue())
-        assert "[p]" in result
-
-    def test_no_prev_on_first(self):
-        """Test that prev is not shown on first practice."""
-        console, output = make_test_console()
-
-        render_practice_navigation_help(1, 3, console)
-
-        result = strip_ansi(output.getvalue())
-        assert "[p]" not in result
-
-
-class TestRenderValidationResult:
-    """Tests for render_validation_result function."""
-
-    def test_renders_success_message(self):
-        """Test that success message is rendered."""
-        console, output = make_test_console()
-
-        render_validation_result(True, "Command validated!", 10, console)
-
-        result = output.getvalue()
-        assert "Command validated!" in result
-        assert "✓" in result
-
-    def test_renders_points_on_success(self):
-        """Test that points are shown on success."""
-        console, output = make_test_console()
-
-        render_validation_result(True, "Success", 15, console)
-
-        result = strip_ansi(output.getvalue())
-        assert "+15 points" in result
-
-    def test_renders_failure_message(self):
-        """Test that failure message is rendered."""
-        console, output = make_test_console()
-
-        render_validation_result(False, "Expected text not found", 0, console)
-
-        result = output.getvalue()
-        assert "Expected text not found" in result
-        assert "✗" in result
-
-    def test_shows_try_again_on_failure(self):
-        """Test that try again hint is shown on failure."""
-        console, output = make_test_console()
-
-        render_validation_result(False, "Failed", 0, console)
-
-        assert "Try again" in output.getvalue()
-
-    def test_no_points_on_failure(self):
-        """Test that points are not shown on failure."""
-        console, output = make_test_console()
-
-        render_validation_result(False, "Failed", 10, console)
-
-        # Points value should not appear (we pass 10 but it shouldn't show)
-        assert "+10 points" not in output.getvalue()
 
 
 class TestRenderCommandOutput:

@@ -24,7 +24,7 @@ def get_share_message(level_name: str, level_num: int) -> str:
         Pre-formatted share message with hashtags
     """
     return (
-        f"🚀 I just reached {level_name} (Level {level_num}) on Kubepath! "
+        f"I just reached {level_name} (Level {level_num}) on Kubepath! "
         f"Kubepath teaches Kubernetes interactively in your terminal. "
         f"Try it: {GITHUB_URL} "
         f"{HASHTAGS}"
@@ -41,7 +41,7 @@ def get_streak_share_message(streak_days: int) -> str:
         Pre-formatted share message with hashtags
     """
     return (
-        f"🔥 I'm on a {streak_days}-day learning streak on Kubepath! "
+        f"I'm on a {streak_days}-day learning streak on Kubepath! "
         f"Kubepath teaches Kubernetes interactively in your terminal. "
         f"Join me: {GITHUB_URL} "
         f"{STREAK_HASHTAGS}"

@@ -31,8 +31,6 @@ from kubepath.content import (
     render_compact_breadcrumb,
     render_navigation_help,
     render_command_practice,
-    render_practice_navigation_help,
-    render_validation_result,
     render_main_menu,
     render_continue_prompt,
     render_env_check,
@@ -48,7 +46,6 @@ from kubepath.content import (
     render_scenario_hint,
     render_scenario_navigation_help,
     render_scenario_result,
-    render_scenario_status,
     render_quiz_header,
     render_quiz_question,
     render_quiz_input_prompt,
@@ -735,7 +732,7 @@ def interactive_concepts(
 
             console.print()
             if answer:
-                console.print("[info]🤖 AI Answer:[/info]")
+                console.print("[info]AI Answer:[/info]")
                 console.print()
                 console.print(f"   {answer}")
             else:
@@ -974,7 +971,7 @@ def interactive_practice(
 
             console.print()
             if answer:
-                console.print("[info]🤖 AI Answer:[/info]")
+                console.print("[info]AI Answer:[/info]")
                 console.print()
                 console.print(f"   {answer}")
             else:
@@ -1064,7 +1061,7 @@ def prompt_gemini_setup() -> bool:
     console = get_console()
 
     console.print()
-    console.print("[info]🤖 AI Assistant Setup[/info]")
+    console.print("[info]AI Assistant Setup[/info]")
     console.print()
     console.print("[hint]AI help is optional. Check Google's current availability and limits before creating a key.[/hint]")
     console.print()
@@ -1286,17 +1283,7 @@ def interactive_scenarios(
                 show_task()
                 continue
             if user_input.lower() in {"clear", "cls"}:
-                clear_screen()
-                render_compact_breadcrumb(
-                    chapter_num, chapter_meta.get("title", ""), "Scenarios",
-                    current_index + 1, total, console,
-                )
-                render_scenario_status(
-                    scenario, current_index + 1, total,
-                    hints_used=current_hints_used(),
-                    total_hints=total_hints,
-                    console=console,
-                )
+                show_task()
                 continue
             if user_input.lower() in {"t", "tools"}:
                 render_scenario_tools(scenario, console)
@@ -1402,7 +1389,7 @@ def interactive_scenarios(
                 ai_hint = engine.get_ai_hint()
                 if ai_hint:
                     console.print()
-                    console.print(f"[info]🤖 AI Hint:[/info] {ai_hint.hint_text}")
+                    console.print(f"[info]AI Hint:[/info] {ai_hint.hint_text}")
                     if ai_hint.suggested_commands:
                         preview_commands = ai_hint.suggested_commands[:3]
                         console.print()
@@ -1978,7 +1965,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
             else:
                 # All chapters complete
                 console.print()
-                console.print("[success]🎉 Congratulations![/success]")
+                console.print("[success]Congratulations![/success]")
                 console.print("[success]You've completed all available chapters![/success]")
                 console.print()
                 console.print("[hint]Press Enter to return to menu...[/hint]")
@@ -2285,7 +2272,7 @@ def browse_chapters():
 
             console.print()
 
-        console.print("[hint]Enter chapter number, 'card <chapter>' for recall notes, 'k <chapter>' to practice, 'r <chapter>' to retry skipped scenarios, or 'q':[/hint]")
+        console.print("[hint]chapter number: open · 'r N': retry skipped scenarios · 'card N': recap · 'k N': practice recall · q: quit[/hint]")
 
         try:
             user_input = read_prompt("> ").strip().lower()
@@ -2317,6 +2304,31 @@ def browse_chapters():
         try:
             selected = int(user_input)
             if selected in chapters:
+                record = records.get(str(selected), {})
+                if record.get("section") == "completed":
+                    title = chapter_titles.get(selected, f"Chapter {selected}")
+                    console.print()
+                    console.print(f"[info]Chapter {selected} completed: {title}[/info]")
+                    console.print("[hint]\\[c] Recall card  \\[k] Practice recall  \\[r] Retry skipped scenarios  \\[v] Revisit a section  \\[b] Back[/hint]")
+                    action = get_user_input()
+                    if action == "c":
+                        from kubepath.content.recall import run_recall
+                        run_recall(selected, card=True)
+                        read_prompt("Press Enter to return to chapters...")
+                    elif action == "k":
+                        from kubepath.content.recall import run_recall
+                        run_recall(selected)
+                        read_prompt("Press Enter to return to chapters...")
+                    elif action == "r":
+                        retry_skipped_scenarios(selected)
+                    elif action == "v":
+                        console.print("[hint]Section: \\[c]oncepts \\[p]ractice \\[s]cenarios \\[q]uiz[/hint]")
+                        choice = get_user_input()
+                        section_map = {"c": "concepts", "p": "practice", "s": "scenarios", "q": "quiz"}
+                        if choice in section_map:
+                            run_chapter(selected, section_map[choice])
+                            return
+                    continue
                 run_chapter(selected)
                 return
             console.print(f"[warning]Chapter {selected} not found.[/warning]")
