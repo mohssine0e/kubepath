@@ -412,6 +412,12 @@ class TestRenderCommandOutput:
         assert "Line 2" in result
         assert "Line 3" in result
 
+    def test_output_with_brackets_is_plain_text(self):
+        """Command output containing bracket paths must not raise Rich markup errors."""
+        console, output = make_test_console()
+        render_command_output('error: the path "[/tmp/pod]" does not exist', console)
+        assert "[/tmp/pod]" in output.getvalue()
+
 
 class TestRenderHint:
     """Tests for render_hint function."""
@@ -433,6 +439,11 @@ class TestRenderHint:
 
         result = output.getvalue()
         assert "Hint" in result
+
+    def test_hint_with_brackets_is_plain_text(self):
+        console, output = make_test_console()
+        render_hint("Use runs-on: [self-hosted, linux, gpu]", console)
+        assert "[self-hosted, linux, gpu]" in strip_ansi(output.getvalue())
 
 
 class TestRenderCommandPrompt:

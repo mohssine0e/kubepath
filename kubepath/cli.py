@@ -159,7 +159,7 @@ def run_scenario_editor(command: str, console) -> bool:
     try:
         args = shlex.split(command)
     except ValueError as exc:
-        console.print(f"[error]Invalid edit command: {exc}[/error]")
+        console.print(f"[error]Invalid edit command: {escape(str(exc))}[/error]")
         return True
     if args and args[0] == "edit":
         args.insert(0, "kubectl")
@@ -180,7 +180,7 @@ def run_scenario_editor(command: str, console) -> bool:
         if result.returncode:
             console.print(f"[warning]Editor exited with code {result.returncode}. Check the resource and retry.[/warning]")
     except OSError as exc:
-        console.print(f"[error]Could not open kubectl edit: {exc}[/error]")
+        console.print(f"[error]Could not open kubectl edit: {escape(str(exc))}[/error]")
     return True
 
 
@@ -735,7 +735,7 @@ def interactive_concepts(
             if answer:
                 console.print("[info]AI Answer:[/info]")
                 console.print()
-                console.print(f"   {answer}")
+                console.print(f"   {escape(str(answer))}")
             else:
                 console.print("[warning]Could not get an answer. Please try again.[/warning]")
 
@@ -913,13 +913,13 @@ def interactive_practice(
                 command = practice.get("command_hint", "")
                 family = " ".join(command.split()[:2])
                 clue = f"Start with the {family} command family." if family else "Review the task and its key points."
-            console.print(f"\n[hint]{clue}[/hint]")
+            console.print(f"\n[hint]{escape(str(clue))}[/hint]")
             read_prompt("\nPress Enter to continue...")
             continue
 
         if user_command.lower() == "solution":
             example = practice.get("command_hint", "")
-            console.print(f"\n[hint]Example command: {example}[/hint]" if example else
+            console.print(f"\n[hint]Example command: {escape(str(example))}[/hint]" if example else
                           "\n[hint]No example command is available for this task.[/hint]")
             read_prompt("\nPress Enter to continue...")
             continue
@@ -974,7 +974,7 @@ def interactive_practice(
             if answer:
                 console.print("[info]AI Answer:[/info]")
                 console.print()
-                console.print(f"   {answer}")
+                console.print(f"   {escape(str(answer))}")
             else:
                 console.print("[warning]Could not get an answer. Please try again.[/warning]")
 
@@ -998,7 +998,7 @@ def interactive_practice(
         if manifest_issues:
             console.print("\n[warning]Check your YAML before applying it:[/warning]")
             for issue in manifest_issues:
-                console.print(f"[warning]• {issue}[/warning]")
+                console.print(f"[warning]• {escape(str(issue))}[/warning]")
             console.print("[dim]Type edit to correct your saved draft, or solution to see a complete example.[/dim]")
             read_prompt("\nPress Enter to try again...")
             continue
@@ -1042,7 +1042,7 @@ def interactive_practice(
         else:
             # Failed - show error and hint
             console.print()
-            console.print(f"[error]✗ {verdict.message}[/error]")
+            console.print(f"[error]✗ {escape(str(verdict.message))}[/error]")
 
             # Show hint
             hint_text = get_practice_hint(practice, verdict)
@@ -1100,7 +1100,7 @@ def prompt_gemini_setup() -> bool:
         read_prompt("\nPress Enter to continue...")
         return True
     else:
-        console.print(f"[error]✗ {message}[/error]")
+        console.print(f"[error]✗ {escape(str(message))}[/error]")
         console.print("[hint]Please check your API key and try again.[/hint]")
         read_prompt("\nPress Enter to continue...")
         return False
@@ -1158,7 +1158,7 @@ def interactive_scenarios(
             console.print("[warning]Kubepath could not remove every scenario resource; a later attempt may be blocked.[/warning]")
 
     def handle_start_failure(message: str) -> str:
-        console.print(f"[error]Scenario could not start: {message}[/error]")
+        console.print(f"[error]Scenario could not start: {escape(str(message))}[/error]")
         console.print("[hint]Press Enter to retry, 's' to skip, or 'q' to quit and keep your place.[/hint]")
         try:
             choice = read_prompt("> ").strip().lower()
@@ -1237,7 +1237,7 @@ def interactive_scenarios(
                     current_index += 1
                 continue
             if scenario.get("helm_setup"):
-                console.print(f"[info]{start_result.message}[/info]")
+                console.print(f"[info]{escape(str(start_result.message))}[/info]")
 
         preview_commands: list[str] = []
         total_hints = len(scenario.get("hints", []))
@@ -1390,13 +1390,13 @@ def interactive_scenarios(
                 ai_hint = engine.get_ai_hint()
                 if ai_hint:
                     console.print()
-                    console.print(f"[info]AI Hint:[/info] {ai_hint.hint_text}")
+                    console.print(f"[info]AI Hint:[/info] {escape(str(ai_hint.hint_text))}")
                     if ai_hint.suggested_commands:
                         preview_commands = ai_hint.suggested_commands[:3]
                         console.print()
                         console.print("[hint]Try these commands:[/hint]")
                         for cmd in ai_hint.suggested_commands[:3]:
-                            console.print(f"  [success]$ {cmd}[/success]")
+                            console.print(f"  [success]$ {escape(str(cmd))}[/success]")
                 else:
                     console.print("[warning]Could not get AI hint. Try again later.[/warning]")
                 continue
@@ -1408,7 +1408,7 @@ def interactive_scenarios(
                 result = engine.execute_learner_command(user_input)
                 render_command_output(result.output, console)
                 if not result.success:
-                    console.print(f"[error]{result.message}[/error]")
+                    console.print(f"[error]{escape(str(result.message))}[/error]")
 
                 # Unfinished scenario progress is intentionally not saved.
 
@@ -1523,7 +1523,7 @@ def interactive_quiz(
         )
         if question_note and note_index == engine.current_index:
             console.print()
-            console.print(f"[hint]{question_note}[/hint]")
+            console.print(f"[hint]{escape(str(question_note))}[/hint]")
 
         # Show status
         console.print()
@@ -1595,7 +1595,7 @@ def interactive_quiz(
                     console.print()
                     console.print(f"[info]AI Hint (up to -{engine.ai_hint_penalty} pts on this question):[/info]")
                     console.print()
-                    console.print(f"   {hint}")
+                    console.print(f"   {escape(str(hint))}")
                     question_note = f"AI hint: {hint}"
                     note_index = engine.current_index
                 else:
@@ -1607,7 +1607,7 @@ def interactive_quiz(
 
             issue = engine.validate_answer_format(question, answer)
             if issue:
-                console.print(f"[warning]{issue}[/warning]")
+                console.print(f"[warning]{escape(str(issue))}[/warning]")
                 continue
 
             # Check answer
@@ -2593,12 +2593,12 @@ def review():
                 render_chapter_summary(chapter_data, console)
                 continue
             if answer.lower() in {"s", "skip"}:
-                console.print(f"[hint]{question.get('explanation', 'Review this topic and try again later.')}[/hint]")
+                console.print(question.get('explanation', 'Review this topic and try again later.'), markup=False)
                 break
             if engine._validate_answer(question, answer):
                 record_review_success(question.get("question", ""))
                 console.print("[success]Correct. This weak item is cleared.[/success]")
-                console.print(f"[hint]{question.get('explanation', '')}[/hint]")
+                console.print(question.get('explanation', ''), markup=False)
                 if chapter_data is not None:
                     concept_index, scenario = suggest_review_links(chapter_data, question)
                     if concept_index:
@@ -2643,7 +2643,7 @@ def _run_standalone_challenge_body(chapter: int, scenario_id: str) -> bool:
     try:
         chapter_data = load_chapter(chapter)
     except (ChapterNotFoundError, ChapterValidationError) as exc:
-        console.print(f"[error]{exc}[/error]")
+        console.print(f"[error]{escape(str(exc))}[/error]")
         raise typer.Exit(code=1) from exc
     scenarios = chapter_data.get("scenarios", [])
     selected = next((item for item in scenarios if item.get("id") == scenario_id), None)
@@ -2659,7 +2659,7 @@ def _run_standalone_challenge_body(chapter: int, scenario_id: str) -> bool:
     try:
         start_result = engine.start_scenario(selected, preload_images=True)
         if not start_result.success:
-            console.print(f"[error]Scenario could not start: {start_result.message}[/error]")
+            console.print(f"[error]Scenario could not start: {escape(str(start_result.message))}[/error]")
             raise typer.Exit(code=1)
         clear_screen()
         render_compact_breadcrumb(chapter, chapter_data["chapter"].get("title", ""), "Challenge", position, len(scenarios), console)
@@ -2699,7 +2699,7 @@ def _run_standalone_challenge_body(chapter: int, scenario_id: str) -> bool:
                 result = engine.execute_learner_command(command)
                 render_command_output(result.output, console)
                 if not result.success:
-                    console.print(f"[error]{result.message}[/error]")
+                    console.print(f"[error]{escape(str(result.message))}[/error]")
     finally:
         engine.cleanup()
 
