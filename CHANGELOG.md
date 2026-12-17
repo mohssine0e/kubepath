@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.6 — 2026-12-14
+
+- Enhance practice command handling with YAML editing and validation.
+- Improve command validation and practice guidance in the Chapter 22 resource
+  requests and limits lesson.
+
 ## 0.2.5 — 2026-12-05
 
 - Keep command history and cursor editing active when a launcher redirects standard

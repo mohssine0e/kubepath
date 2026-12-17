@@ -11,7 +11,7 @@ from kubepath.content.summary import get_chapter_takeaways, render_chapter_summa
 def test_chapter_20_uses_authored_takeaways():
     chapter = load_chapter(20)
     points = get_chapter_takeaways(chapter)
-    assert len(points) == 3
+    assert len(points) == 5
     assert any("subPath" in point for point in points)
 
 

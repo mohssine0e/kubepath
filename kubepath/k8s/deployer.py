@@ -210,7 +210,7 @@ def deploy_manifest(
         if any(" configured" in line or " unchanged" in line
                for line in dry_run.stdout.splitlines()):
             return DeploymentResult(False,
-                                    "A scenario resource appeared during startup; retry after checking the cluster",
+                                    "A scenario resource already exists and appeared during startup; retry after checking the cluster",
                                     [], dry_run.stdout)
 
         result = subprocess.run(
