@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.9 — 2026-12-17
+
+- Fix the missing Rich `escape`/`Text` imports so failed commands and bracketed error output report normally instead of raising `NameError`.
+- Verified wrong commands such as `kubectl apply /tmp/pod` return the error panel and keep the scenario prompt active.
+
 ## 0.2.8 — 2026-12-17
 
 - Render command output, hints, explanations, and dynamic messages without Rich markup parsing so paths such as `[/tmp/pod]` and YAML bracket syntax no longer crash the CLI.

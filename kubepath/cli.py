@@ -9,6 +9,8 @@ import shutil
 import tempfile
 from pathlib import Path
 import typer
+from rich.markup import escape
+from rich.text import Text
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.history import InMemoryHistory
@@ -1564,7 +1566,7 @@ def interactive_quiz(
                 engine.skip_question()
                 console.print("\n[hint]Question skipped (0 points). Added to review list.[/hint]")
                 if question.get("explanation"):
-                    console.print(f"[hint]Worked explanation: {question['explanation']}[/hint]")
+                    console.print(Text(f"Worked explanation: {question['explanation']}", style="hint"))
                 checkpoint()
                 if not pause():
                     return "quit"
