@@ -297,6 +297,9 @@ scenarios:
       resource: "pod/web-app"
       state: "Running"
       timeout: 60
+    debrief:
+      cause: "The image 'ngnix:1.21' is misspelled, causing ImagePullBackOff even though an nginx image exists."
+      fix: "Check the pull event, then recreate the Pod using nginx:1.21."
     points: 25
     hint_penalty: 5
 
@@ -347,6 +350,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get secret registry-creds -o jsonpath='{.type}'"
           expected_equals: "kubernetes.io/dockerconfigjson"
+    debrief:
+      cause: "The Pod references imagePullSecrets name wrong-creds, which does not exist; the fixture Secret is named registry-creds and has dockerconfigjson type."
+      fix: "Recreate the Pod with imagePullSecrets: [{name: registry-creds}] while keeping my-private-registry.com/app:1.0; real pulls also need valid registry credentials."
     points: 25
     hint_penalty: 5
 

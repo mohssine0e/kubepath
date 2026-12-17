@@ -336,6 +336,9 @@ scenarios:
       resource: "pod/broken-app"
       state: "Running"
       timeout: 60
+    debrief:
+      cause: "The image reference 'ngnix:latest' is misspelled, so the container runtime cannot pull it and the Pod stays in ImagePullBackOff."
+      fix: "Inspect the Pod Events, then delete and recreate the Pod with the correct nginx image."
     points: 25
     hint_penalty: 5
 
@@ -375,6 +378,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get pod crash-pod -o jsonpath='{.status.containerStatuses[0].ready}'"
           expected_equals: "true"
+    debrief:
+      cause: "The container command exits with status 1 immediately, so Kubernetes restarts it repeatedly and shows CrashLoopBackOff."
+      fix: "Read kubectl logs and describe events, then recreate the Pod with a long-running command such as sleep 3600."
     points: 25
     hint_penalty: 5
 

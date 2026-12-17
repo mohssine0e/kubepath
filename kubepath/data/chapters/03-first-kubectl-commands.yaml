@@ -273,6 +273,9 @@ scenarios:
         - type: "history_output"
           command_prefix: "kubectl get pod my-app -n dev-team"
           expected_contains: "my-app"
+    debrief:
+      cause: "The Pod exists in the dev-team namespace; kubectl get pods only lists the current namespace."
+      fix: "Use kubectl get pods -A to search all namespaces, then inspect the Pod with -n dev-team."
     points: 25
     hint_penalty: 5
 
@@ -318,6 +321,9 @@ scenarios:
         - type: "history_output"
           command_prefix: "kubectl get pods"
           expected_contains: "web-2"
+    debrief:
+      cause: "The first command had a verb typo ('gets'), and 'kubectl get pod' without a name does not list all Pods."
+      fix: "Use the correct plural resource form: kubectl get pods."
     points: 25
     hint_penalty: 5
 

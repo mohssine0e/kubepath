@@ -314,6 +314,9 @@ scenarios:
         - type: "history_output"
           command_prefix: "kubectl get --raw=/readyz"
           expected_contains: "ok"
+    debrief:
+      cause: "A refused connection to the API server means clients cannot reach the control-plane endpoint; running Pods cannot fix that."
+      fix: "Check kubectl cluster-info for the API endpoint and kubectl get --raw=/readyz for control-plane health, then restore API server reachability or fix the context."
     points: 25
     hint_penalty: 5
 
@@ -346,6 +349,9 @@ scenarios:
         - type: "history_output"
           command_prefix: "kubectl describe node"
           expected_contains: "Conditions:"
+    debrief:
+      cause: "The node's Ready condition is reported by kubelet; NotReady points to kubelet problems or node pressure conditions."
+      fix: "Use kubectl get nodes and kubectl describe node NAME to inspect Conditions and Events and identify which condition is false or which kubelet event is reported."
     points: 25
     hint_penalty: 5
 

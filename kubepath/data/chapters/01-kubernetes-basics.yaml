@@ -273,6 +273,9 @@ scenarios:
         - type: "history_output"
           command_prefix: "kubectl cluster-info"
           expected_contains: "Kubernetes"
+    debrief:
+      cause: "kubectl uses the current kubeconfig context; if that context points at the wrong cluster or an unreachable server, kubectl cannot connect."
+      fix: "Inspect kubectl config current-context and kubectl config get-contexts, select the intended context only when needed, and confirm reachability with kubectl cluster-info."
     points: 25
     hint_penalty: 5
 
@@ -302,6 +305,9 @@ scenarios:
         - type: "history_output"
           command_prefix: "kubectl describe node"
           expected_contains: "Conditions:"
+    debrief:
+      cause: "A NotReady node usually reflects kubelet or node-condition problems reported to the control plane, not a Pod issue."
+      fix: "Run kubectl get nodes, then kubectl describe node NAME to inspect Conditions and Events such as Ready, MemoryPressure, DiskPressure, and kubelet messages."
     points: 25
     hint_penalty: 5
 
