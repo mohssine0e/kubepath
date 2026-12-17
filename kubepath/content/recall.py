@@ -9,9 +9,13 @@ from typing import Any
 from rich.panel import Panel
 from rich.table import Table
 
-from kubepath.console import get_console
+from kubepath.console import clear_screen, get_console
 from kubepath.content.loader import get_available_chapters, load_chapter
-from kubepath.content.renderer import render_quiz_question
+from kubepath.content.renderer import (
+    render_compact_breadcrumb,
+    render_quiz_input_prompt,
+    render_quiz_question,
+)
 from kubepath.quiz.engine import QuizEngine
 from kubepath.utils.progress import _write_progress, load_progress, record_activity
 
@@ -50,10 +54,10 @@ def offer_comeback() -> None:
 
 
 def _questions(chapter: dict[str, Any]) -> list[dict[str, Any]]:
+    """Only scheduled authored recall cards; quiz questions are not recycled."""
     authored = chapter.get("recall", {}).get("questions", [])
-    source = authored or chapter.get("quiz", {}).get("questions", [])
     supported = {"multiple_choice", "true_false", "fill_yaml", "command_challenge"}
-    return [q for q in source if q.get("type", "multiple_choice") in supported]
+    return [q for q in authored if q.get("type", "multiple_choice") in supported]
 
 
 def _question_id(question: dict[str, Any]) -> str:
@@ -178,32 +182,70 @@ def _run_items(items: list[tuple[int, dict[str, Any]]], *, exam: bool = False) -
     if not items:
         console.print("[info]Nothing is due. Choose a chapter to review whenever you like.[/info]")
         return
+    from kubepath.cli import read_prompt
+
+    titles: dict[int, str] = {}
+    for number, _ in items:
+        if number not in titles:
+            titles[number] = load_chapter(number)["chapter"].get("title", f"Chapter {number}")
+
     correct_count = 0
-    missed = []
-    for index, (number, question) in enumerate(items, 1):
-        console.print(f"\n[chapter]{'Checkpoint' if exam else 'Recall'} {index}/{len(items)} · Chapter {number}[/chapter]")
+    missed: list[int] = []
+    mode_label = "Checkpoint" if exam else "Recall"
+    validator = QuizEngine(-1, {"questions": []})
+
+    def render_question(number: int, question: dict[str, Any], index: int, note: str = "") -> None:
+        clear_screen()
+        render_compact_breadcrumb(
+            number, titles.get(number, f"Chapter {number}"), mode_label, index, len(items), console,
+        )
         render_quiz_question({**question, "points": 0}, index, len(items), console)
-        console.print("[dim]Answer from memory. Type 'q' to leave." + ("" if exam else " Type 'card' for the chapter reference.") + "[/dim]")
+        console.print(
+            "[dim]Answer from memory. Type 'q' to leave."
+            + ("" if exam else " Type 'card' for the chapter reference.")
+            + "[/dim]"
+        )
+        q_type = question.get("type", "multiple_choice")
+        option_count = len(question.get("options", [])) if q_type == "multiple_choice" else 2
+        render_quiz_input_prompt(q_type, console, option_count=option_count)
+        if note:
+            console.print(f"[hint]{note}[/hint]")
+
+    for index, (number, question) in enumerate(items, 1):
         assisted = False
+        note = ""
+        render_question(number, question, index)
         while True:
             try:
-                from kubepath.cli import read_prompt
                 answer = read_prompt("> ").strip()
             except (EOFError, KeyboardInterrupt):
                 return
-            if answer.lower() in {"q", "quit"}:
+            lowered = answer.lower()
+            if lowered in {"q", "quit"}:
                 return
-            if answer.lower() == "card":
+            if not answer:
+                # Empty Enter: cleanly redraw the current question only.
+                render_question(number, question, index)
+                continue
+            if lowered == "card":
                 if exam:
                     console.print("[hint]Finish or leave the check before opening the reference card.[/hint]")
-                else:
-                    show_card(number)
-                    assisted = True
+                    continue
+                assisted = True
+                clear_screen()
+                show_card(number)
+                try:
+                    read_prompt("\nPress Enter to return to the question...")
+                except (EOFError, KeyboardInterrupt):
+                    return
+                render_question(number, question, index, "Reference card viewed — this item is marked assisted.")
                 continue
-            if not answer:
+            issue = validator.validate_answer_format(question, answer)
+            if issue:
+                console.print(f"[warning]{issue}[/warning]")
                 continue
             break
-        validator = QuizEngine(number, {"questions": []})
+
         correct = validator._validate_answer(question, answer)
         # A correct multiple-choice guess in a checkpoint does not advance its schedule.
         if not exam or not correct or question.get("type") != "multiple_choice":
@@ -211,13 +253,32 @@ def _run_items(items: list[tuple[int, dict[str, Any]]], *, exam: bool = False) -
         correct_count += bool(correct and not assisted)
         if not correct:
             missed.append(number)
-        console.print("[hint]Correct with card; try again tomorrow[/hint]" if correct and assisted else "[success]Correct[/success]" if correct else "[warning]Needs review[/warning]")
+
+        clear_screen()
+        render_compact_breadcrumb(
+            number, titles.get(number, f"Chapter {number}"), mode_label, index, len(items), console,
+        )
+        if correct and assisted:
+            console.print("[hint]Correct with card; try again tomorrow[/hint]")
+        elif correct:
+            console.print("[success]Correct[/success]")
+        else:
+            console.print("[warning]Needs review[/warning]")
         explanation = question.get("explanation", "")
         if explanation:
             console.print(explanation, markup=False)
+        if exam:
+            console.print("[dim]Checkpoint results do not change the review schedule.[/dim]")
+        prompt = "\nPress Enter for the next question..." if index < len(items) else "\nPress Enter to finish..."
+        try:
+            read_prompt(prompt)
+        except (EOFError, KeyboardInterrupt):
+            return
+
     if exam:
         record_activity()
-    console.print(f"\n[info]{'Checkpoint' if exam else 'Recall'}: {correct_count}/{len(items)} correct without the card[/info]")
+    clear_screen()
+    console.print(f"[info]{mode_label}: {correct_count}/{len(items)} correct without the card[/info]")
     if missed:
         console.print(f"[hint]Revisit: {', '.join(f'chapter {n}' for n in sorted(set(missed)))}. Use 'kubepath recall N --card'.[/hint]")
 
@@ -232,6 +293,12 @@ def run_recall(chapter_number: int | None = None, *, card: bool = False, exam: b
         else:
             show_card(chapter_number)
         return
+    if chapter_number is not None and not _questions(load_chapter(chapter_number)):
+        get_console().print(
+            f"[info]Chapter {chapter_number} has no authored recall questions yet. "
+            f"Use 'kubepath recall {chapter_number} --card' to read its reference card.[/info]"
+        )
+        return
     if exam:
         progress = load_progress()
         numbers = [chapter_number] if chapter_number is not None else _studied_chapters(progress)
@@ -244,6 +311,9 @@ def run_recall(chapter_number: int | None = None, *, card: bool = False, exam: b
                 items.extend((number, question) for question in ordered[:5 if chapter_number is not None else 1])
             if len(items) >= limit:
                 break
+        if not items:
+            get_console().print("[info]No authored recall questions are available for studied chapters yet.[/info]")
+            return
         _run_items(items[:limit], exam=True)
     else:
         _run_items(_short_session(due_items(chapter_number), limit))
