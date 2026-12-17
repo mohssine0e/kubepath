@@ -153,7 +153,9 @@ class QuizEngine:
         points = question.get("points", 0)
         explanation = question.get("explanation", "")
 
+        normalized = self.normalize_answer(question, answer)
         correct = self._validate_answer(question, answer)
+        stored_answer = normalized if normalized is not None else answer
 
         if correct:
             first_try = self.current_index not in self._missed_indices
@@ -165,7 +167,7 @@ class QuizEngine:
                 self.hint_penalty_applied += hint_cost
 
             self.answers[self.current_index] = {
-                "answer": answer,
+                "answer": stored_answer,
                 "correct": True,
                 "points": awarded,
                 "first_try_correct": first_try,
@@ -203,18 +205,81 @@ class QuizEngine:
             return "Look for a condition or counterexample in the lesson before deciding whether this statement holds."
         return "Check the command's verb, resource, and flags against the task."
 
-    def _validate_answer(self, question: dict[str, Any], answer: str) -> bool:
-        """Validate answer based on question type.
+    def normalize_answer(self, question: dict[str, Any], answer: str) -> Optional[str]:
+        """Return a canonical answer string, or None when the input is malformed.
 
-        Args:
-            question: Question dictionary.
-            answer: User's answer.
-
-        Returns:
-            True if answer is correct.
+        Format errors must not be graded as wrong answers: doing so would corrupt
+        recall scheduling and the error bank for a typo.
         """
         q_type = question.get("type", "multiple_choice")
-        answer = answer.strip()
+        raw = (answer or "").strip()
+        if not raw:
+            return None
+
+        if q_type == "multiple_choice":
+            options = question.get("options", [])
+            if not options:
+                return None
+            cleaned = raw.upper().rstrip(".)., ")
+            if len(cleaned) == 1 and cleaned.isdigit():
+                index = int(cleaned) - 1
+                if 0 <= index < len(options):
+                    return chr(ord("A") + index)
+                return None
+            if len(cleaned) == 1 and "A" <= cleaned <= "Z":
+                index = ord(cleaned) - ord("A")
+                if 0 <= index < len(options):
+                    return cleaned
+            return None
+
+        if q_type == "true_false":
+            cleaned = raw.upper().rstrip(".)., ")
+            if cleaned in ("A", "TRUE", "T", "YES", "Y"):
+                return "A"
+            if cleaned in ("B", "FALSE", "F", "NO", "N"):
+                return "B"
+            return None
+
+        if q_type == "fill_yaml":
+            return raw
+
+        if q_type == "command_challenge":
+            try:
+                tokens = shlex.split(raw)
+            except ValueError:
+                return None
+            return raw if tokens else None
+
+        return None
+
+    def validate_answer_format(self, question: dict[str, Any], answer: str) -> Optional[str]:
+        """Return a short user-facing message when the answer shape is invalid."""
+        if self.normalize_answer(question, answer) is not None:
+            return None
+        q_type = question.get("type", "multiple_choice")
+        if q_type == "multiple_choice":
+            letters = [chr(ord("A") + index) for index in range(len(question.get("options", [])))]
+            if len(letters) == 1:
+                return "Enter A."
+            if len(letters) == 2:
+                choices = f"{letters[0]} or {letters[1]}"
+            else:
+                choices = f"{', '.join(letters[:-1])}, or {letters[-1]}"
+            return f"Enter {choices}, or the option number."
+        if q_type == "true_false":
+            return "Enter A (True) or B (False)."
+        if q_type == "fill_yaml":
+            return "Enter a value."
+        if q_type == "command_challenge":
+            return "Enter a complete command."
+        return "Enter a valid answer."
+
+    def _validate_answer(self, question: dict[str, Any], answer: str) -> bool:
+        """Validate answer based on question type."""
+        q_type = question.get("type", "multiple_choice")
+        answer = self.normalize_answer(question, answer)
+        if answer is None:
+            return False
 
         if q_type == "multiple_choice":
             return self._validate_multiple_choice(question, answer)
@@ -228,45 +293,25 @@ class QuizEngine:
         return False
 
     def _validate_multiple_choice(self, question: dict[str, Any], answer: str) -> bool:
-        """Validate multiple choice answer.
-
-        Args:
-            question: Question with 'correct' index (0-based).
-            answer: User answer (A, B, C, or D).
-
-        Returns:
-            True if answer matches correct index.
-        """
+        """Validate an already-normalized multiple choice answer."""
         answer = answer.upper()
-        if answer not in ("A", "B", "C", "D"):
+        options = question.get("options", [])
+        if len(answer) != 1 or not ("A" <= answer <= "Z"):
             return False
-
-        # Convert letter to index (A=0, B=1, C=2, D=3)
         answer_index = ord(answer) - ord("A")
-        correct_index = question.get("correct", -1)
-
-        return answer_index == correct_index
+        if not 0 <= answer_index < len(options):
+            return False
+        return answer_index == question.get("correct", -1)
 
     def _validate_true_false(self, question: dict[str, Any], answer: str) -> bool:
-        """Validate true/false answer.
-
-        Args:
-            question: Question with 'correct' boolean.
-            answer: User answer (A=True, B=False, or true/false).
-
-        Returns:
-            True if answer matches.
-        """
+        """Validate an already-normalized true/false answer."""
         answer = answer.upper().strip()
-
-        # Support both A/B and true/false
-        if answer in ("A", "TRUE", "T", "YES", "Y"):
+        if answer == "A":
             user_answer = True
-        elif answer in ("B", "FALSE", "F", "NO", "N"):
+        elif answer == "B":
             user_answer = False
         else:
             return False
-
         return user_answer == question.get("correct", False)
 
     def _validate_command_challenge(self, question: dict[str, Any], answer: str) -> bool:
