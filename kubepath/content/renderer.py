@@ -404,6 +404,8 @@ def render_main_menu(
     chapter_titles: dict[int, str],
     hands_on_mode: bool = True,
     console: Console | None = None,
+    due_recall: int = 0,
+    start_chapter: int | None = None,
 ) -> None:
     """Render the main menu.
 
@@ -426,16 +428,23 @@ def render_main_menu(
         ch = active_session["chapter"]
         section = active_session["section"]
         title = chapter_titles.get(ch, f"Chapter {ch}")
-        section_label = "Concepts" if section == "concepts" else "Practice"
+        section_labels = {
+            "concepts": "Concepts",
+            "practice": "Command Practice",
+            "scenarios": "Debugging Scenarios",
+            "quiz": "Quiz",
+        }
+        section_label = section_labels.get(section, section.capitalize())
         options.append(f"[info]\\[c][/info] Continue {title} → {section_label}")
 
     if chapters:
-        first_chapter = chapters[0]
+        first_chapter = start_chapter if start_chapter in chapters else chapters[0]
         first_title = chapter_titles.get(first_chapter, f"Chapter {first_chapter}")
-        options.append(f"[info]\\[s][/info] Start Learning ({first_title})")
+        options.append(f"[info]\\[s][/info] Start Learning (Chapter {first_chapter}: {first_title})")
 
     options.append("[info]\\[b][/info] Browse Chapters")
-    options.append("[info]\\[k][/info] Recall [dim](due chapter questions)[/dim]")
+    recall_suffix = f" [warning]({due_recall} due)[/warning]" if due_recall else ""
+    options.append(f"[info]\\[k][/info] Recall{recall_suffix}")
 
     # Hands-on mode toggle with status
     if hands_on_mode:
@@ -643,12 +652,16 @@ def render_command_output(
     if console is None:
         console = get_console()
 
-    # Truncate very long output
-    max_lines = 20
+    # Preserve the diagnostic tail (for example kubectl describe Events).
+    max_lines = 60
     lines = output.strip().split("\n")
     if len(lines) > max_lines:
-        display_output = "\n".join(lines[:max_lines])
-        display_output += f"\n... ({len(lines) - max_lines} more lines)"
+        head = lines[:10]
+        tail = lines[-(max_lines - 10):]
+        omitted = len(lines) - len(head) - len(tail)
+        display_output = "\n".join(head)
+        display_output += f"\n... ({omitted} lines omitted) ..."
+        display_output += "\n" + "\n".join(tail)
     else:
         display_output = output.strip()
 
@@ -749,11 +762,29 @@ def render_scenario(
         width=_terminal_width(console),
     )
     console.print(panel)
-    tools = scenario.get("tools", [])
-    if tools:
-        console.print(Text("Suggested tools:", style="dim"))
-        for tool in tools:
-            console.print(Text(f"  • {tool}", style="dim"))
+
+
+def render_scenario_status(
+    scenario: dict[str, Any],
+    index: int,
+    total: int,
+    hints_used: int = 0,
+    total_hints: int = 0,
+    points_left: int | None = None,
+    console: Console | None = None,
+) -> None:
+    """Compact working header for scenario command mode."""
+    if console is None:
+        console = get_console()
+    title = scenario.get("title", "Scenario")
+    points = scenario.get("points", 0) if points_left is None else points_left
+    status = f"{index}/{total} · {title}"
+    if points:
+        status += f" · {points} pts left"
+    if total_hints:
+        status += f" · {max(0, total_hints - hints_used)} hints left"
+    console.print(f"[info]{status}[/info]")
+    console.print("[dim]task: task/keys · v verify · h hint · t tools · s skip · q quit[/dim]")
 
 
 def render_scenario_debrief(scenario: dict[str, Any], console: Console | None = None) -> None:
@@ -761,13 +792,20 @@ def render_scenario_debrief(scenario: dict[str, Any], console: Console | None = 
     if console is None:
         console = get_console()
     debrief = scenario.get("debrief", {})
-    cause = debrief.get("cause") or " ".join(scenario.get("description", "").strip().split("\n\n", 1)[0].split())
-    fix = debrief.get("fix") or (scenario.get("hints") or [""])[-1]
+    if debrief.get("cause") and debrief.get("fix"):
+        cause_title, fix_title = "Problem", "Resolution"
+        cause = debrief["cause"]
+        fix = debrief["fix"]
+    else:
+        cause_title, fix_title = "Task summary", "Last hint"
+        cause = debrief.get("cause") or " ".join(scenario.get("description", "").strip().split("\n\n", 1)[0].split())
+        fix = debrief.get("fix") or (scenario.get("hints") or [""])[-1]
     console.print()
-    console.print(Text("Problem", style="bold cyan"))
+    console.print(Text(cause_title, style="bold cyan"))
     console.print(Text(str(cause).strip()))
-    console.print(Text("Resolution", style="bold green"))
-    console.print(Text(str(fix).strip()))
+    if str(fix).strip():
+        console.print(Text(fix_title, style="bold green"))
+        console.print(Text(str(fix).strip()))
 
 
 def render_scenario_tools(scenario: dict[str, Any], console: Console | None = None) -> None:
@@ -853,12 +891,12 @@ def render_scenario_navigation_help(
     console.print()
     actions = ["[info]\\[v][/info] Verify"]
     if total_hints:
-        actions.append(f"[info]\\[h][/info] Hint {hints_used}/{total_hints}")
-    actions.extend(("[info]\\[t][/info] Tools", "[info]\\[s][/info] Skip", "[info]\\[q][/info] Quit"))
+        remaining = max(0, total_hints - hints_used)
+        actions.append(f"[info]\\[h][/info] Hint ({remaining} left)")
+    actions.extend(("[info]\\[t][/info] Tools", "[info]\\[task][/info] Task", "[info]\\[s][/info] Skip", "[info]\\[q][/info] Quit"))
     if show_ai:
-        actions.append("[info]\\[a][/info] AI Hint")
+        actions.append("[info]\\[?][/info] AI Hint")
     console.print("  ".join(actions))
-    console.print("[dim]↑/↓ command history · ←/→ move cursor · task or clear: show task[/dim]")
 
 
 def render_scenario_result(
@@ -990,19 +1028,16 @@ def render_quiz_question(
 def render_quiz_input_prompt(
     question_type: str,
     console: Console | None = None,
+    option_count: int = 4,
 ) -> None:
-    """Render the quiz answer input prompt.
-
-    Args:
-        question_type: Type of question.
-        console: Optional Rich console to use.
-    """
+    """Render the quiz answer input prompt appropriate for the question type."""
     if console is None:
         console = get_console()
 
     console.print()
     if question_type == "multiple_choice":
-        console.print("[info]Enter your answer (A, B, C, D):[/info]")
+        letters = [chr(ord("A") + index) for index in range(max(2, option_count))]
+        console.print(f"[info]Enter your answer ({', '.join(letters)}):[/info]")
     elif question_type == "true_false":
         console.print("[info]Enter your answer (A=True, B=False):[/info]")
     elif question_type == "command_challenge":
@@ -1098,17 +1133,22 @@ def render_quiz_takeaways(questions: list[dict], console: Console | None = None)
 
 def render_quiz_navigation_help(
     console: Console | None = None,
+    question_type: str = "multiple_choice",
+    option_count: int = 4,
 ) -> None:
-    """Render navigation help during quiz.
-
-    Args:
-        console: Optional Rich console to use.
-    """
+    """Render type-aware navigation help during quiz."""
     if console is None:
         console = get_console()
 
     console.print()
-    console.print("[hint]Press Enter to continue, or 'q' to quit[/hint]")
+    if question_type == "multiple_choice":
+        letters = [chr(ord("A") + index) for index in range(max(2, option_count))]
+        choice = f"{letters[0]}–{letters[-1]}"
+        console.print(f"[hint]{choice} choose · ? AI hint · s skip · q quit[/hint]")
+    elif question_type == "true_false":
+        console.print("[hint]A=True, B=False · ? AI hint · s skip · q quit[/hint]")
+    else:
+        console.print("[hint]Type your answer · ? AI hint · s skip · q quit[/hint]")
 
 
 # =============================================================================

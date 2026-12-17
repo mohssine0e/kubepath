@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 from rich.console import Console
 
 from kubepath.cli import run_scenario_editor
-from kubepath.content import load_chapter, render_scenario, render_scenario_debrief
+from kubepath.content import load_chapter, render_scenario, render_scenario_debrief, render_scenario_tools
 
 
 def test_configmap_tools_appear_before_solution_and_debrief_after():
@@ -15,9 +15,10 @@ def test_configmap_tools_appear_before_solution_and_debrief_after():
     console = Console(file=output, width=80, color_system=None)
     render_scenario(scenario, 1, 2, console)
     task = output.getvalue()
-    assert "Suggested tools:" in task
-    assert "kubectl edit configmap app-config" in task
+    assert "Suggested tools:" not in task
     assert "Resolution" not in task
+    render_scenario_tools(scenario, console)
+    assert "kubectl edit configmap app-config" in output.getvalue()
 
     render_scenario_debrief(scenario, console)
     assert "The Pod requests DATABASE_URL" in output.getvalue()

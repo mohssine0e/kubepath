@@ -48,8 +48,10 @@ from kubepath.content import (
     render_scenario_hint,
     render_scenario_navigation_help,
     render_scenario_result,
+    render_scenario_status,
     render_quiz_header,
     render_quiz_question,
+    render_quiz_input_prompt,
     render_quiz_result,
     render_quiz_summary,
     render_quiz_takeaways,
@@ -488,30 +490,45 @@ def show_main_menu() -> tuple[str, int | None]:
         # Get hands-on mode status
         hands_on_mode = get_hands_on_mode()
 
-        render_main_menu(chapters, session, chapter_titles, hands_on_mode, console)
+        records = load_progress().get("chapters", {})
+        start_chapter = next(
+            (ch for ch in chapters if records.get(str(ch), {}).get("section") != "completed"),
+            chapters[0] if chapters else None,
+        )
+        try:
+            from kubepath.content.recall import due_items
+            due_recall = len(due_items())
+        except Exception:
+            due_recall = 0
+
+        render_main_menu(
+            chapters, session, chapter_titles, hands_on_mode, console,
+            due_recall=due_recall, start_chapter=start_chapter,
+        )
         console.print()
 
-        user_input = get_user_input()
-
-        if user_input == "c" and session:
-            return ("continue", session["chapter"])
-        elif user_input == "s" and chapters:
-            return ("start", chapters[0])
-        elif user_input == "b":
-            return ("browse", None)
-        elif user_input == "k":
-            return ("recall", None)
-        elif user_input == "h":
-            return ("configure_hands_on", None)
-        elif user_input == "e":
-            return ("doctor", None)
-        elif user_input == "a":
-            return ("configure_ai", None)
-        elif user_input == "r":
-            return ("reset", None)
-        elif user_input == "q":
-            return ("quit", None)
-        # Invalid input - redraw menu
+        while True:
+            user_input = get_user_input()
+            if user_input == "c" and session:
+                return ("continue", session["chapter"])
+            elif user_input == "s" and chapters:
+                return ("start", start_chapter)
+            elif user_input == "b":
+                return ("browse", None)
+            elif user_input == "k":
+                return ("recall", None)
+            elif user_input == "h":
+                return ("configure_hands_on", None)
+            elif user_input == "e":
+                return ("doctor", None)
+            elif user_input == "a":
+                return ("configure_ai", None)
+            elif user_input == "r":
+                return ("reset", None)
+            elif user_input == "q":
+                return ("quit", None)
+            elif user_input:
+                console.print("[hint]Choose a menu key shown above.[/hint]")
 
 
 def prompt_continue_session(session: dict) -> bool:
@@ -643,8 +660,13 @@ def interactive_concepts(
         # Render navigation help
         render_navigation_help(current_index + 1, total, console)
 
-        # Get user input
-        user_input = get_user_input()
+        # Get user input; empty or unknown keys re-prompt without redrawing.
+        while True:
+            user_input = get_user_input()
+            if user_input in {"n", "c", "p", "q", "r", "?"}:
+                break
+            if user_input:
+                console.print("[hint]Use the keys shown above.[/hint]")
 
         if user_input == "n":
             if current_index < total - 1:
@@ -682,8 +704,8 @@ def interactive_concepts(
             # Ask AI a question about the current concept
             if not GEMINI_AVAILABLE:
                 console.print()
-                console.print("[warning]AI requires google-generativeai package.[/warning]")
-                console.print("[hint]Install with: pip install google-generativeai[/hint]")
+                console.print("[warning]AI requires google-genai package.[/warning]")
+                console.print("[hint]Install with: pip install google-genai[/hint]")
                 console.print()
                 console.print("[hint]Press Enter to continue...[/hint]")
                 read_prompt()
@@ -855,8 +877,10 @@ def interactive_practice(
         hint = practice.get("command_hint", "")
         render_command_prompt("", console, multiline=practice.get("validation", {}).get("allow_heredoc", False))
 
-        # Get command input from user
+        # Get command input from user; empty Enter re-prompts without redrawing.
         user_command = get_command_input([hint] if hint else None)
+        while not user_command:
+            user_command = get_command_input([hint] if hint else None)
 
         # Handle special inputs
         if user_command.lower() in ("q", "quit", "exit"):
@@ -908,15 +932,12 @@ def interactive_practice(
                 read_prompt("\nPress Enter to try again...")
                 continue
 
-        if not user_command:
-            continue  # Empty input, redraw
-
         if user_command == "?":
             # Ask AI a question about the current practice
             if not GEMINI_AVAILABLE:
                 console.print()
-                console.print("[warning]AI requires google-generativeai package.[/warning]")
-                console.print("[hint]Install with: pip install google-generativeai[/hint]")
+                console.print("[warning]AI requires google-genai package.[/warning]")
+                console.print("[hint]Install with: pip install google-genai[/hint]")
                 console.print()
                 console.print("[hint]Press Enter to continue...[/hint]")
                 read_prompt()
@@ -1184,11 +1205,16 @@ def interactive_scenarios(
                 return "quit"
             continue
 
-        # Start scenario - show description
-        render_scenario(scenario, current_index + 1, total, console)
+        # Prepare the scenario before rendering its task screen.
+        manifest = scenario.get("manifest", "")
+        clear_screen()
+        render_compact_breadcrumb(
+            chapter_num, chapter_meta.get("title", ""), "Scenarios",
+            current_index + 1, total, console,
+        )
+        console.print("[info]Preparing scenario...[/info]")
 
         # Check if there's a manifest to deploy (not just comments)
-        manifest = scenario.get("manifest", "")
         resumed_resources = False
         if has_yaml_content(manifest):
             console.print()
@@ -1241,16 +1267,28 @@ def interactive_scenarios(
             resumed_scenario_state = None  # Only restore once
 
         preview_commands: list[str] = []
+        total_hints = len(scenario.get("hints", []))
+        has_lab = has_yaml_content(manifest) or bool(scenario.get("helm_setup"))
+
+        def current_hints_used() -> int:
+            return engine.current_context.hint_manager.hints_used if engine.current_context else 0
+
         clear_screen()
         render_compact_breadcrumb(
             chapter_num, chapter_meta.get("title", ""), "Scenarios",
             current_index + 1, total, console,
         )
         render_scenario(scenario, current_index + 1, total, console)
-        if resumed_progress or (has_yaml_content(manifest) and resumed_resources):
+        if resumed_progress or (has_lab and resumed_resources):
             console.print("[info]Saved scenario state restored. Continue your diagnosis.[/info]")
+        elif has_lab:
+            console.print("[success]Lab deployed. Investigate and fix the issue.[/success]")
         else:
-            console.print("[success]Broken resources are ready. Diagnose and repair them.[/success]")
+            console.print("[info]Investigation task. Run the checks, then type v to verify.[/info]")
+        render_scenario_navigation_help(
+            current_index + 1, total, current_hints_used(), total_hints, console,
+            show_ai=bool(GEMINI_AVAILABLE and is_gemini_configured()),
+        )
 
         def show_task() -> None:
             clear_screen()
@@ -1259,28 +1297,33 @@ def interactive_scenarios(
                 current_index + 1, total, console,
             )
             render_scenario(scenario, current_index + 1, total, console)
-
-        # Main scenario loop
-        while True:
-            # Show navigation
-            hints_used = engine.current_context.hint_manager.hints_used if engine.current_context else 0
-            total_hints = len(scenario.get("hints", []))
-
             render_scenario_navigation_help(
-                current_index + 1, total, hints_used, total_hints, console,
+                current_index + 1, total, current_hints_used(), total_hints, console,
                 show_ai=bool(GEMINI_AVAILABLE and is_gemini_configured()),
             )
 
+        # Main scenario loop
+        while True:
             # Keep empty Enter presses at the command line instead of adding
             # another full action bar to the terminal scrollback.
             while not (user_input := get_command_input(preview_commands)):
                 pass
 
-            if user_input.lower() in {"task", "?"}:
+            if user_input.lower() == "task":
                 show_task()
                 continue
             if user_input.lower() in {"clear", "cls"}:
-                show_task()
+                clear_screen()
+                render_compact_breadcrumb(
+                    chapter_num, chapter_meta.get("title", ""), "Scenarios",
+                    current_index + 1, total, console,
+                )
+                render_scenario_status(
+                    scenario, current_index + 1, total,
+                    hints_used=current_hints_used(),
+                    total_hints=total_hints,
+                    console=console,
+                )
                 continue
             if user_input.lower() in {"t", "tools"}:
                 render_scenario_tools(scenario, console)
@@ -1329,6 +1372,7 @@ def interactive_scenarios(
                 if result.success:
                     # Success!
                     points = engine.calculate_score()
+                    hints_used = current_hints_used()
                     render_scenario_result(
                         success=True,
                         message="You fixed it!",
@@ -1389,11 +1433,11 @@ def interactive_scenarios(
                     console.print("[warning]No more hints available![/warning]")
                 continue
 
-            if user_input.lower() in ("a", "ai"):
+            if user_input.lower() in ("a", "ai", "?"):
                 # AI hint
                 if not GEMINI_AVAILABLE:
-                    console.print("[warning]AI hints require google-generativeai package.[/warning]")
-                    console.print("[hint]Install: pip install google-generativeai[/hint]")
+                    console.print("[warning]AI hints require google-genai package.[/warning]")
+                    console.print("[hint]Install: pip install google-genai[/hint]")
                     continue
 
                 if not is_gemini_configured():
@@ -1436,17 +1480,8 @@ def interactive_scenarios(
                 if not result.success:
                     console.print(f"[error]{result.message}[/error]")
 
-                # Save state after each command
-                persist_scenario(
-                    chapter=chapter_num,
-                    current_index=current_index,
-                    completed=completed,
-                    total_points=total_points,
-                    hints_used=engine.current_context.hint_manager.hints_used if engine.current_context else 0,
-                    ai_hints_used=engine.current_context.hint_manager.ai_hints_used if engine.current_context else 0,
-                    command_history=engine.get_command_history_for_persistence(),
-                    scenario_ids=scenario_ids,
-                )
+                # Command history is checkpointed on quit/hint/verify rather
+                # than writing a progress backup after every read-only command.
 
     # The route can finish with skipped items; keep that separate from mastery.
     outcome = "passed" if len(completed) == total else "skipped"
@@ -1532,6 +1567,8 @@ def interactive_quiz(
     # Quiz header
     total_questions = len(engine.questions)
     passing_score = engine.passing_score
+    question_note = ""
+    note_index = -1
 
     while not engine.is_complete():
         clear_screen()
@@ -1555,6 +1592,9 @@ def interactive_quiz(
             total_questions,
             console,
         )
+        if question_note and note_index == engine.current_index:
+            console.print()
+            console.print(f"[hint]{question_note}[/hint]")
 
         # Show status
         console.print()
@@ -1565,111 +1605,123 @@ def interactive_quiz(
             status_parts.append(f"[warning]AI Hints: {engine.hints_used} (up to {engine.hints_used * engine.ai_hint_penalty} pts)[/warning]")
         console.print("  ".join(status_parts))
 
-        # Navigation help
-        render_quiz_navigation_help(console)
-
-        # Get input
+        # Navigation help and type-aware input prompt
         q_type = question.get("type", "multiple_choice")
-        if q_type in ("multiple_choice", "true_false"):
-            console.print("[info]Enter your answer (A, B, C, D):[/info]")
-        elif q_type == "command_challenge":
-            console.print("[info]Enter your command:[/info]")
-        elif q_type == "fill_yaml":
-            console.print("[info]Enter the value to fill in:[/info]")
+        option_count = len(question.get("options", [])) if q_type == "multiple_choice" else 2
+        render_quiz_navigation_help(console, q_type, option_count)
+        render_quiz_input_prompt(q_type, console, option_count)
 
-        try:
-            answer = read_prompt("> ").strip()
-        except (EOFError, KeyboardInterrupt):
-            answer = "q"
+        # Stay on this screen for empty or malformed input; only an actual
+        # action clears/redraws.
+        while True:
+            try:
+                answer = read_prompt("> ").strip()
+            except (EOFError, KeyboardInterrupt):
+                answer = "q"
 
-        # Handle special inputs
-        if answer.lower() in ("q", "quit", "exit"):
-            # Save state before quitting
-            checkpoint()
-            console.print(f"\n[info]Quiz progress saved. Resume anytime.[/info]")
-            return "quit"
+            lowered = answer.lower()
 
-        if answer.lower() in ("s", "skip"):
-            # Skip question - 0 points, add to error bank
-            engine.skip_question()
-            console.print("\n[hint]Question skipped (0 points). Added to review list.[/hint]")
-            if question.get("explanation"):
-                console.print(f"[hint]Worked explanation: {question['explanation']}[/hint]")
-            checkpoint()
-            if not pause():
+            # Handle special inputs
+            if lowered in ("q", "quit", "exit"):
+                checkpoint()
+                console.print("\n[info]Quiz progress saved. Resume anytime.[/info]")
                 return "quit"
-            continue
 
-        if answer == "?":
-            # AI hint
-            if not GEMINI_AVAILABLE:
-                console.print()
-                console.print("[warning]AI hints require google-generativeai package.[/warning]")
-                console.print("[hint]Install: pip install google-generativeai[/hint]")
+            if not answer:
+                # Empty Enter: cleanly redraw the current question only.
+                break
+
+            if lowered in ("s", "skip"):
+                engine.skip_question()
+                console.print("\n[hint]Question skipped (0 points). Added to review list.[/hint]")
+                if question.get("explanation"):
+                    console.print(f"[hint]Worked explanation: {question['explanation']}[/hint]")
+                checkpoint()
                 if not pause():
                     return "quit"
+                question_note = ""
+                note_index = -1
+                break
+
+            if answer == "?":
+                if not GEMINI_AVAILABLE:
+                    console.print()
+                    console.print("[warning]AI hints require google-genai package.[/warning]")
+                    console.print("[hint]Install: pip install google-genai[/hint]")
+                    if not pause():
+                        return "quit"
+                    continue
+
+                if not is_gemini_configured():
+                    if not prompt_gemini_setup():
+                        if not pause():
+                            return "quit"
+                        continue
+                    engine.gemini = GeminiClient()
+
+                console.print()
+                console.print("[hint]Getting AI hint...[/hint]")
+                hint = engine.get_ai_hint(question)
+                if hint:
+                    console.print()
+                    console.print(f"[info]AI Hint (up to -{engine.ai_hint_penalty} pts on this question):[/info]")
+                    console.print()
+                    console.print(f"   {hint}")
+                    question_note = f"AI hint: {hint}"
+                    note_index = engine.current_index
+                else:
+                    console.print("[warning]Could not get AI hint. Try again later.[/warning]")
+                checkpoint()
+                if not pause():
+                    return "quit"
+                break
+
+            issue = engine.validate_answer_format(question, answer)
+            if issue:
+                console.print(f"[warning]{issue}[/warning]")
                 continue
 
-            if not is_gemini_configured():
-                if not prompt_gemini_setup():
-                    continue
-                # Recreate gemini client after setup
-                engine.gemini = GeminiClient()
-
+            # Check answer
+            result = engine.check_answer(answer)
             console.print()
-            console.print("[hint]Getting AI hint...[/hint]")
-            hint = engine.get_ai_hint(question)
-            if hint:
+            render_quiz_result(
+                result.correct,
+                result.explanation,
+                result.points_earned,
+                console,
+            )
+
+            if not result.correct:
+                # Wrong answer - can retry unlimited times
+                if engine.current_index not in engine.answers:
+                    engine.record_wrong_answer(answer)
+
                 console.print()
-                console.print(f"[info]🤖 AI Hint (up to -{engine.ai_hint_penalty} pts on this question):[/info]")
-                console.print()
-                console.print(f"   {hint}")
+                if not question.get("retry_hint"):
+                    try:
+                        lesson = load_chapter(chapter_num)
+                        concept_index, _ = suggest_review_links(lesson, question)
+                    except (ChapterNotFoundError, ChapterValidationError):
+                        concept_index = 0
+                    if concept_index:
+                        title = lesson["concepts"][concept_index - 1]["title"]
+                        console.print(f"[info]Related concept: {title} — kubepath concept {chapter_num} {concept_index}[/info]")
+                console.print("[hint]Try again, press \\[?] for AI hint, or \\[s] to skip[/hint]")
+                question_note = result.explanation
+                note_index = engine.current_index
+                checkpoint()
+                if not pause("\nPress Enter to try again..."):
+                    return "quit"
+                break
             else:
-                console.print("[warning]Could not get AI hint. Try again later.[/warning]")
-
-            checkpoint()
-            if not pause():
-                return "quit"
-            continue
-
-        if not answer:
-            continue  # Empty input, redraw
-
-        # Check answer
-        result = engine.check_answer(answer)
-        console.print()
-        render_quiz_result(
-            result.correct,
-            result.explanation,
-            result.points_earned,
-            console,
-        )
-
-        if not result.correct:
-            # Wrong answer - can retry unlimited times
-            # Record wrong answer to error bank (first wrong attempt only)
-            if engine.current_index not in engine.answers:
-                engine.record_wrong_answer(answer)
-
-            console.print()
-            if not question.get("retry_hint"):
-                try:
-                    lesson = load_chapter(chapter_num)
-                    concept_index, _ = suggest_review_links(lesson, question)
-                except (ChapterNotFoundError, ChapterValidationError):
-                    concept_index = 0
-                if concept_index:
-                    title = lesson["concepts"][concept_index - 1]["title"]
-                    console.print(f"[info]Related concept: {title} — kubepath concept {chapter_num} {concept_index}[/info]")
-            console.print("[hint]Try again, press \\[?] for AI hint, or \\[s] to skip[/hint]")
-        else:
-            # Correct - move to next question
-            engine.advance()
-
-        # Save progress after each action
-        checkpoint()
-        if not pause("\nPress Enter to try again..." if not result.correct else "\nPress Enter to continue..."):
-            return "quit"
+                # Correct - move to next question
+                engine.advance()
+                question_note = ""
+                note_index = -1
+                checkpoint()
+                if not pause("\nPress Enter to continue..."):
+                    return "quit"
+                break
 
     # Quiz complete
     clear_screen()
@@ -1795,6 +1847,11 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                 render_section_transition("concepts", "practice", chapter_meta, console)
                 render_chapter_summary(chapter_data, console)
                 console.print()
+                console.print("[hint]Press Enter to continue...[/hint]")
+                try:
+                    read_prompt()
+                except (EOFError, KeyboardInterrupt):
+                    return
                 mark_section_completed(chapter_num, "concepts")
 
                 # Check K8s environment before proceeding to practice
@@ -1874,6 +1931,11 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
             print_banner()
             render_section_transition("practice", "scenarios", chapter_meta, console)
             console.print()
+            console.print("[hint]Press Enter to continue...[/hint]")
+            try:
+                read_prompt()
+            except (EOFError, KeyboardInterrupt):
+                return
 
             # Check K8s environment before scenarios
             if not check_k8s_environment_interactive():
@@ -1934,7 +1996,7 @@ def run_chapter(chapter_num: int, start_section: str | None = None):
                         start_from_last = False
                         env_check_passed = False
                         break
-                    if choice == "q":
+                    if choice in {"q", ""}:
                         return
                 continue
 

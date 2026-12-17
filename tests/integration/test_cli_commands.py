@@ -61,7 +61,8 @@ class TestCLICommands:
             else:
                 answers.append(question["alternatives"][0])
 
-        responses = ["n"] * len(chapter["concepts"]) + ["", "", ""]
+        # recap pause, practice skip, scenario skip, quiz start
+        responses = ["n"] * len(chapter["concepts"]) + ["", "", "", ""]
         for answer in answers:
             responses.extend((answer, ""))
         responses.append("q")

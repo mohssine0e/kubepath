@@ -59,9 +59,10 @@ class TestCLIApp:
         assert "Interactive CLI application for learning Kubernetes" in result.stdout
 
     def test_version_command(self):
+        from kubepath import __version__
         result = runner.invoke(app, ["--version"])
         assert result.exit_code == 0
-        assert result.stdout.strip() == "Kubepath 0.2.5"
+        assert result.stdout.strip() == f"Kubepath {__version__}"
 
     def test_stats_command_is_read_only(self, tmp_path):
         result = runner.invoke(app, ["stats"])
@@ -600,8 +601,8 @@ class TestPracticeCommand:
             # Should go straight to chapter complete, then quit
             result = runner.invoke(app, ["practice", "1"], input="q\n")
             assert result.exit_code == 0
-            # Should show chapter complete screen
-            assert "complete" in result.stdout.lower()
+            # Should show chapter completion screen
+            assert "chapter finished" in result.stdout.lower()
 
     def test_practice_with_valid_chapter_quit_immediately(self):
         """Test practice with valid chapter, quit immediately."""

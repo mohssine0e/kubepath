@@ -538,20 +538,16 @@ class TestRenderCommandOutput:
         assert "(no output)" in result
 
     def test_truncates_long_output(self):
-        """Test that very long output is truncated."""
+        """Long output keeps the diagnostic tail instead of dropping it."""
         console, output = make_test_console()
 
-        # Create output with 25 lines
-        long_output = "\n".join([f"Line {i}" for i in range(25)])
+        long_output = "\n".join([f"Line {i}" for i in range(80)])
         render_command_output(long_output, console)
 
         result = output.getvalue()
-        # Should show truncation message
-        assert "more lines" in result
-        # First lines should be present
+        assert "lines omitted" in result
         assert "Line 0" in result
-        # Last lines should not be present (truncated)
-        assert "Line 24" not in result
+        assert "Line 79" in result
 
     def test_multiline_output(self):
         """Test that multiline output is rendered correctly."""

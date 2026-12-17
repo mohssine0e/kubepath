@@ -101,13 +101,6 @@ command_practice:
 
       Run this command:
     command_hint: "kubectl cluster-info" # Revealed with `solution`
-    why_this_command: |               # Optional: explain the command
-      - `kubectl` = the CLI tool for Kubernetes
-      - `cluster-info` = show cluster endpoint information
-      - Together: "Show me where the cluster is running"
-    common_mistakes:                  # Optional: common errors
-      - "Typo: 'cluser-info' instead of 'cluster-info'"
-      - "Not having kubectl configured correctly"
     validation:
       type: "command_output"          # Validation type
       command: "kubectl cluster-info" # Reference command for this practice
@@ -175,7 +168,7 @@ scenarios:
       - "Check the pod status with `kubectl describe pod broken-app`"
       - "Look at the Events section - what error message do you see?"
       - "The image name looks suspicious... is 'ngnix' spelled correctly?"
-    tools:                            # Optional methods shown before the task
+    tools:                            # Optional methods shown with the t command
       - "kubectl describe pod broken-app to inspect events"
       - "kubectl edit deployment NAME to change a controller"
     debrief:                          # Optional explanation shown after success
