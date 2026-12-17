@@ -8,6 +8,44 @@ chapter_summary:
   - Rules map host and path matches to backend Services and ports.
   - A failing route calls for checking its rule, Service, and endpoints.
 
+recall:
+  takeaways:
+    - "An Ingress resource only routes traffic when an Ingress controller is installed and running."
+    - "Ingress rules map host/path matches to a backend Service name and port."
+    - "ingressClassName selects which controller should handle an Ingress."
+    - "A 404 from an Ingress usually points to a rule, backend Service, or endpoint problem."
+  commands:
+    - "kubectl get ingressclass"
+    - "kubectl get ingress my-ingress -o yaml"
+  traps:
+    - "Creating an Ingress without a controller does nothing."
+    - "A rule pointing at a misspelled or wrong Service name returns 404 even when Pods are healthy."
+  questions:
+    - id: ch18-ingress-controller
+      type: multiple_choice
+      question: "An Ingress returns 404 for /app while its backend Service and Pods are running. What should you check?"
+      options:
+        - "The Ingress rule's path and backend Service name/port."
+        - "Only whether the Pod image is nginx."
+        - "Whether the Deployment has a RollingUpdate strategy."
+        - "Whether the ConfigMap has a data key."
+      correct: 0
+      explanation: "A 404 often means the Ingress rule did not match the request or points to a nonexistent Service/port; verify the rule and backend endpoints."
+    - id: ch18-ingress-class
+      type: fill_yaml
+      question: "Complete the Ingress field that selects the nginx controller class."
+      yaml_template: "spec:\n  ____: nginx"
+      expected: "ingressClassName"
+      explanation: "spec.ingressClassName tells the controller which Ingress resources it owns."
+    - id: ch18-list-classes
+      type: command_challenge
+      question: "Write a command to list available Ingress classes."
+      expected_contains: "kubectl get ingressclass"
+      alternatives:
+        - "kubectl get ingressclass"
+        - "kubectl get ingressclasses"
+      explanation: "kubectl get ingressclass shows which Ingress controllers are registered in the cluster."
+
 concepts:
   - title: "Why Ingress?"
     content: |
@@ -340,6 +378,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get endpoints app-service -o jsonpath='{.subsets[0].addresses[0].ip}'"
           expected_nonempty: true
+    debrief:
+      cause: "The Ingress rule points at wrong-service, which does not match the actual Service app-service, so requests return 404."
+      fix: "Update the Ingress backend Service name to app-service and verify its endpoints."
     points: 25
     hint_penalty: 5
 
@@ -376,6 +417,9 @@ scenarios:
       type: "command_output"
       command: "kubectl get ingress web-ingress -o jsonpath='{.spec.ingressClassName}'"
       expected_equals: "nginx"
+    debrief:
+      cause: "The Ingress does not select the intended nginx controller class, so a controller for that class will not handle it."
+      fix: "Set spec.ingressClassName to nginx and ensure an nginx Ingress controller is installed for real routing."
     points: 25
     hint_penalty: 5
 

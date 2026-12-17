@@ -8,6 +8,43 @@ chapter_summary:
   - DNS resolution proves name discovery, while endpoints prove backend selection.
   - When a Service name resolves but traffic fails, check selectors, Pods, and readiness.
 
+recall:
+  takeaways:
+    - "Cross-namespace DNS lookups need the namespace: service.namespace or the full service.namespace.svc.cluster.local name."
+    - "DNS resolution proves the Service name exists; endpoints prove the Service selects ready Pods."
+    - "If a name resolves but traffic fails, check selectors, Pod readiness, and target ports."
+  commands:
+    - "kubectl get endpoints api-svc"
+    - "kubectl exec app-pod -- nslookup database.backend.svc.cluster.local"
+  traps:
+    - "An unqualified Service name only searches the caller's namespace."
+    - "Empty endpoints usually mean a selector/label mismatch, not a DNS failure."
+  questions:
+    - id: ch17-cross-namespace-dns
+      type: multiple_choice
+      question: "A Pod in namespace default cannot resolve Service database in namespace backend. Which name should work?"
+      options:
+        - "database"
+        - "database.backend"
+        - "backend.database"
+        - "database.default.svc.cluster.local"
+      correct: 1
+      explanation: "The namespace-qualified form is service.namespace, or service.namespace.svc.cluster.local for the full name."
+    - id: ch17-lookup-full-name
+      type: command_challenge
+      question: "Write a command to test DNS for database in namespace backend from Pod app-pod."
+      expected_contains: "kubectl exec app-pod -- nslookup database.backend.svc.cluster.local"
+      alternatives:
+        - "kubectl exec app-pod -- nslookup database.backend.svc.cluster.local"
+        - "kubectl exec app-pod -- nslookup database.backend"
+      explanation: "Executing nslookup inside the Pod tests the cluster DNS name from the same network viewpoint as the application."
+    - id: ch17-dns-suffix
+      type: fill_yaml
+      question: "Complete the cluster DNS name for Service database in namespace backend."
+      yaml_template: "database.____"
+      expected: "backend.svc.cluster.local"
+      explanation: "The full form is <service>.<namespace>.svc.cluster.local."
+
 concepts:
   - title: "How Kubernetes DNS Works"
     content: |
@@ -341,6 +378,9 @@ scenarios:
       type: "history_output"
       command_prefix: "kubectl exec app-pod -- nslookup database.backend.svc.cluster.local"
       expected_contains: "database.backend.svc.cluster.local"
+    debrief:
+      cause: "Service database is in namespace backend while the caller is in default; the unqualified name only searches the caller's namespace."
+      fix: "Use database.backend or database.backend.svc.cluster.local for the cross-namespace lookup."
     points: 25
     hint_penalty: 5
 
@@ -400,6 +440,9 @@ scenarios:
       type: "command_output"
       command: "kubectl get endpoints api-svc -o jsonpath='{.subsets[0].addresses[0].ip}'"
       expected_nonempty: true
+    debrief:
+      cause: "The Service selector uses app: api, but the Pods are labeled application: api, so no Pods are selected as endpoints."
+      fix: "Replace the selector with the matching label application: api and verify the endpoints are populated."
     points: 25
     hint_penalty: 5
 

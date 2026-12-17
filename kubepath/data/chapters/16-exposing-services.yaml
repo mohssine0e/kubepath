@@ -8,6 +8,48 @@ chapter_summary:
   - A pending external IP can be an environment capability issue rather than a broken Pod.
   - Choose an exposure method that matches the cluster and verify its backend endpoints.
 
+recall:
+  takeaways:
+    - "NodePort exposes a Service on every node IP at a port in the 30000-32767 range."
+    - "LoadBalancer builds on NodePort and needs cloud-provider or load-balancer support for an external IP."
+    - "A pending EXTERNAL-IP can be an environment limitation, not a broken Pod."
+    - "Verify Service endpoints before blaming external connectivity."
+  commands:
+    - "kubectl get svc nodeport-demo -o wide"
+    - "kubectl get endpoints web-np"
+  traps:
+    - "A NodePort Service with no endpoints cannot route traffic even though the port is open."
+    - "EXTERNAL-IP <pending> on a local cluster usually means no LoadBalancer implementation is installed."
+  questions:
+    - id: ch16-nodeport-external-ip
+      type: multiple_choice
+      question: "A NodePort Service shows EXTERNAL-IP <none>. What does that mean?"
+      options:
+        - "The Service is broken and must be deleted."
+        - "NodePort does not allocate an external IP; reach it through a node IP and the node port."
+        - "The Pods need a LoadBalancer Service first."
+        - "The Service has no selector."
+      correct: 1
+      explanation: "NodePort exposes the Service on each node's IP at a static port; EXTERNAL-IP is not used for that type."
+    - id: ch16-lb-pending
+      type: multiple_choice
+      question: "A LoadBalancer Service stays <pending> forever on a local Kubernetes cluster. What should you check first?"
+      options:
+        - "Whether a LoadBalancer implementation such as a cloud provider or MetalLB is available."
+        - "Whether the Deployment has more than one replica."
+        - "Whether the Pod image uses the latest tag."
+        - "Whether the Namespace is named default."
+      correct: 0
+      explanation: "LoadBalancer allocation requires an environment that implements external load balancers; a local cluster often needs minikube tunnel, MetalLB, or a NodePort switch."
+    - id: ch16-check-endpoints
+      type: command_challenge
+      question: "Write a kubectl command to inspect the endpoints behind Service web-np."
+      expected_contains: "kubectl get endpoints web-np"
+      alternatives:
+        - "kubectl get endpoints web-np"
+        - "kubectl get ep web-np"
+      explanation: "kubectl get endpoints web-np shows whether the Service selector matches ready Pods."
+
 concepts:
   - title: "NodePort Services"
     content: |
@@ -330,6 +372,9 @@ scenarios:
       type: "command_output"
       command: "kubectl get endpoints web-np -o jsonpath='{.subsets[0].addresses[0].ip}'"
       expected_nonempty: true
+    debrief:
+      cause: "The Service selector does not match the Pod labels, so the Service has no endpoints and the NodePort cannot reach a backend."
+      fix: "Patch the Service selector to match the Pod labels, then confirm the endpoints list is populated."
     points: 25
     hint_penalty: 5
 

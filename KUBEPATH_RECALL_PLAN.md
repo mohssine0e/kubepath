@@ -1,6 +1,6 @@
 # Kubepath Recall plan
 
-Status: first usable slice implemented in source. Chapter 20 has an authored card; other chapters use existing summaries and quiz questions until reviewed. Verification: all 38 chapters load, the installed Recall command opens Chapter 20, an isolated interactive run saved three answers, and 125 focused tests passed. Learner progress was not used for these checks.
+Status: first usable slice implemented in source. Chapters 16–20 have authored recall sections; other chapters use existing summaries and quiz questions until reviewed. Verification: all 38 chapters load, the installed Recall command opens Chapter 20, an isolated interactive run saved three answers, and 125 focused tests passed. Learner progress was not used for these checks.
 
 ## Why this feature exists
 

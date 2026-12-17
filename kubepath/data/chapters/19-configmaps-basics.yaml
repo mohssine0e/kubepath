@@ -8,6 +8,42 @@ chapter_summary:
   - ConfigMap data values are strings; create them from literals, files, or manifests.
   - Plan how a workload consumes configuration before changing a running application.
 
+recall:
+  takeaways:
+    - "Use ConfigMaps for non-sensitive configuration and Secrets for credentials."
+    - 'ConfigMap data values must be strings; quote numeric values such as "8080".'
+    - "A workload must reference the exact ConfigMap name and key it expects."
+  commands:
+    - "kubectl create configmap db-config --from-literal=DB_HOST=localhost"
+    - "kubectl get configmap db-config -o yaml"
+  traps:
+    - "A singular/plural mismatch in a ConfigMap name causes NotFound before the Pod starts."
+    - "Unquoted YAML numbers in ConfigMap data are rejected or behave as the wrong type."
+  questions:
+    - id: ch19-configmap-vs-secret
+      type: multiple_choice
+      question: "Which value belongs in a ConfigMap rather than a Secret?"
+      options:
+        - "A database password."
+        - "An API token."
+        - "A non-sensitive LOG_LEVEL setting."
+        - "A TLS private key."
+      correct: 2
+      explanation: "ConfigMaps hold non-sensitive configuration; credentials and private keys belong in Secrets."
+    - id: ch19-create-configmap
+      type: command_challenge
+      question: "Write a command to create ConfigMap db-config with literal DB_HOST=localhost."
+      expected_contains: "kubectl create configmap db-config --from-literal=DB_HOST=localhost"
+      alternatives:
+        - "kubectl create configmap db-config --from-literal=DB_HOST=localhost"
+      explanation: "kubectl create configmap NAME --from-literal=KEY=VALUE creates or configures the ConfigMap from literal data."
+    - id: ch19-quote-number
+      type: fill_yaml
+      question: "Make the ConfigMap value a valid string for port 8080."
+      yaml_template: "data:\n  PORT: ____"
+      expected: "\"8080\""
+      explanation: "ConfigMap data values are strings; quote numeric values in YAML."
+
 concepts:
   - title: "Why ConfigMaps?"
     content: |
