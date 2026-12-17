@@ -8,6 +8,42 @@ chapter_summary:
   - Dockerfile instructions create reusable layers; choose image versions deliberately.
   - ImagePullBackOff calls for checking the image reference, registry access, and Pod events.
 
+recall:
+  takeaways:
+    - "An image name and tag identify what a container runtime attempts to pull."
+    - "Dockerfile instructions create reusable layers; choose image versions deliberately."
+    - "ImagePullBackOff calls for checking the image reference, registry access, and Pod events."
+  commands:
+    - "docker images"
+    - "docker pull nginx:alpine"
+    - "docker inspect nginx:alpine"
+  traps:
+    - "A misspelled image name fails before the container starts; inspect Pod events for the pull error."
+    - "Relying on latest makes deployments change without warning; pin a deliberate tag."
+  questions:
+    - id: ch05-imagepullbackoff
+      type: multiple_choice
+      question: "A Pod reports ImagePullBackOff. What should you check first?"
+      options:
+        - "The image reference, registry access, and Pod events."
+        - "Only the Pod's restart policy."
+        - "Whether the Service has endpoints."
+        - "The ConfigMap data keys."
+      correct: 0
+      explanation: "ImagePullBackOff means the container runtime could not obtain the image; verify the name, tag, registry access, and events."
+    - id: ch05-pull-image
+      type: command_challenge
+      question: "Write a command to pull the nginx:alpine image locally."
+      expected_contains: "docker pull nginx:alpine"
+      alternatives:
+        - "docker pull nginx:alpine"
+      explanation: "docker pull fetches the named image and tag from its registry."
+    - id: ch05-tag-choice
+      type: true_false
+      question: "Pinning a specific image tag is safer than always using latest for reproducible deployments."
+      correct: true
+      explanation: "Specific tags make the deployed version predictable; latest can move unexpectedly."
+
 concepts:
   - title: "What is a Container Image?"
     content: |

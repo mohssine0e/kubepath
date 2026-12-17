@@ -8,6 +8,42 @@ chapter_summary:
   - Declare the desired state, then let controllers reconcile actual state toward it.
   - A node is a machine in the cluster; Pods are the units scheduled onto nodes.
 
+recall:
+  takeaways:
+    - "Containers package an app with its dependencies; Kubernetes schedules and manages running copies."
+    - "Declare desired state and let controllers reconcile actual state toward it."
+    - "A node is a machine in the cluster; Pods are the units scheduled onto nodes."
+  commands:
+    - "kubectl version --client"
+    - "kubectl cluster-info"
+    - "kubectl get nodes"
+  traps:
+    - "Kubernetes is declarative: you state the desired end state, not the step-by-step commands to reach it."
+    - "Pods, not individual containers, are the schedulable units."
+  questions:
+    - id: ch01-declarative
+      type: multiple_choice
+      question: "What does declarative mean in Kubernetes?"
+      options:
+        - "You script each container start and stop step."
+        - "You describe the desired end state and Kubernetes works to achieve it."
+        - "You manually assign every Pod to a node."
+        - "You declare variables before creating a cluster."
+      correct: 1
+      explanation: "Controllers continuously compare desired state with actual state and take action to reconcile them."
+    - id: ch01-get-nodes
+      type: command_challenge
+      question: "Write a command to list the cluster nodes."
+      expected_contains: "kubectl get nodes"
+      alternatives:
+        - "kubectl get nodes"
+      explanation: "kubectl get nodes shows the machines available in the cluster."
+    - id: ch01-pod-unit
+      type: true_false
+      question: "Pods are the units that Kubernetes schedules onto nodes."
+      correct: true
+      explanation: "A Pod is the smallest deployable unit and is scheduled as a unit onto a node."
+
 concepts:
   - title: "The Container Problem"
     content: |

@@ -8,6 +8,46 @@ chapter_summary:
   - Controllers watch the API and reconcile workloads; kubelet runs and reports Pods on each node.
   - Separate API reachability problems from workloads that are already running.
 
+recall:
+  takeaways:
+    - "The API server handles requests and etcd stores cluster state."
+    - "The scheduler assigns unscheduled Pods; controllers reconcile workloads; kubelet runs and reports Pods on each node."
+    - "Separate API reachability problems from workloads that are already running."
+  commands:
+    - "kubectl get nodes -o wide"
+    - "kubectl describe node <node-name>"
+  traps:
+    - "A running Pod and a reachable API server are different checks: kubectl cluster-info tests the API, not workloads."
+    - "etcd is the state store; the API server is the entry point clients talk to."
+  questions:
+    - id: ch02-etcd
+      type: multiple_choice
+      question: "Which control-plane component stores the cluster state?"
+      options:
+        - "kubelet"
+        - "etcd"
+        - "kube-proxy"
+        - "scheduler"
+      correct: 1
+      explanation: "etcd is the key-value store holding the cluster's state."
+    - id: ch02-scheduler
+      type: multiple_choice
+      question: "Which component assigns unscheduled Pods to nodes?"
+      options:
+        - "The scheduler"
+        - "The API server"
+        - "kubelet"
+        - "The controller manager"
+      correct: 0
+      explanation: "The scheduler selects a node for Pods that do not yet have one."
+    - id: ch02-node-view
+      type: command_challenge
+      question: "Write a command to list nodes with additional details such as internal IP and OS."
+      expected_contains: "kubectl get nodes -o wide"
+      alternatives:
+        - "kubectl get nodes -o wide"
+      explanation: "kubectl get nodes -o wide shows addresses, OS image, and runtime details."
+
 concepts:
   - title: "The Two-Part Structure"
     content: |

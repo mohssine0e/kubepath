@@ -8,6 +8,44 @@ chapter_summary:
   - Check the current context and namespace before diagnosing a missing resource.
   - Use -n for one namespace and -A to inspect resources across namespaces.
 
+recall:
+  takeaways:
+    - "Use kubectl get for a quick view and kubectl describe for conditions and events."
+    - "Check the current context and namespace before diagnosing a missing resource."
+    - "Use -n for one namespace and -A to inspect resources across namespaces."
+  commands:
+    - "kubectl get namespaces"
+    - "kubectl get pods -n kube-system"
+    - "kubectl get all"
+  traps:
+    - "A missing resource may simply be in another namespace; check kubectl config view --minify or current context."
+    - "kubectl get shows status columns; kubectl describe adds conditions and events."
+  questions:
+    - id: ch03-describe-vs-get
+      type: multiple_choice
+      question: "Which command is best for reading a Pod's conditions and recent events?"
+      options:
+        - "kubectl get pod NAME"
+        - "kubectl describe pod NAME"
+        - "kubectl delete pod NAME"
+        - "kubectl run NAME --image=nginx"
+      correct: 1
+      explanation: "kubectl describe includes detailed status, conditions, and event messages."
+    - id: ch03-all-namespaces
+      type: command_challenge
+      question: "Write a command to list Pods in every namespace."
+      expected_contains: "kubectl get pods -A"
+      alternatives:
+        - "kubectl get pods -A"
+        - "kubectl get pods --all-namespaces"
+      explanation: "-A (or --all-namespaces) lists resources across all namespaces."
+    - id: ch03-namespace-flag
+      type: fill_yaml
+      question: "Complete the command to inspect Pods only in namespace kube-system."
+      yaml_template: "kubectl get pods ____"
+      expected: "-n kube-system"
+      explanation: "-n selects a single namespace for the command."
+
 concepts:
   - title: "The kubectl Pattern"
     content: |

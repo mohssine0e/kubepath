@@ -8,6 +8,42 @@ chapter_summary:
   - Pod phase alone may hide a failing container; inspect readiness, events, and logs.
   - A bare Pod does not provide the replica management of a Deployment.
 
+recall:
+  takeaways:
+    - "A Pod can contain several containers sharing one network namespace and optionally volumes."
+    - "Pod phase alone may hide a failing container; inspect readiness, events, and logs."
+    - "A bare Pod does not provide the replica management of a Deployment."
+  commands:
+    - "kubectl run my-nginx --image=nginx"
+    - "kubectl get pods"
+    - "kubectl delete pod my-nginx"
+  traps:
+    - "A Pod can show Running while a container is not Ready."
+    - "Bare Pods are not resurrected by a controller when deleted or when their node fails."
+  questions:
+    - id: ch04-shared-network
+      type: multiple_choice
+      question: "What do containers in the same Pod share?"
+      options:
+        - "A network namespace and, when configured, volumes."
+        - "The same container filesystem by default."
+        - "A dedicated node each."
+        - "No resources at all."
+      correct: 0
+      explanation: "Containers in a Pod share the Pod network namespace and can mount shared volumes."
+    - id: ch04-run-pod
+      type: command_challenge
+      question: "Write a command to create a Pod named my-nginx from the nginx image."
+      expected_contains: "kubectl run my-nginx --image=nginx"
+      alternatives:
+        - "kubectl run my-nginx --image=nginx"
+      explanation: "kubectl run creates a Pod with the specified name and image."
+    - id: ch04-bare-pod
+      type: true_false
+      question: "A bare Pod automatically replaces itself if it is deleted."
+      correct: false
+      explanation: "Bare Pods have no controller; Deployments or other controllers provide replica management."
+
 concepts:
   - title: "What is a Pod?"
     content: |
