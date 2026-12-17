@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.12 — 2026-12-17
+
+- Detect saved quiz attempts created from older course questions and start a fresh attempt instead of restoring stale questions and hints.
+
 ## 0.2.11 — 2026-12-17
 
 - Add command-format guidance to command quiz hints (placeholders, flags, jsonpath/base64 patterns) without revealing the full answer.
