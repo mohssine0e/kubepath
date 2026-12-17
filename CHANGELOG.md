@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.7 — 2026-12-17
+
+- Validate quiz and recall answer formats before grading; malformed input no longer enters the error bank or changes recall scheduling.
+- Clear the screen between recall questions and results; empty Enter redraws the current question cleanly.
+- Streamline scenarios: single task render, compact legend, full-task `clear`/`task`, tail-preserving output, and stale-resource cleanup on fresh starts.
+- Always restart uncompleted scenarios fresh instead of restoring partial hints or command history.
+- Pause after chapter recaps and section transitions; improve main menu labels, next-chapter start, and completed-chapter actions in Browse.
+- Author recall cards for Chapters 16–19 and debriefs for Chapters 16–18 scenarios.
+- Normalize emoji-heavy output and remove dead renderer helpers.
+
 ## 0.2.6 — 2026-12-14
 
 - Enhance practice command handling with YAML editing and validation.
