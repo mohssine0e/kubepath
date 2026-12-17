@@ -12,6 +12,7 @@ from typing import List
 import yaml
 
 from kubepath.k8s.validator import ValidationResult
+from kubepath.k8s.namespace import get_default_namespace
 
 
 @dataclass
@@ -72,7 +73,7 @@ def parse_manifest_resources(manifest_yaml: str) -> List[DeployedResource]:
 
 def deploy_manifest(
     manifest_yaml: str,
-    namespace: str = "default",
+    namespace: str | None = None,
     timeout: int = 30,
     resume_existing: bool = False,
     migrate_existing_pods: bool = False,
@@ -87,6 +88,7 @@ def deploy_manifest(
     Returns:
         DeploymentResult with success status and deployed resources.
     """
+    namespace = namespace or get_default_namespace()
     # Parse resources first to track what we're deploying
     resources = parse_manifest_resources(manifest_yaml)
 

@@ -108,6 +108,7 @@ from kubepath.utils import (
     check_and_update,
     should_check_for_updates,
 )
+from kubepath.k8s.namespace import kubepath_namespace_session
 from kubepath.k8s import (
     detect_os,
     check_kubectl_installed,
@@ -1712,6 +1713,12 @@ def interactive_quiz(
 
 
 def run_chapter(chapter_num: int, start_section: str | None = None):
+    """Run a chapter inside the isolated Kubepath namespace session."""
+    with kubepath_namespace_session():
+        return _run_chapter(chapter_num, start_section)
+
+
+def _run_chapter(chapter_num: int, start_section: str | None = None):
     """Run full chapter flow: concepts → practice → scenarios → quiz.
 
     Args:
@@ -2437,6 +2444,11 @@ def main(
     if ctx.invoked_subcommand is not None:
         return  # Subcommand specified, let it run
 
+    with kubepath_namespace_session():
+        _run_interactive_session()
+
+
+def _run_interactive_session():
     # Auto-update check (silent, non-blocking)
     if should_check_for_updates():
         _perform_silent_update()
@@ -2620,6 +2632,12 @@ def concept(
 
 
 def _run_standalone_challenge(chapter: int, scenario_id: str) -> bool:
+    """Run one isolated scenario inside the Kubepath namespace session."""
+    with kubepath_namespace_session():
+        return _run_standalone_challenge_body(chapter, scenario_id)
+
+
+def _run_standalone_challenge_body(chapter: int, scenario_id: str) -> bool:
     """Run one isolated scenario and report whether the learner solved it."""
     console = get_console()
     try:

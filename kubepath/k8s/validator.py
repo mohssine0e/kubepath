@@ -3,6 +3,7 @@
 import subprocess
 import shlex
 from dataclasses import dataclass
+from kubepath.k8s.namespace import get_default_namespace
 
 
 @dataclass
@@ -197,7 +198,7 @@ def validate_output(output: str, expected_contains: str | None = None) -> bool:
 
 def validate_resource_exists(
     resource: str,
-    namespace: str = "default",
+    namespace: str | None = None,
     timeout: int = 30,
 ) -> ValidationResult:
     """Check if a Kubernetes resource exists.
@@ -210,6 +211,7 @@ def validate_resource_exists(
     Returns:
         ValidationResult with success status.
     """
+    namespace = namespace or get_default_namespace()
     command = f"kubectl get {resource} -n {namespace} --no-headers"
     try:
         result = subprocess.run(
@@ -247,8 +249,9 @@ def validate_resource_exists(
         )
 
 
-def validate_resource_absent(resource: str, namespace: str = "default", timeout: int = 30) -> ValidationResult:
+def validate_resource_absent(resource: str, namespace: str | None = None, timeout: int = 30) -> ValidationResult:
     """Confirm a resource is gone while distinguishing NotFound from API errors."""
+    namespace = namespace or get_default_namespace()
     try:
         result = subprocess.run(
             ["kubectl", "get", resource, "-n", namespace],
@@ -266,7 +269,7 @@ def validate_resource_absent(resource: str, namespace: str = "default", timeout:
 def validate_resource_state(
     resource: str,
     state: str,
-    namespace: str = "default",
+    namespace: str | None = None,
     timeout: int = 30,
 ) -> ValidationResult:
     """Check if a Kubernetes resource is in a specific state.
@@ -280,6 +283,7 @@ def validate_resource_state(
     Returns:
         ValidationResult with success status.
     """
+    namespace = namespace or get_default_namespace()
     # First check if resource exists
     exists_result = validate_resource_exists(resource, namespace, timeout)
     if not exists_result.success:
@@ -380,7 +384,7 @@ def validate_resource_state(
 def validate_resource_state_stable(
     resource: str,
     state: str,
-    namespace: str = "default",
+    namespace: str | None = None,
     duration: int = 10,
     timeout: int = 60,
 ) -> ValidationResult:
@@ -449,7 +453,9 @@ def validate_from_spec(validation_spec: dict) -> ValidationResult:
     """
     validation_type = validation_spec.get("type", "command_output")
     timeout = validation_spec.get("timeout", 30)
-    namespace = validation_spec.get("namespace", "default")
+    namespace = validation_spec.get("namespace") or get_default_namespace()
+    if namespace == "default":
+        namespace = get_default_namespace()
 
     if validation_type == "all_of":
         checks = validation_spec.get("checks", [])

@@ -18,6 +18,7 @@ from kubepath.k8s.deployer import (
     deploy_manifest,
     parse_manifest_resources,
 )
+from kubepath.k8s.namespace import get_default_namespace
 from kubepath.k8s.validator import (
     ValidationResult,
     execute_command,
@@ -139,16 +140,14 @@ class ScenarioEngine:
         last-applied annotation are removed. Unknown pre-existing resources are
         left alone so the deployer can refuse them safely.
         """
-        manifest = scenario.get("manifest", "")
+        scenario_namespace = scenario.get("namespace") or get_default_namespace()
+        manifest = self._apply_work_namespace(scenario.get("manifest", ""), scenario_namespace)
         if not has_yaml_content(manifest):
             return
-        scenario_namespace = scenario.get("namespace", "default")
         for resource in parse_manifest_resources(manifest):
             if resource.kind == "Namespace":
                 continue
             namespace = resource.namespace
-            if namespace == "default" and scenario_namespace != "default":
-                namespace = scenario_namespace
             try:
                 lookup = subprocess.run(
                     ["kubectl", "get", resource.kind, resource.name, "-n", namespace, "-o", "json"],
@@ -167,6 +166,38 @@ class ScenarioEngine:
                 )
             except (subprocess.TimeoutExpired, FileNotFoundError, OSError, ValueError, json.JSONDecodeError):
                 continue
+
+    @staticmethod
+    def _apply_work_namespace(manifest: str, namespace: str) -> str:
+        """Place default-namespace scenario resources into the lab namespace."""
+        if namespace == "default" or not manifest.strip():
+            return manifest
+        try:
+            documents = list(yaml.safe_load_all(manifest))
+
+            def visit(node: Any) -> None:
+                if isinstance(node, dict):
+                    for key, value in node.items():
+                        if key == "namespace" and (value in (None, "", "default")):
+                            node[key] = namespace
+                        else:
+                            visit(value)
+                elif isinstance(node, list):
+                    for value in node:
+                        visit(value)
+
+            for document in documents:
+                if not isinstance(document, dict):
+                    continue
+                if document.get("kind") == "Namespace":
+                    continue
+                meta = document.setdefault("metadata", {})
+                if isinstance(meta, dict) and meta.get("namespace") in (None, "", "default"):
+                    meta["namespace"] = namespace
+                visit(document)
+            return yaml.safe_dump_all([doc for doc in documents if doc is not None], sort_keys=False)
+        except yaml.YAMLError:
+            return manifest
 
     @staticmethod
     def _ensure_pull_policy(manifest: str) -> str:
@@ -276,8 +307,11 @@ class ScenarioEngine:
 
         # A learner-created resource must not overwrite or later remove an
         # unrelated resource already present in the selected namespace.
+        work_namespace = scenario.get("namespace") or get_default_namespace()
         for resource in scenario.get("cleanup_resources", []):
-            namespace = resource.get("namespace", scenario.get("namespace", "default"))
+            namespace = resource.get("namespace") or work_namespace
+            if namespace == "default":
+                namespace = work_namespace
             target = f"{resource['kind'].lower()}/{resource['name']}"
             if validate_resource_exists(target, namespace=namespace).success:
                 self.current_context.state = ScenarioState.FAILED
@@ -292,12 +326,13 @@ class ScenarioEngine:
                     DeployedResource(
                         kind=resource["kind"],
                         name=resource["name"],
-                        namespace=resource.get("namespace", scenario.get("namespace", "default")),
+                        namespace=(work_namespace if (resource.get("namespace") in (None, "", "default")) else resource.get("namespace")),
                     )
                 ])
 
         # Check if there's a manifest to deploy (actual YAML content, not just comments)
-        manifest = scenario.get("manifest", "")
+        work_namespace = scenario.get("namespace") or get_default_namespace()
+        manifest = self._apply_work_namespace(scenario.get("manifest", ""), work_namespace)
         if not has_yaml_content(manifest):
             # No manifest or only comments - just activate for investigation scenarios
             track_learner_resources()
@@ -325,7 +360,7 @@ class ScenarioEngine:
 
         deploy_result = deploy_manifest(
             manifest_yaml=manifest,
-            namespace=scenario.get("namespace", "default"),
+            namespace=work_namespace,
             resume_existing=resume_existing,
             migrate_existing_pods=scenario.get("migrate_existing_pods", False),
         )
@@ -400,7 +435,26 @@ class ScenarioEngine:
                     name = f"library/{name}"
                 return f"docker.io/{name}:{tag}"
 
+            node_aliases = {
+                "postgres:13": ["postgres:17", "postgres:16-alpine"],
+                "nginx:1.21": ["nginx:latest", "nginx:alpine"],
+                "nginx:1.27-alpine": ["nginx:alpine", "nginx:latest"],
+                "nginx:latest": ["nginx:alpine"],
+                "nginx": ["nginx:alpine"],
+            }
             for image in sorted(images):
+                if node_ref(image) in node_images:
+                    continue
+                for source in node_aliases.get(image.lower(), []):
+                    if node_ref(source) in node_images:
+                        tagged = subprocess.run(
+                            ["docker", "exec", node_name, "ctr", "-n", "k8s.io", "images", "tag",
+                             node_ref(source), node_ref(image)],
+                            capture_output=True, text=True, timeout=15,
+                        )
+                        if tagged.returncode == 0:
+                            node_images.add(node_ref(image))
+                            break
                 if node_ref(image) in node_images:
                     continue
                 cached = subprocess.run(
@@ -408,21 +462,21 @@ class ScenarioEngine:
                     text=True, timeout=15,
                 )
                 if cached.returncode != 0:
-                    pulled = subprocess.run(
-                        ["docker", "pull", image], capture_output=True,
-                        text=True, timeout=180,
+                    aliases = ["nginx:alpine", "nginx:1.27-alpine"] if image.lower().startswith("nginx") else (
+                        ["postgres:17", "postgres:16-alpine"] if image.lower().startswith("postgres") else []
                     )
-                    if pulled.returncode != 0:
-                        aliases = ["nginx:alpine", "nginx:1.27-alpine"] if image.lower().startswith("nginx") else (
-                            ["postgres:17", "postgres:16-alpine"] if image.lower().startswith("postgres") else []
+                    aliased = False
+                    for alias in aliases:
+                        if subprocess.run(["docker", "image", "inspect", alias], capture_output=True, text=True).returncode == 0:
+                            if subprocess.run(["docker", "tag", alias, image], capture_output=True, text=True).returncode == 0:
+                                aliased = True
+                                break
+                    if not aliased:
+                        pulled = subprocess.run(
+                            ["docker", "pull", image], capture_output=True,
+                            text=True, timeout=180,
                         )
-                        aliased = False
-                        for alias in aliases:
-                            if subprocess.run(["docker", "image", "inspect", alias], capture_output=True, text=True).returncode == 0:
-                                if subprocess.run(["docker", "tag", alias, image], capture_output=True, text=True).returncode == 0:
-                                    aliased = True
-                                    break
-                        if not aliased:
+                        if pulled.returncode != 0:
                             return ValidationResult(False, f"Could not download {image} for kind: {pulled.stderr.strip()}")
                 loaded = subprocess.run(
                     ["kind", "load", "docker-image", image, "--name", cluster],
@@ -465,7 +519,9 @@ class ScenarioEngine:
     def _start_helm_fixture(self, setup: Dict[str, Any], fresh: bool = False) -> ValidationResult:
         """Create a local-chart release with known revision history."""
         release = setup["release"]
-        namespace = setup.get("namespace", "default")
+        namespace = setup.get("namespace") or get_default_namespace()
+        if namespace == "default":
+            namespace = get_default_namespace()
         images = setup["images"]
         chart = Path(__file__).resolve().parents[1] / "data" / "fixtures" / "helm-nginx"
         if not chart.is_dir() or not images:
