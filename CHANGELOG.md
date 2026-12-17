@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.13 — 2026-12-17
+
+- Start the next chapter when pressing Enter after chapter completion instead of returning to the menu and dropping the active session.
+- Keep the next chapter available as the menu's continue option when returning to the menu or quitting from the completion screen.
+
 ## 0.2.12 — 2026-12-17
 
 - Detect saved quiz attempts created from older course questions and start a fresh attempt instead of restoring stale questions and hints.
