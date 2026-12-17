@@ -168,11 +168,70 @@ class ScenarioEngine:
             except (subprocess.TimeoutExpired, FileNotFoundError, OSError, ValueError, json.JSONDecodeError):
                 continue
 
+    @staticmethod
+    def _ensure_pull_policy(manifest: str) -> str:
+        """Prefer locally loaded images on kind while preserving broken-image labs."""
+        if not manifest.strip():
+            return manifest
+        try:
+            documents = list(yaml.safe_load_all(manifest))
+
+            def visit(node: Any) -> None:
+                if isinstance(node, dict):
+                    if ("image" in node and isinstance(node["image"], str)
+                            and "name" in node and "imagePullPolicy" not in node):
+                        node["imagePullPolicy"] = "IfNotPresent"
+                    for value in node.values():
+                        visit(value)
+                elif isinstance(node, list):
+                    for value in node:
+                        visit(value)
+
+            for document in documents:
+                visit(document)
+            if all(document is None for document in documents):
+                return manifest
+            return yaml.safe_dump_all([doc for doc in documents if doc is not None], sort_keys=False)
+        except yaml.YAMLError:
+            return manifest
+
+    @staticmethod
+    def _is_intentionally_broken_image(image: str) -> bool:
+        lowered = image.lower()
+        return (
+            "ngnix" in lowered
+            or "not-a-real-tag" in lowered
+            or lowered.startswith("my-private-registry.com/")
+        )
+
+    @staticmethod
+    def _collect_images(manifest: str) -> set[str]:
+        images: set[str] = set()
+
+        def visit(node: Any) -> None:
+            if isinstance(node, dict):
+                image = node.get("image")
+                if isinstance(image, str) and image.strip() and "name" in node:
+                    images.add(image.strip())
+                for value in node.values():
+                    visit(value)
+            elif isinstance(node, list):
+                for value in node:
+                    visit(value)
+
+        try:
+            for document in yaml.safe_load_all(manifest):
+                visit(document)
+        except yaml.YAMLError:
+            pass
+        return images
+
     def start_scenario(
         self,
         scenario: Dict[str, Any],
         resume_existing: bool = False,
         fresh: bool = False,
+        preload_images: bool = False,
     ) -> ValidationResult:
         """Start a new scenario.
 
@@ -257,11 +316,12 @@ class ScenarioEngine:
         if fresh:
             self._cleanup_stale_manifest_resources(scenario)
 
-        if scenario.get("preload_kind_images"):
+        if preload_images or scenario.get("preload_kind_images"):
             image_result = self._preload_kind_images(manifest)
             if not image_result.success:
                 self.current_context.state = ScenarioState.FAILED
                 return image_result
+            manifest = self._ensure_pull_policy(manifest)
 
         deploy_result = deploy_manifest(
             manifest_yaml=manifest,
@@ -308,17 +368,41 @@ class ScenarioEngine:
             if context.returncode != 0 or not context.stdout.strip().startswith("kind-"):
                 return ValidationResult(True, "Image preparation not needed")
             cluster = context.stdout.strip()[len("kind-"):]
-            images = set()
-            for document in yaml.safe_load_all(manifest):
-                if not isinstance(document, dict):
-                    continue
-                spec = document.get("spec", {})
-                if document.get("kind") in {"Deployment", "StatefulSet", "DaemonSet", "Job"}:
-                    spec = spec.get("template", {}).get("spec", {})
-                for container in spec.get("containers", []):
-                    if container.get("image"):
-                        images.add(container["image"])
+            images = self._collect_images(manifest)
+            for image in list(images):
+                if self._is_intentionally_broken_image(image):
+                    images.discard(image)
+                    if image.lower().startswith("ngnix"):
+                        images.add("nginx:1.21" if "1.21" in image else "nginx")
+            if any("not-a-real-tag" in value.lower() for value in self._collect_images(manifest)):
+                images.add("nginx")
+            node_name = f"{cluster}-control-plane"
+            node_images: set[str] = set()
+            try:
+                listed = subprocess.run(
+                    ["docker", "exec", node_name, "ctr", "-n", "k8s.io", "images", "ls", "-q"],
+                    capture_output=True, text=True, timeout=15,
+                )
+                if listed.returncode == 0:
+                    node_images = {line.strip() for line in listed.stdout.splitlines() if line.strip()}
+            except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
+                node_images = set()
+
+            def node_ref(image: str) -> str:
+                if image.startswith("docker.io/"):
+                    return image
+                name = image
+                tag = "latest"
+                last = name.rsplit("/", 1)[-1]
+                if ":" in last:
+                    name, tag = name.rsplit(":", 1)
+                if "/" not in name:
+                    name = f"library/{name}"
+                return f"docker.io/{name}:{tag}"
+
             for image in sorted(images):
+                if node_ref(image) in node_images:
+                    continue
                 cached = subprocess.run(
                     ["docker", "image", "inspect", image], capture_output=True,
                     text=True, timeout=15,
@@ -329,16 +413,22 @@ class ScenarioEngine:
                         text=True, timeout=180,
                     )
                     if pulled.returncode != 0:
-                        return ValidationResult(False, f"Could not download {image} for kind: {pulled.stderr.strip()}")
+                        aliases = ["nginx:alpine", "nginx:1.27-alpine"] if image.lower().startswith("nginx") else (
+                            ["postgres:17", "postgres:16-alpine"] if image.lower().startswith("postgres") else []
+                        )
+                        aliased = False
+                        for alias in aliases:
+                            if subprocess.run(["docker", "image", "inspect", alias], capture_output=True, text=True).returncode == 0:
+                                if subprocess.run(["docker", "tag", alias, image], capture_output=True, text=True).returncode == 0:
+                                    aliased = True
+                                    break
+                        if not aliased:
+                            return ValidationResult(False, f"Could not download {image} for kind: {pulled.stderr.strip()}")
                 loaded = subprocess.run(
                     ["kind", "load", "docker-image", image, "--name", cluster],
                     capture_output=True, text=True, timeout=180,
                 )
                 if loaded.returncode != 0:
-                    # Docker's containerd image store can export an OCI index
-                    # that refers to platforms absent locally. Exporting the
-                    # platform we actually pulled avoids kind's all-platforms
-                    # import failing on those missing digests.
                     inspected = subprocess.run(
                         ["docker", "image", "inspect", image,
                          "--format", "{{.Os}}/{{.Architecture}}"],

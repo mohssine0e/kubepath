@@ -1216,7 +1216,7 @@ def interactive_scenarios(
                 console.print("[info]Preparing the scenario image for kind (this may take a moment)...[/info]")
             console.print("[warning]Deploying broken resources to your cluster...[/warning]")
 
-            deploy_result = engine.start_scenario(scenario, fresh=True)
+            deploy_result = engine.start_scenario(scenario, fresh=True, preload_images=True)
 
             if not deploy_result.success:
                 action = handle_start_failure(deploy_result.message)
@@ -1227,7 +1227,7 @@ def interactive_scenarios(
                 continue
         else:
             # No manifest - start without deployment
-            start_result = engine.start_scenario(scenario, fresh=True)
+            start_result = engine.start_scenario(scenario, fresh=True, preload_images=True)
             if not start_result.success:
                 action = handle_start_failure(start_result.message)
                 if action == "quit":
@@ -2639,7 +2639,7 @@ def _run_standalone_challenge(chapter: int, scenario_id: str) -> bool:
     console.print("[hint]Standalone challenge · course progress and XP stay the same[/hint]")
     engine = create_scenario_engine(enable_ai=False)
     try:
-        start_result = engine.start_scenario(selected)
+        start_result = engine.start_scenario(selected, preload_images=True)
         if not start_result.success:
             console.print(f"[error]Scenario could not start: {start_result.message}[/error]")
             raise typer.Exit(code=1)

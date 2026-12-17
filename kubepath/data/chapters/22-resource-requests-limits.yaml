@@ -320,13 +320,14 @@ scenarios:
       spec:
         containers:
         - name: stress
-          image: nginx
+          image: busybox
+          command: ["sh", "-c", "x=$(yes A | head -c 20000000); sleep 3600"]
           resources:
             limits:
               memory: "10Mi"
     hints:
       - "OOMKilled means the container tried to use more memory than its limit"
-      - "The limit is only 10Mi which is too low for nginx"
+      - "The workload tries to hold about 20MB in memory while its limit is only 10Mi"
       - "Pod container resource fields are not portable to patch in place. Recreate this practice Pod with a 128Mi memory limit."
     solution_validation:
       type: "all_of"
