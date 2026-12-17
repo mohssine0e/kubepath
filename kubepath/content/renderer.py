@@ -536,7 +536,7 @@ def render_next_chapter_prompt(
     console.print()
     console.print(f"[info]Next: Chapter {next_chapter} - {escape(str(next_title))}[/info]")
     console.print()
-    console.print("  [info]\\[n][/info] Start next chapter")
+    console.print("  [info]\\[Enter/n][/info] Start next chapter")
     console.print("  [info]\\[m][/info] Return to menu")
     console.print("  [info]\\[q][/info] Quit")
 

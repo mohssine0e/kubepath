@@ -1982,7 +1982,7 @@ def _run_chapter(chapter_num: int, start_section: str | None = None):
 
                 user_input = get_user_input()
 
-                if user_input == "n":
+                if user_input in ("", "n", "c"):
                     chapter_num = next_chapter
                     chapter_data = load_chapter(chapter_num)
                     chapter_meta = chapter_data["chapter"]
@@ -1991,10 +1991,10 @@ def _run_chapter(chapter_num: int, start_section: str | None = None):
                     clear_active_session()
                     continue
                 elif user_input == "m":
-                    clear_active_session()
+                    set_active_session(next_chapter, "concepts")
                     return  # Return to menu
                 else:
-                    clear_active_session()
+                    set_active_session(next_chapter, "concepts")
                     return  # Quit
             else:
                 # All chapters complete
