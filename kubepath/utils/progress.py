@@ -462,15 +462,12 @@ def save_scenario_state(
     if chapter_key not in progress["chapters"]:
         progress["chapters"][chapter_key] = {}
 
+    # Only completed/skipped progress is saved. Unfinished scenario attempts
+    # always start fresh next time, so hints/history are never persisted.
     state = {
         "current_index": current_index,
         "completed": list(completed),
         "total_points": total_points,
-        "current_scenario": {
-            "hints_used": hints_used,
-            "ai_hints_used": ai_hints_used,
-            "command_history": command_history or [],
-        },
     }
     if scenario_ids is not None:
         state["scenario_ids"] = list(scenario_ids)
@@ -569,19 +566,19 @@ def resolve_scenario_state(state: dict[str, Any] | None, scenario_ids: list[str]
     else:
         completed = {index for index in state.get("completed", [])
                      if isinstance(index, int) and 0 <= index < len(scenario_ids)}
+    # In-progress scenario attempts are never resumed; old saves may still
+    # contain a current_scenario block and are deliberately ignored.
+    resume = None
     current_id = state.get("current_id")
     if "current_id" in state:
         if current_id in scenario_ids:
             current = scenario_ids.index(current_id)
-            resume = state.get("current_scenario")
         else:
             current = next((index for index in range(len(scenario_ids)) if index not in completed), len(scenario_ids))
-            resume = None
     else:
         current = state.get("current_index", 0)
         if not isinstance(current, int) or not 0 <= current <= len(scenario_ids):
             current = 0
-        resume = state.get("current_scenario")
     # An added item before the saved cursor is still new work. Existing skipped
     # items were part of the old catalog, so do not replay them automatically.
     previous_ids = state.get("scenario_ids")

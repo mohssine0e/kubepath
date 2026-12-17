@@ -20,4 +20,4 @@ def test_scenario_skip_requires_confirmation():
          patch("kubepath.cli.clear_screen"):
         assert interactive_scenarios(2, chapter["scenarios"], chapter["chapter"]) == "quit"
     engine.skip_scenario.assert_not_called()
-    assert load_scenario_state(2)["current_index"] == 0
+    assert load_scenario_state(2) is None
