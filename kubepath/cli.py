@@ -523,6 +523,8 @@ def show_main_menu() -> tuple[str, int | None]:
 
         while True:
             user_input = get_user_input()
+            if user_input == "":
+                break
             if user_input == "c" and (session or continue_chapter):
                 return ("continue", session["chapter"] if session else continue_chapter)
             elif user_input == "s" and chapters:
@@ -674,10 +676,10 @@ def interactive_concepts(
         # Render navigation help
         render_navigation_help(current_index + 1, total, console)
 
-        # Get user input; empty or unknown keys re-prompt without redrawing.
+        # Empty Enter redraws the screen; unknown keys re-prompt in place.
         while True:
             user_input = get_user_input()
-            if user_input in {"n", "c", "p", "q", "r", "?"}:
+            if user_input == "" or user_input in {"n", "c", "p", "q", "r", "?"}:
                 break
             if user_input:
                 console.print("[hint]Use the keys shown above.[/hint]")
@@ -891,10 +893,10 @@ def interactive_practice(
         hint = practice.get("command_hint", "")
         render_command_prompt("", console, multiline=practice.get("validation", {}).get("allow_heredoc", False))
 
-        # Get command input from user; empty Enter re-prompts without redrawing.
+        # Empty Enter redraws the current screen.
         user_command = get_command_input([hint] if hint else None)
-        while not user_command:
-            user_command = get_command_input([hint] if hint else None)
+        if not user_command:
+            continue
 
         # Handle special inputs
         if user_command.lower() in ("q", "quit", "exit"):
@@ -1291,10 +1293,11 @@ def interactive_scenarios(
 
         # Main scenario loop
         while True:
-            # Keep empty Enter presses at the command line instead of adding
-            # another full action bar to the terminal scrollback.
-            while not (user_input := get_command_input(preview_commands)):
-                pass
+            # Empty Enter redraws the scenario task screen.
+            user_input = get_command_input(preview_commands)
+            if not user_input:
+                show_task()
+                continue
 
             if user_input.lower() == "task":
                 show_task()
@@ -2327,8 +2330,10 @@ def browse_chapters():
         except (EOFError, KeyboardInterrupt):
             return
 
-        if user_input == "q" or user_input == "":
+        if user_input == "q":
             return
+        if user_input == "":
+            continue
 
         if user_input.startswith(("card ", "k ")):
             command, chapter_text = user_input.split(" ", 1)
@@ -2709,7 +2714,7 @@ def _run_standalone_challenge_body(chapter: int, scenario_id: str) -> bool:
         render_scenario_navigation_help(position, len(scenarios), 0, len(selected.get("hints", [])), console)
         while True:
             command = get_command_input()
-            if command.lower() in {"task", "?", "clear", "cls"}:
+            if command.lower() in {"task", "?", "clear", "cls", ""}:
                 clear_screen()
                 render_compact_breadcrumb(chapter, chapter_data["chapter"].get("title", ""), "Challenge", position, len(scenarios), console)
                 render_scenario({**selected, "points": 0}, position, len(scenarios), console)
