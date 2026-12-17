@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.15 — 2026-12-17
+
+- Pressing Enter with no input redraws the current screen in concepts, practice, scenarios, menu, browse, and standalone challenges, so terminal resize/layout changes can be refreshed on demand.
+
 ## 0.2.14 — 2026-12-17
 
 - Restore the main menu `[c]` Continue option for the next unfinished chapter even when no active session is stored.
