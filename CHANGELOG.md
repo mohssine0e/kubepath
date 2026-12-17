@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.11 — 2026-12-17
+
+- Add command-format guidance to command quiz hints (placeholders, flags, jsonpath/base64 patterns) without revealing the full answer.
+- Update AI hint prompts to explain command shapes and syntax patterns while withholding the final answer.
+
 ## 0.2.10 — 2026-12-17
 
 - Escape remaining dynamic terminal messages, titles, paths, and hints so bracketed content never breaks Rich rendering.
