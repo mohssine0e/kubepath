@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.8 — 2026-12-17
+
+- Render command output, hints, explanations, and dynamic messages without Rich markup parsing so paths such as `[/tmp/pod]` and YAML bracket syntax no longer crash the CLI.
+- Add regression tests for bracketed command output and hints.
+
 ## 0.2.7 — 2026-12-17
 
 - Validate quiz and recall answer formats before grading; malformed input no longer enters the error bank or changes recall scheduling.
