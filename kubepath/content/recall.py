@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from rich.panel import Panel
+from rich.markup import escape
 from rich.table import Table
 from rich.text import Text
 
@@ -210,7 +211,7 @@ def _run_items(items: list[tuple[int, dict[str, Any]]], *, exam: bool = False) -
         option_count = len(question.get("options", [])) if q_type == "multiple_choice" else 2
         render_quiz_input_prompt(q_type, console, option_count=option_count)
         if note:
-            console.print(f"[hint]{note}[/hint]")
+            console.print(f"[hint]{escape(str(note))}[/hint]")
 
     for index, (number, question) in enumerate(items, 1):
         assisted = False
@@ -243,7 +244,7 @@ def _run_items(items: list[tuple[int, dict[str, Any]]], *, exam: bool = False) -
                 continue
             issue = validator.validate_answer_format(question, answer)
             if issue:
-                console.print(f"[warning]{issue}[/warning]")
+                console.print(f"[warning]{escape(str(issue))}[/warning]")
                 continue
             break
 

@@ -321,7 +321,7 @@ def edit_practice_manifest(practice: dict, console, draft: str | None = None) ->
                 with open("/dev/tty", "r+", encoding="utf-8") as terminal:
                     result = subprocess.run([*editor_args, str(path)], stdin=terminal, stdout=terminal, stderr=terminal, check=False)
         except OSError as exc:
-            console.print(f"[warning]Could not open the editor: {exc}[/warning]")
+            console.print(f"[warning]Could not open the editor: {escape(str(exc))}[/warning]")
             return None
         if result.returncode:
             console.print("[warning]Editor closed without a usable manifest.[/warning]")
@@ -1636,7 +1636,7 @@ def interactive_quiz(
                         concept_index = 0
                     if concept_index:
                         title = lesson["concepts"][concept_index - 1]["title"]
-                        console.print(f"[info]Related concept: {title} — kubepath concept {chapter_num} {concept_index}[/info]")
+                        console.print(f"[info]Related concept: {escape(str(title))} — kubepath concept {chapter_num} {concept_index}[/info]")
                 console.print("[hint]Try again, press \\[?] for AI hint, or \\[s] to skip[/hint]")
                 question_note = result.explanation
                 note_index = engine.current_index
@@ -1734,13 +1734,13 @@ def _run_chapter(chapter_num: int, start_section: str | None = None):
     except ChapterNotFoundError as e:
         clear_screen()
         print_banner()
-        console.print(f"[error]Error: {e}[/error]")
+        console.print(f"[error]Error: {escape(str(e))}[/error]")
         read_prompt("\nPress Enter...")
         return
     except ChapterValidationError as e:
         clear_screen()
         print_banner()
-        console.print(f"[error]Invalid chapter: {e}[/error]")
+        console.print(f"[error]Invalid chapter: {escape(str(e))}[/error]")
         read_prompt("\nPress Enter...")
         return
 
@@ -2001,7 +2001,7 @@ def interactive_reset():
     console.print("  [info]\\[a][/info] Reset ALL progress (start fresh)")
     for ch in chapters:
         title = chapter_titles.get(ch, f"Chapter {ch}")
-        console.print(f"  [info]\\[{ch}][/info] Reset Chapter {ch}: {title}")
+        console.print(f"  [info]\\[{ch}][/info] Reset Chapter {ch}: {escape(str(title))}")
     console.print("  [info]\\[q][/info] Cancel")
     console.print()
 
@@ -2036,7 +2036,7 @@ def interactive_reset():
         if chapter_num in chapters:
             title = chapter_titles.get(chapter_num, f"Chapter {chapter_num}")
             console.print()
-            console.print(f"[warning]This will reset progress for Chapter {chapter_num}: {title}[/warning]")
+            console.print(f"[warning]This will reset progress for Chapter {chapter_num}: {escape(str(title))}[/warning]")
             console.print("[hint]Type 'yes' to confirm, or press Enter to cancel:[/hint]")
             confirm = read_prompt("> ").strip().lower()
             if confirm == "yes":
@@ -2317,7 +2317,7 @@ def browse_chapters():
                 if record.get("section") == "completed":
                     title = chapter_titles.get(selected, f"Chapter {selected}")
                     console.print()
-                    console.print(f"[info]Chapter {selected} completed: {title}[/info]")
+                    console.print(f"[info]Chapter {selected} completed: {escape(str(title))}[/info]")
                     console.print("[hint]\\[c] Recall card  \\[k] Practice recall  \\[r] Retry skipped scenarios  \\[v] Revisit a section  \\[b] Back[/hint]")
                     action = get_user_input()
                     if action == "c":
@@ -2370,7 +2370,7 @@ def retry_skipped_scenarios(chapter_num: int) -> None:
         if untracked_replay:
             console.print("[hint]No tracked skips. Older completed sections may have lost skip details; choose any scenario to revisit.[/hint]")
         for index, scenario in enumerate(skipped, 1):
-            console.print(f"  [info]\\[{index}][/info] {scenario.get('title', scenario.get('id', 'Scenario'))}")
+            console.print(f"  [info]\\[{index}][/info] {escape(str(scenario.get('title', scenario.get('id', 'Scenario'))))}")
         console.print("[hint]Choose a scenario, or q to return to chapters. Retries do not advance the lesson or award XP.[/hint]")
         try:
             choice = read_prompt("> ").strip().lower()
@@ -2605,9 +2605,9 @@ def review():
                     concept_index, scenario = suggest_review_links(chapter_data, question)
                     if concept_index:
                         title = chapter_data["concepts"][concept_index - 1]["title"]
-                        console.print(f"[info]Revisit: {title} — kubepath concept {source} {concept_index}[/info]")
+                        console.print(f"[info]Revisit: {escape(str(title))} — kubepath concept {source} {concept_index}[/info]")
                     if scenario:
-                        console.print(f"[info]Transfer task: {scenario['title']} — kubepath challenge {source} {scenario['id']}[/info]")
+                        console.print(f"[info]Transfer task: {escape(str(scenario['title']))} — kubepath challenge {source} {escape(str(scenario['id']))}[/info]")
                 break
             question_data = {key: value for key, value in question.items() if not key.startswith("_")}
             save_to_error_bank(source if isinstance(source, int) else -1, question_data, answer)
@@ -2650,7 +2650,7 @@ def _run_standalone_challenge_body(chapter: int, scenario_id: str) -> bool:
     scenarios = chapter_data.get("scenarios", [])
     selected = next((item for item in scenarios if item.get("id") == scenario_id), None)
     if selected is None:
-        console.print(f"[error]Scenario {scenario_id} is not in chapter {chapter}.[/error]")
+        console.print(f"[error]Scenario {escape(str(scenario_id))} is not in chapter {chapter}.[/error]")
         raise typer.Exit(code=1)
     position = scenarios.index(selected) + 1
     clear_screen()
@@ -2727,7 +2727,7 @@ def module_challenge(
         for module in modules:
             count = len(module.get("review_scenarios", []))
             if count:
-                console.print(f"  {module['id']}: {module['name']} ({count} labs)")
+                console.print(f"  {module['id']}: {escape(str(module['name']))} ({count} labs)")
         console.print("[hint]Run kubepath module-challenge <id> to begin.[/hint]")
         return
 
@@ -2737,10 +2737,10 @@ def module_challenge(
         raise typer.Exit(code=1)
 
     labs = selected["review_scenarios"]
-    console.print(f"[info]{selected['name']} review[/info]")
+    console.print(f"[info]{escape(str(selected['name']))} review[/info]")
     console.print("[hint]These labs are independent. They do not change chapter progress or award XP.[/hint]")
     for index, (chapter, scenario_id) in enumerate(labs, 1):
-        console.print(f"\n[chapter]Lab {index}/{len(labs)}: Chapter {chapter} · {scenario_id}[/chapter]")
+        console.print(f"\n[chapter]Lab {index}/{len(labs)}: Chapter {chapter} · {escape(str(scenario_id))}[/chapter]")
         if not _run_standalone_challenge(chapter, scenario_id):
             console.print(f"[hint]Review paused after {index - 1} completed lab(s).[/hint]")
             return
@@ -2872,7 +2872,7 @@ def config(
 
     status = get_config_status()
 
-    console.print(f"  [hint]Config file:[/hint] {status['config_file']}")
+    console.print(f"  [hint]Config file:[/hint] {escape(str(status['config_file']))}")
     console.print(f"  [hint]Config exists:[/hint] {'Yes' if status['config_exists'] else 'No'}")
     console.print()
 
