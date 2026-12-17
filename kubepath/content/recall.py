@@ -48,7 +48,7 @@ def offer_comeback() -> None:
     except (EOFError, KeyboardInterrupt):
         return
     if choice == "1":
-        run_recall(limit=3)
+        _run_items(_short_session(due_items(), 3))
     elif choice == "2":
         run_recall(exam=True)
 
@@ -283,37 +283,271 @@ def _run_items(items: list[tuple[int, dict[str, Any]]], *, exam: bool = False) -
         console.print(f"[hint]Revisit: {', '.join(f'chapter {n}' for n in sorted(set(missed)))}. Use 'kubepath recall N --card'.[/hint]")
 
 
+def _read_answer(prompt: str = "> ") -> str:
+    from kubepath.cli import read_prompt
+    return read_prompt(prompt).strip()
+
+
+def _explain_items(chapter_number: int, chapter: dict[str, Any]) -> list[dict[str, str]]:
+    points = _takeaways(chapter)
+    traps = chapter.get("recall", {}).get("traps", [])
+    model = "\n".join(f"• {point}" for point in points)
+    if traps:
+        model += "\n" + "\n".join(f"• {trap}" for trap in traps)
+    authored = chapter.get("recall", {}).get("explain", [])
+    items = []
+    for index, entry in enumerate(authored, 1):
+        if isinstance(entry, str):
+            items.append({"id": f"explain-{index}", "prompt": entry, "model_answer": model})
+        elif isinstance(entry, dict) and entry.get("prompt"):
+            items.append({
+                "id": str(entry.get("id") or f"explain-{index}"),
+                "prompt": str(entry["prompt"]),
+                "model_answer": str(entry.get("model_answer") or model),
+            })
+    if not items:
+        items.append({
+            "id": "chapter-overview",
+            "prompt": f"Explain the key ideas of Chapter {chapter_number}: {chapter['chapter']['title']} in your own words.",
+            "model_answer": model,
+        })
+    return items
+
+
+def _run_explain(chapter_number: int) -> None:
+    """Free-response self-rating; never affects scores, XP, or exam results."""
+    console = get_console()
+    chapter = load_chapter(chapter_number)
+    title = chapter["chapter"]["title"]
+    items = _explain_items(chapter_number, chapter)
+    rated = {"got_it": 0, "partial": 0, "forgot": 0}
+    for index, item in enumerate(items, 1):
+        clear_screen()
+        render_compact_breadcrumb(chapter_number, title, "Explain", index, len(items), console)
+        console.print(Panel(f"{item['prompt']}\n\nAnswer from memory; self-rating is not scored.", title="Explain from memory", border_style="cyan"))
+        while True:
+            try:
+                answer = _read_answer("> ")
+            except (EOFError, KeyboardInterrupt):
+                return
+            if answer.lower() in {"q", "quit"}:
+                return
+            if answer.lower() in {"s", "skip"}:
+                answer = ""
+                break
+            if not answer:
+                console.print("[hint]Write a short explanation, or type s to skip / q to leave.[/hint]")
+                continue
+            break
+        if answer:
+            console.print()
+            console.print("[bold]Your explanation[/bold]")
+            console.print(answer, markup=False)
+        console.print()
+        console.print("[bold]Reference ideas[/bold]")
+        console.print(item["model_answer"], markup=False)
+        console.print("[hint]Rate yourself: [g] Got it  [p] Partial  [f] Forgot  [s] Skip[/hint]")
+        while True:
+            try:
+                rating = _read_answer("> ").lower()
+            except (EOFError, KeyboardInterrupt):
+                return
+            if rating in {"q", "quit"}:
+                return
+            if rating in {"g", "got", "got it", "p", "partial", "f", "forgot", "s", "skip"}:
+                break
+            console.print("[hint]Choose g, p, f, or s.[/hint]")
+        if rating in {"s", "skip"}:
+            continue
+        result = "got_it" if rating.startswith("g") else "partial" if rating.startswith("p") else "forgot"
+        rated[result] += 1
+        progress = load_progress()
+        state = progress.setdefault("chapter_explain", {}).setdefault(str(chapter_number), {}).setdefault(item["id"], {})
+        state.update({
+            "last_attempt_at": datetime.now(timezone.utc).isoformat(),
+            "last_result": result,
+            "attempts": int(state.get("attempts", 0)) + 1,
+        })
+        _write_progress(progress)
+        record_activity()
+        try:
+            _read_answer("\nPress Enter for the next explanation...")
+        except (EOFError, KeyboardInterrupt):
+            return
+    clear_screen()
+    console.print(
+        f"[info]Explain: {rated['got_it']} got it, {rated['partial']} partial, {rated['forgot']} forgot"
+        " (self-rated; not scored)[/info]"
+    )
+
+
+def _pick_recall_chapter(console: Any) -> int | None:
+    numbers = [number for number in get_available_chapters()
+               if _questions(load_chapter(number))]
+    if not numbers:
+        console.print("[info]No authored recall questions are available yet.[/info]")
+        return None
+    index = 0
+    while True:
+        clear_screen()
+        number = numbers[index]
+        chapter = load_chapter(number)
+        title = chapter["chapter"]["title"]
+        due_count = len(due_items(number))
+        console.print(f"[chapter]Choose a chapter ({index + 1}/{len(numbers)})[/chapter]")
+        console.print(f"  Chapter {number}: {title}  [hint]({len(_questions(chapter))} questions · {due_count} due)[/hint]")
+        console.print("[hint]\\[n]ext  \\[p]rev  \\[Enter] select  \\[q] back[/hint]")
+        try:
+            choice = _read_answer("> ").lower()
+        except (EOFError, KeyboardInterrupt):
+            return None
+        if choice == "":
+            return number
+        if choice in {"n", "next"}:
+            index = (index + 1) % len(numbers)
+        elif choice in {"p", "prev", "previous"}:
+            index = (index - 1) % len(numbers)
+        elif choice in {"q", "quit", "b", "back"}:
+            return None
+        elif choice.isdigit() and int(choice) in numbers:
+            return int(choice)
+        else:
+            console.print("[hint]Use n, p, Enter, q, or a listed number.[/hint]")
+
+
+def _chapter_menu(chapter_number: int) -> None:
+    console = get_console()
+    chapter = load_chapter(chapter_number)
+    title = chapter["chapter"]["title"]
+    while True:
+        clear_screen()
+        console.print(Panel(f"Chapter {chapter_number}: {title}", title="Recall", border_style="cyan"))
+        due_count = len(due_items(chapter_number))
+        console.print(f"[hint]{due_count} question(s) due[/hint]")
+        console.print("[info]\\[p] Practice questions  \\[c] Read reference card  \\[x] Explain from memory  \\[e] Chapter check  \\[b] Back[/info]")
+        try:
+            choice = _read_answer("> ").lower()
+        except (EOFError, KeyboardInterrupt):
+            return
+        if choice in {"b", "back", "q", "quit", ""}:
+            return
+        if choice == "p":
+            _run_items(_short_session(due_items(chapter_number), 8))
+            try:
+                _read_answer("\nPress Enter to return...")
+            except (EOFError, KeyboardInterrupt):
+                return
+        elif choice == "c":
+            clear_screen()
+            show_card(chapter_number)
+            try:
+                _read_answer("\nPress Enter to return...")
+            except (EOFError, KeyboardInterrupt):
+                return
+        elif choice == "x":
+            _run_explain(chapter_number)
+            try:
+                _read_answer("\nPress Enter to return...")
+            except (EOFError, KeyboardInterrupt):
+                return
+        elif choice == "e":
+            _run_items(_exam_items(chapter_number, 5), exam=True)
+            try:
+                _read_answer("\nPress Enter to return...")
+            except (EOFError, KeyboardInterrupt):
+                return
+
+
+def _exam_items(chapter_number: int | None, limit: int = 8) -> list[tuple[int, dict[str, Any]]]:
+    if chapter_number is not None and not _questions(load_chapter(chapter_number)):
+        get_console().print(
+            f"[info]Chapter {chapter_number} has no authored recall questions yet. "
+            f"Use 'kubepath recall {chapter_number} --card' to read its reference card.[/info]"
+        )
+        return []
+    progress = load_progress()
+    numbers = [chapter_number] if chapter_number is not None else _studied_chapters(progress)
+    items = []
+    for number in reversed(numbers):
+        questions = _questions(load_chapter(number))
+        if questions:
+            due_ids = {_question_id(question) for _, question in due_items(number)}
+            ordered = sorted(questions, key=lambda question: _question_id(question) not in due_ids)
+            items.extend((number, question) for question in ordered[:5 if chapter_number is not None else 1])
+        if len(items) >= limit:
+            break
+    return items[:limit]
+
+
+def _recall_hub() -> None:
+    console = get_console()
+    while True:
+        clear_screen()
+        due = due_items()
+        console.print(Panel(
+            f"Due now: {len(due)} question(s)\n\n"
+            "[d] Practice due questions\n"
+            "[c] Choose a chapter\n"
+            "[e] Checkpoint exam\n"
+            "[s] Read a reference card\n"
+            "[q] Back",
+            title="Recall", border_style="cyan",
+        ))
+        try:
+            choice = _read_answer("> ").lower()
+        except (EOFError, KeyboardInterrupt):
+            return
+        if choice in {"q", "quit", "b", "back", ""}:
+            return
+        if choice == "d":
+            _run_items(_short_session(due, 8))
+            try:
+                _read_answer("\nPress Enter to return...")
+            except (EOFError, KeyboardInterrupt):
+                return
+        elif choice == "e":
+            _run_items(_exam_items(None, 8), exam=True)
+            try:
+                _read_answer("\nPress Enter to return...")
+            except (EOFError, KeyboardInterrupt):
+                return
+        elif choice == "s":
+            number = _pick_recall_chapter(console)
+            if number is not None:
+                clear_screen()
+                show_card(number)
+                try:
+                    _read_answer("\nPress Enter to return...")
+                except (EOFError, KeyboardInterrupt):
+                    return
+        elif choice == "c":
+            number = _pick_recall_chapter(console)
+            if number is not None:
+                _chapter_menu(number)
+        else:
+            console.print("[hint]Choose d, c, e, s, or q.[/hint]")
+
+
 def run_recall(chapter_number: int | None = None, *, card: bool = False, exam: bool = False, limit: int = 8) -> None:
     if chapter_number is not None and chapter_number not in get_available_chapters():
         get_console().print(f"[warning]Chapter {chapter_number} is not available.[/warning]")
         return
     if card:
         if chapter_number is None:
-            get_console().print("[hint]Choose a chapter: kubepath recall 20 --card[/hint]")
-        else:
-            show_card(chapter_number)
+            chapter_number = _pick_recall_chapter(get_console())
+            if chapter_number is None:
+                return
+        show_card(chapter_number)
         return
-    if chapter_number is not None and not _questions(load_chapter(chapter_number)):
-        get_console().print(
-            f"[info]Chapter {chapter_number} has no authored recall questions yet. "
-            f"Use 'kubepath recall {chapter_number} --card' to read its reference card.[/info]"
-        )
+    if chapter_number is None and not exam:
+        _recall_hub()
         return
     if exam:
-        progress = load_progress()
-        numbers = [chapter_number] if chapter_number is not None else _studied_chapters(progress)
-        items = []
-        for number in reversed(numbers):
-            questions = _questions(load_chapter(number))
-            if questions:
-                due_ids = {_question_id(question) for _, question in due_items(number)}
-                ordered = sorted(questions, key=lambda question: _question_id(question) not in due_ids)
-                items.extend((number, question) for question in ordered[:5 if chapter_number is not None else 1])
-            if len(items) >= limit:
-                break
+        items = _exam_items(chapter_number, limit)
         if not items:
-            get_console().print("[info]No authored recall questions are available for studied chapters yet.[/info]")
+            if chapter_number is None:
+                get_console().print("[info]No authored recall questions are available for studied chapters yet.[/info]")
             return
-        _run_items(items[:limit], exam=True)
+        _run_items(items, exam=True)
     else:
         _run_items(_short_session(due_items(chapter_number), limit))
