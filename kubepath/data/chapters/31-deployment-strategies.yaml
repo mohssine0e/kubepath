@@ -295,6 +295,8 @@ command_practice:
     instructions: |
       Check the current deployment strategy settings.
 
+      Create a Deployment named `strategy-demo` and view its strategy.
+
       Understanding your strategy helps plan updates.
 
       Create a deployment and view its strategy:
@@ -313,6 +315,8 @@ command_practice:
     instructions: |
       Customize the rolling update parameters.
 
+      Update the `nginx` container of Deployment `strategy-demo` to the new image.
+
       Different apps need different update speeds.
 
       Patch the deployment with custom strategy:
@@ -330,6 +334,8 @@ command_practice:
     title: "Create Blue-Green Setup"
     instructions: |
       Create two deployments for blue-green pattern.
+
+      Create Deployments named `app-blue` and `app-green` for the blue-green setup.
 
       This is the foundation for instant cutover.
 
@@ -571,7 +577,7 @@ quiz:
       retry_hint: "Try again after reviewing 'Canary Deployment'."
 
     - type: "command_challenge"
-      question: "Write the command to pause a deployment rollout"
+      question: "Write the command to pause the rollout of deployment 'myapp'"
       expected_contains: "rollout pause"
       alternatives:
         - "kubectl rollout pause deployment/myapp"

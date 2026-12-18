@@ -294,6 +294,8 @@ command_practice:
     instructions: |
       Bind the Role to a ServiceAccount.
 
+      Create a RoleBinding named `pod-reader-binding` for Role `pod-reader` and ServiceAccount `default` in namespace `default`.
+
       Without a binding, the Role has no effect.
 
       Create a RoleBinding:

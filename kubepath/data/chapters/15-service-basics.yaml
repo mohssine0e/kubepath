@@ -225,6 +225,8 @@ command_practice:
     instructions: |
       Create a Service to expose pods.
 
+      Create a Deployment named `web` with 3 replicas, then expose it on port 80.
+
       Services are essential for pod-to-pod communication.
 
       First create a deployment, then expose it:
@@ -243,6 +245,8 @@ command_practice:
     instructions: |
       See which pod IPs the Service routes to.
 
+      View the endpoints of the `web` Service.
+
       Endpoints show you the actual pod IPs behind a Service.
       Useful for debugging when Services don't work.
 
@@ -260,6 +264,8 @@ command_practice:
     title: "Test Service DNS"
     instructions: |
       Verify DNS resolution works for the Service.
+
+      Run a temporary Pod named `dns-test` to resolve the `web` Service DNS name.
 
       If pods can't resolve Service names, they can't communicate.
 

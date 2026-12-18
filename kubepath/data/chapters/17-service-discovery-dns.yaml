@@ -270,6 +270,8 @@ command_practice:
     instructions: |
       Verify that DNS resolves service names to IPs.
 
+      Create a Deployment named `dns-test`, expose it as a Service, and run a temporary Pod named `dnsutil` to resolve it.
+
       If DNS doesn't work, pods can't find each other.
 
       **The nslookup trick:**
@@ -290,6 +292,8 @@ command_practice:
     title: "View Service Endpoints"
     instructions: |
       See the pod IPs that a Service routes to.
+
+      View the endpoints of the `dns-test` Service.
 
       No endpoints = no traffic flowing. This is the first
       thing to check when a Service isn't working.

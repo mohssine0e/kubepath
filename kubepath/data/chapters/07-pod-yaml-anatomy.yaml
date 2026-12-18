@@ -248,6 +248,8 @@ command_practice:
     instructions: |
       See the full YAML of an existing pod.
 
+      Create a Pod named `yaml-test` using the nginx image, then view its full YAML.
+
       Looking at running pods helps you understand
       the complete structure Kubernetes uses.
 
@@ -421,7 +423,7 @@ quiz:
       retry_hint: "Try again after reviewing 'The Spec Section'."
 
     - type: "command_challenge"
-      question: "Write the command to see a pod's full YAML"
+      question: "Write the command to see a pod named 'nginx' full YAML"
       expected_contains: "-o yaml"
       alternatives:
         - "kubectl get pod nginx -o yaml"

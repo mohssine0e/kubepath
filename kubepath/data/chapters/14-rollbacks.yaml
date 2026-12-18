@@ -49,7 +49,7 @@ recall:
       correct: 1
     - id: ch14-recall-3
       type: command_challenge
-      question: Write the command to rollback to revision 2
+      question: Write the command to rollback deployment 'web' to revision 2
       explanation: '`--to-revision=2` rolls back to a specific revision.'
       expected_contains: --to-revision=2
       alternatives:
@@ -241,6 +241,8 @@ command_practice:
     instructions: |
       Create a deployment and update it to build history.
 
+      Create a Deployment named `rollback-demo`, then update its image to build revision history.
+
       You need multiple revisions to practice rollbacks.
 
       Create and update a deployment:
@@ -258,6 +260,8 @@ command_practice:
     title: "View Rollout History"
     instructions: |
       See all the revisions of the deployment.
+
+      View the rollout history of Deployment `rollback-demo`.
 
       Before rolling back, you need to know what
       versions are available.
@@ -280,6 +284,8 @@ command_practice:
     title: "Perform a Rollback"
     instructions: |
       Rollback to the previous version.
+
+      Roll back Deployment `rollback-demo` to its previous revision.
 
       This is how you recover from a bad deployment.
 
@@ -430,7 +436,7 @@ quiz:
       retry_hint: "Try again after reviewing 'Rollback Commands'."
 
     - type: "command_challenge"
-      question: "Write the command to rollback to revision 2"
+      question: "Write the command to rollback deployment 'web' to revision 2"
       expected_contains: "--to-revision=2"
       alternatives:
         - "kubectl rollout undo deployment/web --to-revision=2"
@@ -471,7 +477,7 @@ quiz:
       retry_hint: "Try again after reviewing 'Rollback Commands'."
 
     - type: "command_challenge"
-      question: "Write the command to see details of revision 3"
+      question: "Write the command to see details of revision 3 for deployment 'web'"
       expected_contains: "--revision=3"
       alternatives:
         - "kubectl rollout history deployment/web --revision=3"

@@ -319,6 +319,10 @@ command_practice:
     instructions: |
       Add a TCP probe for a non-HTTP service.
 
+      Use the container name `redis` for the Pod.
+
+      Create a Pod named `tcp-probe-pod` with a TCP liveness probe on port 6379.
+
       Databases and caches need TCP probes.
 
       Create a pod with TCP liveness probe:
@@ -352,6 +356,8 @@ command_practice:
     title: "Configure Exec Probe"
     instructions: |
       Add an exec probe that runs a custom command.
+
+      Create a Pod named `exec-probe-pod` with an exec liveness probe.
 
       Some applications need custom health checks.
 
@@ -389,6 +395,8 @@ command_practice:
     title: "Configure All Three Probes"
     instructions: |
       Configure startup, liveness, and readiness together.
+
+      Create a Pod named `full-probes-pod` with startup, liveness, and readiness probes.
 
       Production apps often need all three.
 

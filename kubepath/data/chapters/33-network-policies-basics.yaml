@@ -306,6 +306,8 @@ command_practice:
     instructions: |
       Block all incoming traffic to pods in the namespace.
 
+      Create a deny-all Ingress NetworkPolicy named `deny-all-ingress`.
+
       This is the foundation of zero-trust networking.
 
       Create a deny-all ingress policy:
@@ -334,6 +336,8 @@ command_practice:
     title: "Allow Specific Traffic"
     instructions: |
       Allow traffic from frontend to backend pods.
+
+      Create a NetworkPolicy named `allow-frontend-to-backend` allowing frontend traffic to backend.
 
       After deny-all, you need explicit allows.
 

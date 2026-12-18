@@ -237,6 +237,8 @@ command_practice:
     instructions: |
       Generate a pod YAML file without creating the pod.
 
+      Generate YAML for a Pod named `test-pod` using the nginx image, without creating it.
+
       This is the fastest way to create YAML templates.
       Essential for the CKAD exam!
 
@@ -416,7 +418,7 @@ quiz:
       retry_hint: "Try again after reviewing 'Creating Pods Imperatively'."
 
     - type: "command_challenge"
-      question: "Write the command to generate YAML for a pod without creating it"
+      question: "Write the command to generate YAML for a pod named 'nginx' using the nginx image without creating it"
       expected_contains: "--dry-run"
       alternatives:
         - "kubectl run nginx --image=nginx --dry-run=client -o yaml"

@@ -248,6 +248,8 @@ command_practice:
     instructions: |
       Create your first Deployment.
 
+      Create a Deployment named `web` with the nginx image and 3 replicas.
+
       Deployments are the standard way to run
       applications in production.
 

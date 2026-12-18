@@ -272,6 +272,8 @@ command_practice:
     instructions: |
       Add a liveness probe to detect crashed applications.
 
+      Create a Pod named `liveness-pod` with an HTTP liveness probe.
+
       Without liveness probes, hung applications
       won't be automatically restarted.
 
@@ -308,6 +310,10 @@ command_practice:
     instructions: |
       Add a readiness probe to control traffic routing.
 
+      Use the container name `app` for the Pod.
+
+      Create a Pod named `readiness-pod` with an HTTP readiness probe.
+
       Ensures traffic only goes to ready pods.
 
       Create a pod with a readiness probe:
@@ -342,6 +348,8 @@ command_practice:
     title: "Check Probe Status"
     instructions: |
       View probe results and events.
+
+      Describe the Pod named `liveness-pod` to view its liveness probe events.
 
       Helps debug when probes fail.
 

@@ -149,6 +149,17 @@ def audit_content() -> list[ContentIssue]:
                     issues.extend(_check_practice(number, identifier, item))
                     if not item.get("hint"):
                         issues.append(ContentIssue(number, identifier, "practice needs a hint"))
+                    hint_command = item.get("command_hint", "")
+                    instruction_text = (item.get("title", "") + " " + item.get("instructions", "")).lower()
+                    # Require names that the command gate enforces to be visible in the task text.
+                    import re as _re
+                    resource_names = set(_re.findall(r"\b(?:services?account|serviceaccount|configmap|secret|pod|deployment|job|namespace)\s+([a-z][a-z0-9-]{2,})\b", hint_command.lower()))
+                    resource_names |= set(_re.findall(r"(?:--image(?:=)?\s*)?\b([a-z][a-z0-9-]*-(?:pod|sa|svc))\b", hint_command.lower()))
+                    ignore_names = {"metadata", "spec", "name", "image", "containers", "container", "generic", "default", "serviceaccount", "app", "redis", "pods"}
+                    missing_names = [name for name in sorted(resource_names)
+                                     if name not in instruction_text and name not in ignore_names]
+                    if missing_names and (item.get("validation", {}).get("required_command_prefix") or item.get("validation", {}).get("require_hint_command")):
+                        issues.append(ContentIssue(number, identifier, f"practice command requires named resource(s) not stated in instructions: {', '.join(missing_names)}"))
                 if section == "scenarios":
                     debrief = item.get("debrief", {})
                     if not isinstance(debrief, dict) or not debrief.get("cause") or not debrief.get("fix"):

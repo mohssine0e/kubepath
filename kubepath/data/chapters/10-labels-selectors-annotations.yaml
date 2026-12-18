@@ -264,6 +264,8 @@ command_practice:
     instructions: |
       Create a pod with labels, then add more labels.
 
+      Create a Pod named `labeled-pod` with the labels `app=demo` and `env=test`.
+
       Labels are essential for organization. You'll use
       them constantly in production.
 

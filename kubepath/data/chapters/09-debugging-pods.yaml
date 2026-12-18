@@ -243,6 +243,8 @@ command_practice:
     instructions: |
       Get a quick overview of pod health.
 
+      Create a Pod named `debug-test`, wait for it to be Ready, then check its status.
+
       The first step in debugging is understanding
       the current state.
 
@@ -266,6 +268,8 @@ command_practice:
     title: "Describe Pod Details"
     instructions: |
       Get detailed information about a pod.
+
+      Describe the Pod named `debug-test` to inspect its events and configuration.
 
       Describe shows events, conditions, and
       configuration - essential for understanding failures.

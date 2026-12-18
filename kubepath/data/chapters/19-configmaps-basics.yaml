@@ -290,6 +290,8 @@ command_practice:
     instructions: |
       Create a ConfigMap with key-value pairs.
 
+      Create a ConfigMap named `db-config` with DB_HOST=localhost and DB_PORT=5432.
+
       This is the quickest way to create config
       for testing and simple use cases.
 
@@ -313,6 +315,8 @@ command_practice:
     instructions: |
       Create a ConfigMap that contains a config file.
 
+      Create a ConfigMap named `file-config` from the file `/tmp/app.conf`.
+
       Many applications need config files
       (nginx.conf, application.properties, etc.).
 
@@ -331,6 +335,8 @@ command_practice:
     title: "View ConfigMap Contents"
     instructions: |
       Inspect what's stored in a ConfigMap.
+
+      View the contents of ConfigMap `db-config`.
 
       You need to verify your configuration is correct
       before using it in pods.
@@ -517,7 +523,7 @@ quiz:
       retry_hint: "Consider the API object's size limit, rather than the size of a Pod or image."
 
     - type: "command_challenge"
-      question: "Write the command to create a ConfigMap from a file called config.txt"
+      question: "Write the command to create a ConfigMap named 'file-config' from a file called config.txt"
       expected_contains: "--from-file"
       alternatives:
         - "kubectl create configmap file-config --from-file=config.txt"

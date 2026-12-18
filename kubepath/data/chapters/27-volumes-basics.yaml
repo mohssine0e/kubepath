@@ -298,6 +298,10 @@ command_practice:
     instructions: |
       Create a pod with an emptyDir volume for scratch space.
 
+      Use the container name `app` for the Pod.
+
+      Create a Pod named `emptydir-pod` with an `emptyDir` volume mounted at `/scratch`.
+
       emptyDir is essential for temporary storage
       and container communication patterns.
 
@@ -334,6 +338,8 @@ command_practice:
     instructions: |
       Verify the volume is writable and data persists.
 
+      Write and read a file inside the `/scratch` volume of the Pod named `emptydir-pod`.
+
       Confirms the volume is mounted correctly.
 
       Wait for the Pod, then write a file and read it back:
@@ -351,6 +357,8 @@ command_practice:
     title: "View Volume Mounts"
     instructions: |
       Inspect the volume configuration of a pod.
+
+      Inspect the volume configuration of the Pod named `emptydir-pod`.
 
       Knowing how to inspect volumes helps with debugging.
 

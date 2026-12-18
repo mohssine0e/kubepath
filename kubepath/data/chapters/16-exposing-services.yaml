@@ -274,6 +274,8 @@ command_practice:
     instructions: |
       Expose a deployment externally using NodePort.
 
+      Create a Deployment named `nodeport-demo`, then expose it as a NodePort Service.
+
       NodePort is the simplest way to get external access
       without cloud infrastructure.
 
@@ -292,6 +294,8 @@ command_practice:
     title: "Find the NodePort"
     instructions: |
       Discover which port was assigned to the Service.
+
+      Show the NodePort Service details for `nodeport-demo`.
 
       You need the nodePort to access the service externally.
 

@@ -292,6 +292,8 @@ command_practice:
     instructions: |
       Allow traffic from multiple sources (OR logic).
 
+      Create a NetworkPolicy named `multi-source-ingress` allowing traffic from multiple sources.
+
       Real apps often need access from multiple sources.
 
       Create a policy allowing frontend OR monitoring:
@@ -328,6 +330,8 @@ command_practice:
     title: "Create Egress to External"
     instructions: |
       Allow pods to access external HTTPS endpoints.
+
+      Create a NetworkPolicy named `allow-external-https` allowing egress to HTTPS.
 
       Apps often need to call external APIs.
 
@@ -368,6 +372,8 @@ command_practice:
     title: "View Policy Details"
     instructions: |
       Inspect the rules in a network policy.
+
+      Describe the NetworkPolicy named `multi-source-ingress`.
 
       Understanding existing policies is crucial
       for debugging.

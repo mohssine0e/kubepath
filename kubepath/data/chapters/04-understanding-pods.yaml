@@ -236,6 +236,8 @@ command_practice:
     instructions: |
       Create your first pod using a single command.
 
+      Create a Pod named `my-nginx` using the nginx image.
+
       Quick pod creation is perfect for learning and testing.
       You'll use this pattern constantly when experimenting.
 

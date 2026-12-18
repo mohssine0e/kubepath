@@ -287,6 +287,8 @@ command_practice:
     instructions: |
       Create a PV as the storage administrator.
 
+      Create a PersistentVolume named `practice-pv`.
+
       PVs are the foundation for persistent storage.
 
       Create a PV:
@@ -321,6 +323,8 @@ command_practice:
     instructions: |
       Request storage as a user/developer.
 
+      Create a PersistentVolumeClaim named `practice-pvc` that binds to `practice-pv`.
+
       PVCs are how applications request storage.
 
       Create a PVC that binds to the PV:
@@ -352,6 +356,8 @@ command_practice:
     title: "Use PVC in a Pod"
     instructions: |
       Create a pod that uses the PVC.
+
+      Create a Pod named `pvc-user` that uses PersistentVolumeClaim `practice-pvc`.
 
       This completes the storage chain: PV → PVC → Pod.
 

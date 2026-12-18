@@ -248,6 +248,8 @@ command_practice:
     instructions: |
       Create a pod that waits for something before starting.
 
+      Create a Pod named `init-demo` with an init container named `init-wait`, then apply it.
+
       Init containers ensure dependencies are ready
       before your app tries to use them.
 
@@ -305,6 +307,8 @@ command_practice:
     title: "Create Multi-Container Pod"
     instructions: |
       Create a pod with two containers that share a volume.
+
+      Create a Pod named `sidecar-demo` with a main container and a sidecar container sharing the `shared` volume.
 
       This is the foundation for sidecar patterns.
 

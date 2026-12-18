@@ -286,6 +286,8 @@ command_practice:
     instructions: |
       Create two services that we'll route with Ingress.
 
+      Create Deployments named `web` and `api` with nginx and expose each as a Service.
+
       Ingress routes to Services, not directly to Pods.
 
       Create two deployments with services:
@@ -304,6 +306,8 @@ command_practice:
     instructions: |
       Create an Ingress that routes /web to web service
       and /api to api service.
+
+      Create an Ingress named `demo-ingress` routing `/web` to `web` and `/api` to `api`.
 
       This is the main Ingress use case - routing
       different paths to different services.

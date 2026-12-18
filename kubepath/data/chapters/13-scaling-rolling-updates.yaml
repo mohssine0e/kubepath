@@ -239,6 +239,8 @@ command_practice:
     instructions: |
       Increase the number of running pods.
 
+      Create a Deployment named `scaler` with 2 replicas, scale it to 5, then wait for the rollout.
+
       Scaling is how you handle increased load
       or reduce costs during quiet periods.
 
@@ -258,6 +260,8 @@ command_practice:
     title: "Update Deployment Image"
     instructions: |
       Change the container image to trigger a rolling update.
+
+      Update the `nginx` container of Deployment `scaler` to the `nginx:alpine` image.
 
       This is how you deploy new versions of your app.
 
@@ -280,6 +284,8 @@ command_practice:
     title: "Watch Rollout Status"
     instructions: |
       Monitor the progress of a rolling update.
+
+      Check the rollout status of Deployment `scaler`.
 
       You need to verify updates complete successfully.
 

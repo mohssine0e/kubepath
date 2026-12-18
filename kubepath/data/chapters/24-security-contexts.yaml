@@ -273,6 +273,8 @@ command_practice:
     instructions: |
       Create a pod that runs as a specific user ID.
 
+      Create a Pod named `nonroot-pod` running as UID 1000.
+
       Running as root inside containers is a
       security risk.
 
@@ -292,6 +294,8 @@ command_practice:
     instructions: |
       Verify the user ID inside a running container.
 
+      Check which user the Pod named `nonroot-pod` is running as.
+
       Confirms the security settings are applied.
 
       Wait for the Pod to start, then check who the container is running as:
@@ -309,6 +313,8 @@ command_practice:
     title: "Test Read-Only Filesystem"
     instructions: |
       Create a pod with read-only root filesystem.
+
+      Create a Pod named `readonly-pod` using the nginx image with a read-only root filesystem.
 
       Prevents attackers from writing malware to
       the container filesystem.

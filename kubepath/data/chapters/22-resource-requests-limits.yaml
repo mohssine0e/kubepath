@@ -336,6 +336,8 @@ command_practice:
     instructions: |
       Verify the QoS class assigned to the pod.
 
+      Check the QoS class of the Pod named `resource-pod`.
+
       QoS class determines eviction priority under
       resource pressure.
 

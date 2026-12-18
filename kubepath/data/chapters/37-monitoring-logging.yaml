@@ -296,6 +296,8 @@ command_practice:
     instructions: |
       Retrieve logs from a running container.
 
+      Create a Pod named `log-pod` and view its logs.
+
       Logs are your first debugging tool.
 
       Create a pod and view its logs:
@@ -314,6 +316,8 @@ command_practice:
     instructions: |
       Stream logs in real-time.
 
+      Wait for the Pod named `log-pod`, then follow the latest log lines.
+
       Watch live application output.
 
       Wait for the Pod, then read the latest log lines:
@@ -331,6 +335,8 @@ command_practice:
     title: "Inspect Pod Events"
     instructions: |
       Inspect the Pod's configuration, status, and events.
+
+      Describe the Pod named `log-pod` and inspect its events.
 
       Events often explain scheduling and startup trouble.
 

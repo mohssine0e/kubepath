@@ -295,6 +295,8 @@ command_practice:
     instructions: |
       Set default resource limits for a namespace.
 
+      Create a LimitRange named `default-limits` to set default resource limits.
+
       Prevents pods from consuming unlimited resources
       and ensures every pod has resource settings.
 
@@ -330,6 +332,8 @@ command_practice:
     instructions: |
       Limit total resources in a namespace.
 
+      Create a ResourceQuota named `namespace-quota` for the namespace.
+
       Prevents one team/namespace from consuming
       all cluster resources.
 
@@ -347,6 +351,8 @@ command_practice:
     title: "Check Quota Usage"
     instructions: |
       See how much of the quota is used.
+
+      Describe the `namespace-quota` ResourceQuota to view usage.
 
       Monitor resource consumption to avoid hitting limits.
 

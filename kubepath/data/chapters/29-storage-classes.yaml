@@ -306,6 +306,8 @@ command_practice:
     instructions: |
       Create a PVC that uses dynamic provisioning.
 
+      Create a PersistentVolumeClaim named `dynamic-pvc` that uses the default StorageClass.
+
       This is the modern way to request storage.
 
       Create a PVC (uses default StorageClass if available):
@@ -337,6 +339,8 @@ command_practice:
     instructions: |
       Verify if the PVC got bound to a dynamically
       provisioned PV.
+
+      Describe the PersistentVolumeClaim named `dynamic-pvc` to check its status.
 
       Pending PVCs indicate provisioning issues.
 

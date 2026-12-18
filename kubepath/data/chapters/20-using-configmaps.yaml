@@ -342,6 +342,8 @@ command_practice:
     instructions: |
       Create a pod that reads ConfigMap as environment variables.
 
+      Apply a ConfigMap named `env-demo-study` and a Pod named `env-pod-study` that references it with `envFrom`.
+
       This is how most applications consume configuration.
 
       Apply the ConfigMap and a Pod whose envFrom references it:
@@ -387,6 +389,8 @@ command_practice:
     title: "Mount ConfigMap as Volume"
     instructions: |
       Mount a ConfigMap as files in a container.
+
+      Apply a ConfigMap named `file-cm-study` and a Pod named `vol-pod-study` that mounts it at `/etc/app`.
 
       Applications often expect config files at
       specific paths (like /etc/nginx/nginx.conf).
@@ -437,6 +441,8 @@ command_practice:
     title: "Verify ConfigMap in Pod"
     instructions: |
       Check that the ConfigMap values are visible in the pod.
+
+      Check the environment variables inside the Pod named `env-pod-study`.
 
       Always verify your configuration is correctly
       injected before assuming it works.

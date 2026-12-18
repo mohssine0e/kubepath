@@ -262,6 +262,8 @@ command_practice:
     instructions: |
       Create a pod in a specific namespace.
 
+      Create a Pod named `ns-pod` in the `practice` namespace using the nginx image.
+
       You need to know how to deploy resources to the
       correct namespace.
 

@@ -283,6 +283,8 @@ command_practice:
     instructions: |
       Create a simple Job that runs to completion.
 
+      Create a Job named `hello-job` using busybox.
+
       Jobs are essential for one-time tasks
       like migrations and data processing.
 
@@ -320,6 +322,8 @@ command_practice:
     title: "Create a CronJob"
     instructions: |
       Create a scheduled job that runs periodically.
+
+      Create a CronJob named `minute-job` that runs every minute.
 
       CronJobs automate recurring tasks.
 
