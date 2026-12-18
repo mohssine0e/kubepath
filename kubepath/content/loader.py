@@ -105,6 +105,11 @@ def _validate_chapter(data: dict[str, Any], filepath: Path) -> None:
         raise ChapterValidationError(
             f"Chapter file {filepath}: 'chapter.priority' must be one of {sorted(valid_priorities)}"
         )
+    difficulty = chapter_meta.get("difficulty")
+    if difficulty is not None and difficulty not in {"beginner", "intermediate", "advanced"}:
+        raise ChapterValidationError(
+            f"Chapter file {filepath}: 'chapter.difficulty' must be beginner, intermediate, or advanced"
+        )
 
     if "concepts" not in data:
         raise ChapterValidationError(

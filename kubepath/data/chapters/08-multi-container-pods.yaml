@@ -3,6 +3,7 @@ chapter:
   title: "Multi-Container Pods"
   description: "Learn about sidecar patterns and init containers"
   priority: essential
+  difficulty: intermediate
 
   objectives:
     - "Explain Why Multiple Containers?."
@@ -171,6 +172,8 @@ concepts:
     content: |
       **Sidecar containers** run alongside your main container and provide
       supporting functionality.
+
+      **Preview: shared volume (taught in detail in Chapter 27):** a Volume is storage attached to a Pod; `emptyDir: {}` is a temporary shared volume created when the Pod starts and deleted with it. The example below uses one so both containers see the same files. You will study Volumes fully in Chapter 27.
 
       **Common Sidecar Patterns:**
 

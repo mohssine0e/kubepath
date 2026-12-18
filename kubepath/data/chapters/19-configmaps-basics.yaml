@@ -3,13 +3,15 @@ chapter:
   title: "ConfigMaps Basics"
   description: "Store and manage non-sensitive configuration data"
   priority: essential
+  difficulty: beginner
 
   objectives:
     - "Explain Why ConfigMaps?."
     - "Explain Creating ConfigMaps."
     - "Explain ConfigMap Data Types."
   prerequisites:
-    - "Chapter 18: Introduction to Ingress"
+    - "Chapter 7: Pod YAML Anatomy"
+    - "Chapter 12: Introduction to Deployments"
 chapter_summary:
   - Use ConfigMaps for non-sensitive configuration and Secrets for credentials.
   - ConfigMap data values are strings; create them from literals, files, or manifests.

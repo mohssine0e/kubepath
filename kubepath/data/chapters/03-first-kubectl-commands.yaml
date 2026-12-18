@@ -3,6 +3,7 @@ chapter:
   title: "Your First kubectl Commands"
   description: "Learn the kubectl command pattern and essential commands"
   priority: essential
+  difficulty: beginner
 
   objectives:
     - "Explain The kubectl Pattern."

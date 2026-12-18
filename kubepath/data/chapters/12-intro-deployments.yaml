@@ -3,6 +3,7 @@ chapter:
   title: "Introduction to Deployments"
   description: "Learn how Deployments manage and maintain your pods"
   priority: essential
+  difficulty: beginner
 
   objectives:
     - "Explain Why Deployments?."

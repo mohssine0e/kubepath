@@ -3,6 +3,7 @@ chapter:
   title: "Pod YAML Anatomy"
   description: "Understand every part of a Kubernetes YAML manifest"
   priority: essential
+  difficulty: beginner
 
   objectives:
     - "Explain The Four Required Fields."

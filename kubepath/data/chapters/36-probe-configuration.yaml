@@ -3,6 +3,7 @@ chapter:
   title: "Probe Configuration"
   description: "Configure HTTP, TCP, and exec probes with proper timing"
   priority: important
+  difficulty: intermediate
 
   objectives:
     - "Explain Probe Types."

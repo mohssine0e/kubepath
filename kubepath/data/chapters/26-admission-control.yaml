@@ -3,12 +3,14 @@ chapter:
   title: "Admission Control Overview"
   description: "Understand how Kubernetes validates and modifies resources"
   priority: important
+  difficulty: advanced
 
   objectives:
     - "Explain What is Admission Control?."
     - "Explain Common Admission Controllers."
     - "Explain Pod Security Standards."
   prerequisites:
+    - "Chapter 22: Resource Requests & Limits"
     - "Chapter 25: RBAC Basics"
 chapter_summary:
   - Admission checks requests after authentication and authorization, before persistence.
@@ -123,8 +125,9 @@ concepts:
       Kubernetes includes many built-in admission controllers. A **PVC**
       (PersistentVolumeClaim) is a Pod's request for persistent storage;
       a **PV** (PersistentVolume) is the storage resource that satisfies it.
-      Chapter 28 builds those ideas step by step. Here, you only need to
-      know that admission can add defaults to a PVC before it is saved.
+      You have not studied storage yet; Chapters 27–29 build these ideas step by step.
+      For now, only remember that the **DefaultStorageClass** admission controller
+      can fill in a default StorageClass on a PVC before it is saved.
 
       **Important Built-in Controllers:**
 

@@ -3,13 +3,15 @@ chapter:
   title: "Jobs & CronJobs"
   description: "Run one-time tasks and scheduled batch workloads"
   priority: essential
+  difficulty: intermediate
 
   objectives:
     - "Explain Jobs for One-Time Tasks."
     - "Explain Job Configuration Options."
     - "Explain CronJobs for Scheduled Tasks."
   prerequisites:
-    - "Chapter 29: Storage Classes"
+    - "Chapter 7: Pod YAML Anatomy"
+    - "Chapter 12: Introduction to Deployments"
 chapter_summary:
   - Jobs run work to completion; CronJobs create Jobs on a schedule.
   - Backoff and restart settings control how failed Job Pods are retried.

@@ -32,5 +32,9 @@ def render_chapter_summary(
     body = Text("\n".join(f"{index}. {point}" for index, point in enumerate(points, 1)))
     from kubepath.content.renderer import priority_label
     priority = chapter.get("priority")
-    priority_text = f" · {priority_label(priority)}" if priority else ""
+    difficulty = chapter.get("difficulty")
+    tags = [priority_label(priority)] if priority else []
+    if difficulty:
+        tags.append(str(difficulty).capitalize())
+    priority_text = f" · {' · '.join(tags)}" if tags else ""
     console.print(Panel(body, title=f"Chapter {chapter['number']}: Key Takeaways{priority_text}", border_style="green"))

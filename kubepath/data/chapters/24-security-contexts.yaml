@@ -3,12 +3,14 @@ chapter:
   title: "SecurityContexts"
   description: "Configure pod and container security settings"
   priority: essential
+  difficulty: intermediate
 
   objectives:
     - "Explain What are SecurityContexts?."
     - "Explain Common SecurityContext Settings."
     - "Explain Secure Pod Example."
   prerequisites:
+    - "Chapter 7: Pod YAML Anatomy"
     - "Chapter 23: ServiceAccounts"
 chapter_summary:
   - runAsNonRoot and runAsUser control process identity; fsGroup concerns volume group access.
@@ -186,6 +188,8 @@ concepts:
   - title: "Secure Pod Example"
     priority: important
     content: |
+      **Preview: volumes for writable paths (Chapter 27):** a read-only root filesystem blocks writes, so the example mounts temporary `emptyDir` volumes at `/tmp` and `/var/cache/nginx`. `emptyDir` is a Pod-scoped temporary volume; the full Volumes lesson is Chapter 27.
+
       **Complete Secure Pod Configuration:**
 
       ```yaml

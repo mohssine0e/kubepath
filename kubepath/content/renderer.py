@@ -196,8 +196,14 @@ def render_chapter_header(
 
     console.print()
     priority = chapter.get("priority")
-    priority_text = f"  [hint]({priority_label(priority)})[/hint]" if priority else ""
-    console.print(f"[chapter]Chapter {number}: {escape(str(title))}[/chapter]{priority_text}")
+    difficulty = chapter.get("difficulty")
+    tags = []
+    if priority:
+        tags.append(priority_label(priority))
+    if difficulty:
+        tags.append(str(difficulty).capitalize())
+    tag_text = f"  [hint]({', '.join(tags)})[/hint]" if tags else ""
+    console.print(f"[chapter]Chapter {number}: {escape(str(title))}[/chapter]{tag_text}")
     if description:
         console.print(f"[hint]{escape(str(description))}[/hint]")
     prerequisites = chapter.get("prerequisites", [])

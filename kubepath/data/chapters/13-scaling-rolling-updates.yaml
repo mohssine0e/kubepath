@@ -3,6 +3,7 @@ chapter:
   title: "Scaling & Rolling Updates"
   description: "Scale your applications and update them without downtime"
   priority: essential
+  difficulty: intermediate
 
   objectives:
     - "Explain Scaling Deployments."

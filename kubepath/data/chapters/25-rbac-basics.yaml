@@ -3,13 +3,14 @@ chapter:
   title: "RBAC Basics"
   description: "Control who can do what in your Kubernetes cluster"
   priority: essential
+  difficulty: advanced
 
   objectives:
     - "Explain What is RBAC?."
     - "Explain Roles and ClusterRoles."
     - "Explain RoleBindings and ClusterRoleBindings."
   prerequisites:
-    - "Chapter 24: SecurityContexts"
+    - "Chapter 23: ServiceAccounts"
 chapter_summary:
   - Roles are namespaced; ClusterRoles define rules that may be bound at different scopes.
   - RoleBindings grant permissions in one namespace to named subjects.

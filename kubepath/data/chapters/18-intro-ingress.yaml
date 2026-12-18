@@ -3,6 +3,7 @@ chapter:
   title: "Introduction to Ingress"
   description: "Route external HTTP traffic with path-based and host-based routing"
   priority: important
+  difficulty: intermediate
 
   objectives:
     - "Explain Why Ingress?."

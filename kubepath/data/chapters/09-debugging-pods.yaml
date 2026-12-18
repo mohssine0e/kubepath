@@ -3,6 +3,7 @@ chapter:
   title: "Debugging Pods"
   description: "Master the essential debugging commands for Kubernetes"
   priority: essential
+  difficulty: intermediate
 
   objectives:
     - "Explain The Debugging Toolkit."

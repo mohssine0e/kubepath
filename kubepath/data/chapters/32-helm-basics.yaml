@@ -3,13 +3,14 @@ chapter:
   title: "Helm Basics"
   description: "Learn the Kubernetes package manager for deploying applications"
   priority: important
+  difficulty: intermediate
 
   objectives:
     - "Explain What is Helm?."
     - "Explain Using Helm."
     - "Explain Customizing with Values."
   prerequisites:
-    - "Chapter 31: Deployment Strategies"
+    - "Chapter 12: Introduction to Deployments"
 chapter_summary:
   - A Helm chart is a template package; a release is an installed chart with values.
   - Use lint and template to inspect a chart before changing the cluster.

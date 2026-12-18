@@ -3,13 +3,14 @@ chapter:
   title: "Volumes Basics"
   description: "Add persistent and ephemeral storage to your pods"
   priority: important
+  difficulty: intermediate
 
   objectives:
     - "Explain Why Volumes?."
     - "Explain emptyDir Volumes."
     - "Explain hostPath Volumes."
   prerequisites:
-    - "Chapter 26: Admission Control Overview"
+    - "Chapter 7: Pod YAML Anatomy"
 chapter_summary:
   - emptyDir data survives container restarts within one Pod but disappears with that Pod.
   - Volume mounts let containers in a Pod share files at chosen paths.

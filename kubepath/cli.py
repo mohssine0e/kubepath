@@ -2320,8 +2320,13 @@ def browse_chapters():
                                     for index, item in enumerate(chapter_scenarios)]
                     skipped_count = len(get_skipped_scenario_ids(ch_num, scenario_ids))
                 retry_scenarios = f" [warning]({skipped_count} skipped · r {ch_num})[/warning]" if skipped_count else ""
-                priority = load_chapter(ch_num)["chapter"].get("priority")
-                priority_tag = f" [hint]({priority_label(priority)})[/hint]" if priority else ""
+                chapter_meta_item = load_chapter(ch_num)["chapter"]
+                priority = chapter_meta_item.get("priority")
+                difficulty = chapter_meta_item.get("difficulty")
+                tags = [priority_label(priority)] if priority else []
+                if difficulty:
+                    tags.append(str(difficulty).capitalize())
+                priority_tag = f" [hint]({', '.join(tags)})[/hint]" if tags else ""
                 console.print(f"    {status} [info]\\[{ch_num}][/info] {title}{priority_tag}{retry}{retry_scenarios}")
 
             console.print()

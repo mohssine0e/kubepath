@@ -3,6 +3,7 @@ chapter:
   title: "Building Container Images"
   description: "Learn how to build and work with container images"
   priority: important
+  difficulty: beginner
 
   objectives:
     - "Explain What is a Container Image?."

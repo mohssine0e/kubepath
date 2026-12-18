@@ -3,6 +3,7 @@ chapter:
   title: "Exposing Services"
   description: "Learn NodePort and LoadBalancer service types for external access"
   priority: essential
+  difficulty: intermediate
 
   objectives:
     - "Explain NodePort Services."

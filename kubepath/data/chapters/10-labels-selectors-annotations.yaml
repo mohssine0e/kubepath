@@ -3,6 +3,7 @@ chapter:
   title: "Labels, Selectors & Annotations"
   description: "Organize and query Kubernetes resources effectively"
   priority: essential
+  difficulty: beginner
 
   objectives:
     - "Explain What are Labels?."

@@ -3,6 +3,7 @@ chapter:
   title: "Storage Classes"
   description: "Enable dynamic provisioning of persistent volumes"
   priority: important
+  difficulty: advanced
 
   objectives:
     - "Explain What are Storage Classes?."

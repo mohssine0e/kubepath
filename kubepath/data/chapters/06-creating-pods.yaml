@@ -3,6 +3,7 @@ chapter:
   title: "Creating Pods"
   description: "Learn different ways to create and manage pods"
   priority: important
+  difficulty: beginner
 
   objectives:
     - "Explain Imperative vs Declarative."

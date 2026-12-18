@@ -3,13 +3,14 @@ chapter:
   title: "Service Basics"
   description: "Learn how Services provide stable networking for pods"
   priority: essential
+  difficulty: beginner
 
   objectives:
     - "Explain The Problem Services Solve."
     - "Explain ClusterIP Service."
     - "Explain Service DNS."
   prerequisites:
-    - "Chapter 14: Rollbacks"
+    - "Chapter 12: Introduction to Deployments"
 chapter_summary:
   - A Service provides a stable address in front of changing Pod endpoints.
   - ClusterIP serves internal traffic; selectors connect a Service to matching Pods.

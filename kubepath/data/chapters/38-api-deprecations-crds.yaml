@@ -3,13 +3,15 @@ chapter:
   title: "API Deprecations & Custom Resources"
   description: "Navigate API versions and extend Kubernetes with CRDs"
   priority: important
+  difficulty: advanced
 
   objectives:
     - "Explain API Versions and Deprecation."
     - "Explain Handling API Deprecations."
     - "Explain Custom Resource Definitions (CRDs)."
   prerequisites:
-    - "Chapter 37: Monitoring & Logging"
+    - "Chapter 7: Pod YAML Anatomy"
+    - "Chapter 12: Introduction to Deployments"
 chapter_summary:
   - Discover served API versions before applying old manifests after an upgrade.
   - Migrate deprecated manifests before their API version is removed.

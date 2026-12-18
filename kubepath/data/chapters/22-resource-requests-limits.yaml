@@ -3,13 +3,15 @@ chapter:
   title: "Resource Requests & Limits"
   description: "Control CPU and memory allocation for your pods"
   priority: essential
+  difficulty: intermediate
 
   objectives:
     - "Explain Why Resources Matter."
     - "Explain CPU and Memory Units."
     - "Explain Setting Resources in Pods."
   prerequisites:
-    - "Chapter 21: Secrets"
+    - "Chapter 7: Pod YAML Anatomy"
+    - "Chapter 12: Introduction to Deployments"
 chapter_summary:
   - Requests guide scheduling; limits cap usage after a container starts.
   - CPU limits can slow a container; memory pressure can kill a process.

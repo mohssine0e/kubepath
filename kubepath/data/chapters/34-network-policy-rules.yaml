@@ -3,6 +3,7 @@ chapter:
   title: "Network Policy Rules"
   description: "Master complex network policy selectors and rules"
   priority: important
+  difficulty: advanced
 
   objectives:
     - "Explain Ingress Rules Deep Dive."

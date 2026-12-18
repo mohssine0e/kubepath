@@ -3,6 +3,7 @@ chapter:
   title: "Persistent Volumes"
   description: "Provision and use persistent storage that outlives pods"
   priority: essential
+  difficulty: advanced
 
   objectives:
     - "Explain PV and PVC Concepts."

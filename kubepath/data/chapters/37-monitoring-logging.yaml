@@ -3,13 +3,14 @@ chapter:
   title: "Monitoring & Logging"
   description: "Monitor resource usage and access container logs"
   priority: important
+  difficulty: beginner
 
   objectives:
     - "Explain Container Logging."
     - "Explain Resource Monitoring."
     - "Explain Debugging with Events and Describe."
   prerequisites:
-    - "Chapter 36: Probe Configuration"
+    - "Chapter 9: Debugging Pods"
 chapter_summary:
   - Applications should expose useful stdout and stderr logs for kubectl logs.
   - kubectl describe includes resource conditions and events for diagnosis.

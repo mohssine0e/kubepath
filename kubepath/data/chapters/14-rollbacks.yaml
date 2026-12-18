@@ -3,6 +3,7 @@ chapter:
   title: "Rollbacks"
   description: "Learn how to undo deployments when things go wrong"
   priority: essential
+  difficulty: intermediate
 
   objectives:
     - "Explain Why Rollbacks?."

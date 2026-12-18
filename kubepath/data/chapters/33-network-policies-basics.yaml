@@ -3,13 +3,15 @@ chapter:
   title: "Network Policies Basics"
   description: "Control traffic flow between pods with network policies"
   priority: important
+  difficulty: advanced
 
   objectives:
     - "Explain Why Network Policies?."
     - "Explain Network Policy Structure."
     - "Explain Default Deny Policies."
   prerequisites:
-    - "Chapter 32: Helm Basics"
+    - "Chapter 15: Service Basics"
+    - "Chapter 18: Introduction to Ingress"
 chapter_summary:
   - NetworkPolicies select Pods and allow stated ingress or egress traffic.
   - A default-deny egress policy can also block DNS unless DNS is allowed.

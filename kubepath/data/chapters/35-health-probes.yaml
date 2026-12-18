@@ -3,13 +3,15 @@ chapter:
   title: "Health Probes"
   description: "Configure liveness, readiness, and startup probes for robust applications"
   priority: essential
+  difficulty: intermediate
 
   objectives:
     - "Explain Why Health Probes?."
     - "Explain Liveness vs Readiness."
     - "Explain Startup Probes."
   prerequisites:
-    - "Chapter 34: Network Policy Rules"
+    - "Chapter 9: Debugging Pods"
+    - "Chapter 12: Introduction to Deployments"
 chapter_summary:
   - A failed liveness probe restarts a container; failed readiness removes it from Service traffic.
   - A startup probe gives slow applications time before liveness and readiness checks begin.

@@ -3,6 +3,7 @@ chapter:
   title: "Service Discovery & DNS"
   description: "Master Kubernetes DNS and service discovery mechanisms"
   priority: important
+  difficulty: intermediate
 
   objectives:
     - "Explain How Kubernetes DNS Works."

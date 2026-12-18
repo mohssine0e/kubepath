@@ -3,13 +3,15 @@ chapter:
   title: "Deployment Strategies"
   description: "Learn advanced deployment patterns like blue-green and canary"
   priority: important
+  difficulty: advanced
 
   objectives:
     - "Explain Rolling Update Strategy."
     - "Explain Blue-Green Deployment."
     - "Explain Canary Deployment."
   prerequisites:
-    - "Chapter 30: Jobs & CronJobs"
+    - "Chapter 13: Scaling & Rolling Updates"
+    - "Chapter 15: Service Basics"
 chapter_summary:
   - RollingUpdate trades surge capacity against temporary unavailability; Recreate replaces all Pods.
   - Blue-green and canary releases depend on deliberate traffic routing and verification.

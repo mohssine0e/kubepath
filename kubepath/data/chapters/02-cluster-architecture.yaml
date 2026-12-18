@@ -3,6 +3,7 @@ chapter:
   title: "Cluster Architecture"
   description: "Understand how a Kubernetes cluster is organized"
   priority: optional
+  difficulty: beginner
 
   objectives:
     - "Explain The Two-Part Structure."

@@ -3,6 +3,7 @@ chapter:
   title: "Understanding Pods"
   description: "Learn about pods - the smallest deployable unit in Kubernetes"
   priority: essential
+  difficulty: beginner
 
   objectives:
     - "Explain What is a Pod?."

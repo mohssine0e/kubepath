@@ -36,6 +36,7 @@ chapter:
   title: "Kubernetes Basics"          # Display title (non-empty string)
   description: "Introduction to K8s"  # Short description (optional)
   priority: essential                 # Optional learning priority: essential | important | optional
+  difficulty: intermediate            # Optional chapter difficulty: beginner | intermediate | advanced
   objectives:                         # Learning goals shown at chapter start
     - "Explain what a Pod is."
   prerequisites:                      # Recommended chapters before this one

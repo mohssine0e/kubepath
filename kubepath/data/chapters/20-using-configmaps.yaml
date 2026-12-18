@@ -3,6 +3,7 @@ chapter:
   title: "Using ConfigMaps"
   description: "Inject configuration into pods as environment variables or files"
   priority: essential
+  difficulty: intermediate
 
   objectives:
     - "Explain ConfigMaps as Environment Variables."
@@ -165,6 +166,8 @@ concepts:
     priority: important
     content: |
       Mount ConfigMaps as files in your container.
+
+      **Preview: volumeMounts (taught in detail in Chapter 27):** `volumeMounts` attaches a volume to a container at a directory path, and `volumes` defines the volume for the Pod. Here the volume's source is a ConfigMap, so each key becomes a file. You do not need the general Volumes lesson yet to read this example.
 
       **Why Mount as Files?**
       - Application expects config files (nginx.conf, app.properties)

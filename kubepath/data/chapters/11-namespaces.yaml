@@ -3,6 +3,7 @@ chapter:
   title: "Namespaces"
   description: "Organize and isolate resources in your cluster"
   priority: important
+  difficulty: beginner
 
   objectives:
     - "Explain What are Namespaces?."
