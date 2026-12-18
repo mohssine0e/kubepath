@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.18 — 2026-12-18
+
+- Add chapter difficulty labels (beginner, intermediate, advanced) with validation and display alongside priority tags.
+- Correct prerequisite mappings for later chapters and add bridge notes where volumes, ServiceAccounts, or storage are previewed before their dedicated lessons.
+
 ## 0.2.17 — 2026-12-18
 
 - Add chapter and concept priority tags (`essential`, `important`, `optional`) with validation and display in headers, concept panels, summaries, and chapter browsing.
