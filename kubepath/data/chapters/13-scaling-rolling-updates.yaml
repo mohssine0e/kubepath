@@ -3,10 +3,56 @@ chapter:
   title: "Scaling & Rolling Updates"
   description: "Scale your applications and update them without downtime"
 
+  objectives:
+    - "Explain Scaling Deployments."
+    - "Explain Rolling Updates."
+    - "Explain Monitoring Rollouts."
+  prerequisites:
+    - "Chapter 12: Introduction to Deployments"
 chapter_summary:
   - Scaling changes desired replica count; rolling updates replace Pods in controlled steps.
   - Check rollout status and new Pod events before calling an image update healthy.
   - A stuck rollout may need an image or configuration fix before it can proceed.
+
+recall:
+  takeaways:
+    - "Scaling changes desired replica count; rolling updates replace Pods in controlled steps."
+    - "Check rollout status and new Pod events before calling an image update healthy."
+    - "A stuck rollout may need an image or configuration fix before it can proceed."
+  commands:
+    - "kubectl create deployment scaler --image=nginx --replicas=2 && kubectl scale deployment scaler --replicas=5 && kubectl rollout status deployment/scaler --timeout=90s"
+    - "kubectl set image deployment/scaler nginx=nginx:alpine"
+    - "kubectl rollout status deployment/scaler"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 13: Scaling & Rolling Updates in your own words."
+      model_answer: "\u2022 Scaling changes desired replica count; rolling updates replace Pods in controlled steps.\n\u2022 Check rollout status and new Pod events before calling an image update healthy.\n\u2022 A stuck rollout may need an image or configuration fix before it can proceed."
+  questions:
+    - id: ch13-recall-1
+      type: command_challenge
+      question: Write the command to scale deployment 'api' to 10 replicas
+      explanation: '`kubectl scale deployment api --replicas=10`'
+      expected_contains: --replicas=10
+      alternatives:
+      - kubectl scale deployment api --replicas=10
+      - kubectl scale deploy api --replicas=10
+    - id: ch13-recall-2
+      type: multiple_choice
+      question: What happens during a rolling update?
+      explanation: Rolling updates gradually replace pods - some old and new run together.
+      options:
+      - All old pods are deleted, then new ones created
+      - New pods are created gradually while old ones are removed
+      - The deployment stops completely
+      - Nothing happens automatically
+      correct: 1
+    - id: ch13-recall-3
+      type: command_challenge
+      question: Write the command to update the nginx container in deployment 'web' to nginx:1.22
+      explanation: '`kubectl set image deployment/web nginx=nginx:1.22`'
+      expected_contains: kubectl set image
+      alternatives:
+      - kubectl set image deployment/web nginx=nginx:1.22
+      - kubectl set image deployment web nginx=nginx:1.22
 
 concepts:
   - title: "Scaling Deployments"
@@ -200,6 +246,7 @@ command_practice:
       timeout: 120
       command: "kubectl get deployment scaler"
       expected_contains: "5/5"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -221,6 +268,7 @@ command_practice:
       required_command_prefix: "kubectl set image deployment/scaler nginx=nginx:alpine"
       command: "kubectl describe deployment scaler"
       expected_contains: "nginx:alpine"
+    hint: "Start with the kubectl set command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -241,6 +289,7 @@ command_practice:
       required_command_prefix: "kubectl rollout status deployment/scaler"
       command: "kubectl rollout status deployment/scaler"
       expected_contains: "successfully rolled out"
+    hint: "Start with the kubectl rollout command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -327,6 +376,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get deployment stuck -o jsonpath='{.status.readyReplicas}'"
           expected_min_int: 3
+    debrief:
+      cause: "A Deployment update is stuck because the new image cannot be pulled."
+      fix: "The image tag is invalid. Set a working nginx image, then wait for three ready replicas."
     points: 25
     hint_penalty: 5
 
@@ -342,6 +394,7 @@ quiz:
       hint: "Format: kubectl scale deployment <name> --replicas=<count>."
       explanation: "`kubectl scale deployment api --replicas=10`"
       points: 10
+      retry_hint: "Format: kubectl scale deployment <name> --replicas=<count>."
 
     - type: "multiple_choice"
       question: "What happens during a rolling update?"
@@ -351,8 +404,10 @@ quiz:
         - "The deployment stops completely"
         - "Nothing happens automatically"
       correct: 1
+      hint: "Compare the options against 'Rolling Updates': Rolling updates replace pods gradually"
       explanation: "Rolling updates gradually replace pods - some old and new run together."
       points: 5
+      retry_hint: "Try again after reviewing 'Rolling Updates'."
 
     - type: "command_challenge"
       question: "Write the command to update the nginx container in deployment 'web' to nginx:1.22"
@@ -363,14 +418,17 @@ quiz:
       hint: "Use 'kubectl set image deployment/<name> <container>=<image>'"
       explanation: "`kubectl set image deployment/web nginx=nginx:1.22`"
       points: 10
+      retry_hint: "Use 'kubectl set image deployment/<name> <container>=<image>'"
 
     - type: "fill_yaml"
       question: "Complete the command to check rollout status:"
       yaml_template: |
         kubectl _______ status deployment/web
       expected: "rollout"
+      hint: "Revisit 'Monitoring Rollouts' and match the YAML field in the template; kubectl rollout status shows update progress"
       explanation: "`kubectl rollout status` monitors update progress."
       points: 10
+      retry_hint: "Try again after reviewing 'Monitoring Rollouts'."
 
     - type: "multiple_choice"
       question: "What does 'kubectl scale deployment web --replicas=0' do?"
@@ -380,14 +438,18 @@ quiz:
         - "Throws an error"
         - "Restarts all pods"
       correct: 1
+      hint: "Compare the options against 'Scaling Deployments': kubectl scale deployment <name> --replicas=N"
       explanation: "Scaling to 0 stops all pods but keeps the deployment definition intact."
       points: 5
+      retry_hint: "Try again after reviewing 'Scaling Deployments'."
 
     - type: "true_false"
       question: "During a rolling update, there is zero downtime."
       correct: true
+      hint: "Check the claim against 'Rolling Updates'; remember: Rolling updates replace pods gradually"
       explanation: "Yes! Old pods serve traffic until new pods are ready."
       points: 5
+      retry_hint: "Try again after reviewing 'Rolling Updates'."
 
     - type: "command_challenge"
       question: "Write the command to view the rollout history of deployment 'app'"
@@ -398,6 +460,7 @@ quiz:
       hint: "Format: kubectl rollout history deployment/<name>."
       explanation: "`kubectl rollout history deployment/app` shows past revisions."
       points: 10
+      retry_hint: "Format: kubectl rollout history deployment/<name>."
 
     - type: "multiple_choice"
       question: "Which command triggers a rolling update?"
@@ -407,8 +470,10 @@ quiz:
         - "kubectl update deployment"
         - "kubectl refresh deployment"
       correct: 1
+      hint: "Compare the options against 'Rolling Updates': Rolling updates replace pods gradually"
       explanation: "Changing the image with 'set image' triggers a rolling update."
       points: 5
+      retry_hint: "Try again after reviewing 'Rolling Updates'."
 
     - type: multiple_choice
       question: After updating a Deployment image, rollout status stays incomplete and new Pods show ImagePullBackOff.
@@ -420,6 +485,7 @@ quiz:
       - The namespace count
       correct: 0
       retry_hint: The new Pods fail before their containers start.
+      hint: "The new Pods fail before their containers start."
       explanation: Inspect rollout status and new Pod events, then correct the image reference or registry
         access before retrying the rollout.
       points: 5

@@ -3,10 +3,55 @@ chapter:
   title: "Resource Requests & Limits"
   description: "Control CPU and memory allocation for your pods"
 
+  objectives:
+    - "Explain Why Resources Matter."
+    - "Explain CPU and Memory Units."
+    - "Explain Setting Resources in Pods."
+  prerequisites:
+    - "Chapter 21: Secrets"
 chapter_summary:
   - Requests guide scheduling; limits cap usage after a container starts.
   - CPU limits can slow a container; memory pressure can kill a process.
   - Inspect usage, requests, limits, and eviction priority before tuning resources.
+
+recall:
+  takeaways:
+    - "Requests guide scheduling; limits cap usage after a container starts."
+    - "CPU limits can slow a container; memory pressure can kill a process."
+    - "Inspect usage, requests, limits, and eviction priority before tuning resources."
+  commands:
+    - "kubectl describe pod resource-pod"
+    - "kubectl get pod resource-pod -o jsonpath='{.status.qosClass}'"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 22: Resource Requests & Limits in your own words."
+      model_answer: "\u2022 Requests guide scheduling; limits cap usage after a container starts.\n\u2022 CPU limits can slow a container; memory pressure can kill a process.\n\u2022 Inspect usage, requests, limits, and eviction priority before tuning resources."
+  questions:
+    - id: ch22-recall-1
+      type: multiple_choice
+      question: What happens when a container exceeds its CPU limit?
+      explanation: 'A CPU limit can throttle a container: it keeps running but may slow down. A memory limit can cause OOMKilled.'
+      options:
+      - The container is killed (OOMKilled)
+      - The container is throttled (still runs, but slower)
+      - The pod is evicted from the node
+      - Nothing, CPU limits are just suggestions
+      correct: 1
+    - id: ch22-recall-2
+      type: fill_yaml
+      question: 'Complete the spec to request 256 mebibytes of memory:'
+      explanation: Use Mi for mebibytes. 256Mi = 256 mebibytes.
+      yaml_template: "resources:\n  requests:\n    memory: \"______\"\n"
+      expected: 256Mi
+    - id: ch22-recall-3
+      type: multiple_choice
+      question: What does 500m CPU mean?
+      explanation: '''m'' means millicores. 500m = 500/1000 = 0.5 cores.'
+      options:
+      - 500 megabytes of memory
+      - 500 millicores = 0.5 CPU cores
+      - 500 minutes of CPU time
+      - 500 maximum CPU
+      correct: 1
 
 concepts:
   - title: "Why Resources Matter"
@@ -249,6 +294,7 @@ command_practice:
         - type: "command_output"
           command: "kubectl get pod resource-pod -o jsonpath='{.spec.containers[0].resources.limits.memory}'"
           expected_equals: "256Mi"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -276,6 +322,7 @@ command_practice:
         - type: "command_output"
           command: "kubectl describe pod resource-pod"
           expected_contains: "Limits:"
+    hint: "Start with the kubectl describe command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -293,6 +340,7 @@ command_practice:
       required_command_prefix: "kubectl get pod resource-pod -o jsonpath='{.status.qosClass}'"
       command: "kubectl get pod resource-pod -o jsonpath='{.status.qosClass}'"
       expected_equals: "Burstable"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -338,6 +386,9 @@ scenarios:
         - type: "resource_state"
           resource: "pod/memory-hog"
           state: "Running"
+    debrief:
+      cause: "A pod keeps getting killed with OOMKilled status: ``` $ kubectl get pods NAME READY STATUS RESTARTS memory-hog 0/1 OOMKilled 5 $ kubectl describe pod memory-hog Last State: Termina"
+      fix: "Pod container resource fields are not portable to patch in place. Recreate this practice Pod with a 128Mi memory limit."
     points: 25
     hint_penalty: 5
 
@@ -378,6 +429,9 @@ scenarios:
       type: "command_output"
       command: "kubectl get pod greedy-pod -o jsonpath='{.status.phase}'"
       expected_contains: "Running"
+    debrief:
+      cause: "A pod is stuck in Pending status: ``` $ kubectl get pods NAME READY STATUS RESTARTS AGE greedy-pod 0/1 Pending 0 5m $ kubectl describe pod greedy-pod Events: Warning FailedScheduli"
+      fix: "Change cpu request from '100' to '100m'"
     points: 25
     hint_penalty: 5
 
@@ -392,8 +446,10 @@ quiz:
         - "The pod is evicted from the node"
         - "Nothing, CPU limits are just suggestions"
       correct: 1
+      hint: "Compare the options against 'CPU and Memory Units': CPU: 1 core = 1000m (millicores)"
       explanation: "A CPU limit can throttle a container: it keeps running but may slow down. A memory limit can cause OOMKilled."
       points: 5
+      retry_hint: "Try again after reviewing 'CPU and Memory Units'."
 
     - type: "fill_yaml"
       question: "Complete the spec to request 256 mebibytes of memory:"
@@ -402,8 +458,10 @@ quiz:
           requests:
             memory: "______"
       expected: "256Mi"
+      hint: "Revisit 'CPU and Memory Units' and match the YAML field in the template; CPU: 1 core = 1000m (millicores)"
       explanation: "Use Mi for mebibytes. 256Mi = 256 mebibytes."
       points: 10
+      retry_hint: "Try again after reviewing 'CPU and Memory Units'."
 
     - type: "multiple_choice"
       question: "What does 500m CPU mean?"
@@ -413,14 +471,18 @@ quiz:
         - "500 minutes of CPU time"
         - "500 maximum CPU"
       correct: 1
+      hint: "Compare the options against 'CPU and Memory Units': CPU: 1 core = 1000m (millicores)"
       explanation: "'m' means millicores. 500m = 500/1000 = 0.5 cores."
       points: 5
+      retry_hint: "Try again after reviewing 'CPU and Memory Units'."
 
     - type: "true_false"
       question: "A pod with no resource requests or limits gets the 'Guaranteed' QoS class."
       correct: false
+      hint: "Check the claim against 'Setting Resources in Pods'; remember: CPU over-limit = slowed down (throttled), but still runs"
       explanation: "No resources = BestEffort. Guaranteed requires requests = limits."
       points: 5
+      retry_hint: "Try again after reviewing 'Setting Resources in Pods'."
 
     - type: "command_challenge"
       question: "Write the kubectl command to see resource usage of pod 'web'"
@@ -431,6 +493,7 @@ quiz:
       hint: "Format: kubectl top pod <pod-name> (requires metrics-server)."
       explanation: "`kubectl top pod web` shows CPU and memory usage (requires metrics-server)."
       points: 10
+      retry_hint: "Format: kubectl top pod <pod-name> (requires metrics-server)."
 
     - type: "multiple_choice"
       question: "Which QoS class has the highest eviction priority (evicted last)?"
@@ -440,8 +503,10 @@ quiz:
         - "Guaranteed"
         - "Premium"
       correct: 2
+      hint: "Compare the options against 'Setting Resources in Pods': CPU over-limit = slowed down (throttled), but still runs"
       explanation: "Guaranteed pods are evicted last. BestEffort pods are evicted first."
       points: 5
+      retry_hint: "Try again after reviewing 'Setting Resources in Pods'."
 
     - type: "fill_yaml"
       question: "Complete the spec to limit container to 200 millicores:"
@@ -450,8 +515,10 @@ quiz:
           limits:
             cpu: "_____"
       expected: "200m"
+      hint: "Revisit 'CPU and Memory Units' and match the YAML field in the template; CPU: 1 core = 1000m (millicores)"
       explanation: "200m = 200 millicores = 0.2 CPU cores."
       points: 10
+      retry_hint: "Try again after reviewing 'CPU and Memory Units'."
 
     - type: "multiple_choice"
       question: "What status indicates a container was killed for using too much memory?"
@@ -461,8 +528,10 @@ quiz:
         - "OOMKilled"
         - "Evicted"
       correct: 2
+      hint: "Compare the options against 'CPU and Memory Units': CPU: 1 core = 1000m (millicores)"
       explanation: "OOMKilled means out of memory killed. Check the container's memory limit and node events to diagnose the cause."
       points: 5
+      retry_hint: "Try again after reviewing 'CPU and Memory Units'."
 
     - type: multiple_choice
       question: A container is OOMKilled after you doubled only its memory request. The memory limit is unchanged.
@@ -474,6 +543,7 @@ quiz:
       - The namespace name
       correct: 0
       retry_hint: Requests affect scheduling; another setting caps memory.
+      hint: "Requests affect scheduling; another setting caps memory."
       explanation: An OOMKilled container can exceed its memory limit. Measure usage and set a suitable limit;
         changing only the request does not raise the cap.
       points: 5

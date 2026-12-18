@@ -3,6 +3,12 @@ chapter:
   title: "Understanding Pods"
   description: "Learn about pods - the smallest deployable unit in Kubernetes"
 
+  objectives:
+    - "Explain What is a Pod?."
+    - "Explain Pod Lifecycle."
+    - "Explain Creating a Pod."
+  prerequisites:
+    - "Chapter 3: Your First kubectl Commands"
 chapter_summary:
   - A Pod can contain several containers that share one network namespace and can share volumes.
   - Pod phase alone may hide a failing container; inspect readiness, events, and logs.
@@ -20,6 +26,9 @@ recall:
   traps:
     - "A Pod can show Running while a container is not Ready."
     - "Bare Pods are not resurrected by a controller when deleted or when their node fails."
+  explain:
+    - prompt: "Explain the key ideas of Chapter 4: Understanding Pods in your own words."
+      model_answer: "\u2022 A Pod can contain several containers that share one network namespace and can share volumes.\n\u2022 Pod phase alone may hide a failing container; inspect readiness, events, and logs.\n\u2022 A bare Pod does not provide the replica management of a Deployment."
   questions:
     - id: ch04-shared-network
       type: multiple_choice
@@ -243,6 +252,7 @@ command_practice:
       resource: "pod/my-nginx"
       state: "Running"
       timeout: 60
+    hint: "Start with the kubectl run command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -273,6 +283,7 @@ command_practice:
       required_command_prefix: "kubectl get pods"
       command: "kubectl get pods"
       expected_contains: "my-nginx"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -301,6 +312,7 @@ command_practice:
       type: "resource_absent"
       required_command_prefix: "kubectl delete pod my-nginx"
       resource: "pod/my-nginx"
+    hint: "Start with the kubectl delete command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -395,14 +407,18 @@ quiz:
         - "Another name for a virtual machine"
         - "A namespace for organizing resources"
       correct: 1
+      hint: "Compare the options against 'What is a Pod?': Pod is the smallest deployable unit (not container!)"
       explanation: "A Pod is like a house where container 'roommates' share network and storage."
       points: 5
+      retry_hint: "Try again after reviewing 'What is a Pod?'."
 
     - type: "true_false"
       question: "A Pod can contain multiple containers."
       correct: true
+      hint: "Check the claim against 'What is a Pod?'; remember: Pod is the smallest deployable unit (not container!)"
       explanation: "Yes! Containers in a Pod share the same network namespace and can share storage volumes."
       points: 5
+      retry_hint: "Try again after reviewing 'What is a Pod?'."
 
     - type: "multiple_choice"
       question: "What does 'Pending' status mean for a pod?"
@@ -412,8 +428,10 @@ quiz:
         - "The pod is running successfully"
         - "Kubernetes is deleting the pod"
       correct: 1
+      hint: "Compare the options against 'Pod Lifecycle': Pending: Waiting for a node (scheduling issue)"
       explanation: "Pending means the pod is waiting for a node. Common causes: no capacity, image still downloading."
       points: 5
+      retry_hint: "Try again after reviewing 'Pod Lifecycle'."
 
     - type: "command_challenge"
       question: "Write the command to create a pod named 'web' using the nginx image"
@@ -424,6 +442,7 @@ quiz:
       hint: "Format: kubectl run <pod-name> --image=<image>."
       explanation: "`kubectl run web --image=nginx` creates a pod imperatively."
       points: 10
+      retry_hint: "Format: kubectl run <pod-name> --image=<image>."
 
     - type: "fill_yaml"
       question: "Complete this pod spec to use the 'nginx' image:"
@@ -433,8 +452,10 @@ quiz:
           - name: web
             image: ____
       expected: "nginx"
+      hint: "Revisit 'What is a Pod?' and match the YAML field in the template; Pod is the smallest deployable unit (not container!)"
       explanation: "The image field specifies which container image to use."
       points: 10
+      retry_hint: "Try again after reviewing 'What is a Pod?'."
 
     - type: "multiple_choice"
       question: "What does ImagePullBackOff mean?"
@@ -444,8 +465,10 @@ quiz:
         - "The pod is out of memory"
         - "The container completed successfully"
       correct: 1
+      hint: "Compare the options against 'Pod Lifecycle': Pending: Waiting for a node (scheduling issue)"
       explanation: "ImagePullBackOff means K8s can't pull the image. Usually a typo in the image name or private registry issue."
       points: 5
+      retry_hint: "Try again after reviewing 'Pod Lifecycle'."
 
     - type: "command_challenge"
       question: "Write the command to delete a pod named 'old-app'"
@@ -457,12 +480,15 @@ quiz:
       hint: "Format: kubectl delete pod <pod-name>."
       explanation: "`kubectl delete pod old-app` removes the pod from the cluster."
       points: 10
+      retry_hint: "Format: kubectl delete pod <pod-name>."
 
     - type: "true_false"
       question: "Containers in the same Pod share the same IP address."
       correct: true
+      hint: "Check the claim against 'What is a Pod?'; remember: Pod is the smallest deployable unit (not container!)"
       explanation: "Yes! All containers in a Pod share one IP. They communicate via localhost."
       points: 5
+      retry_hint: "Try again after reviewing 'What is a Pod?'."
 
     - type: multiple_choice
       question: A Pod's container keeps exiting because its startup command is invalid. A teammate deletes
@@ -474,6 +500,7 @@ quiz:
       - The number of cluster nodes
       correct: 0
       retry_hint: Find the setting that starts the failing process.
+      hint: "Find the setting that starts the failing process."
       explanation: The same bad command is used each time the Pod is recreated. Correct the command in the
         Pod definition and create a new Pod.
       points: 5

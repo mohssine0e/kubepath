@@ -3,10 +3,58 @@ chapter:
   title: "Debugging Pods"
   description: "Master the essential debugging commands for Kubernetes"
 
+  objectives:
+    - "Explain The Debugging Toolkit."
+    - "Explain Reading Pod Status and Events."
+    - "Explain Logs and Interactive Debugging."
+  prerequisites:
+    - "Chapter 8: Multi-Container Pods"
 chapter_summary:
   - Start with Pod status and events, then inspect the relevant container logs.
   - Use kubectl logs --previous when the useful error came from a prior container instance.
   - Use kubectl exec for a running container and verify the specific failure before changing it.
+
+recall:
+  takeaways:
+    - "Start with Pod status and events, then inspect the relevant container logs."
+    - "Use kubectl logs --previous when the useful error came from a prior container instance."
+    - "Use kubectl exec for a running container and verify the specific failure before changing it."
+  commands:
+    - "kubectl run debug-test --image=nginx && kubectl wait --for=condition=Ready pod/debug-test --timeout=90s && kubectl get pods"
+    - "kubectl describe pod debug-test"
+    - "kubectl logs debug-test"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 9: Debugging Pods in your own words."
+      model_answer: "\u2022 Start with Pod status and events, then inspect the relevant container logs.\n\u2022 Use kubectl logs --previous when the useful error came from a prior container instance.\n\u2022 Use kubectl exec for a running container and verify the specific failure before changing it."
+  questions:
+    - id: ch09-recall-1
+      type: multiple_choice
+      question: What should you check first when a pod isn't working?
+      explanation: Start with 'get' to see the status, then drill down with describe, logs, exec.
+      options:
+      - kubectl delete the pod
+      - kubectl get pods to see status
+      - kubectl exec into the pod
+      - Restart the cluster
+      correct: 1
+    - id: ch09-recall-2
+      type: command_challenge
+      question: Write the command to see detailed information about pod 'web'
+      explanation: '`kubectl describe pod web` shows events, conditions, and configuration.'
+      expected_contains: kubectl describe
+      alternatives:
+      - kubectl describe pod web
+      - kubectl describe pods web
+    - id: ch09-recall-3
+      type: multiple_choice
+      question: 'CrashLoopBackOff means:'
+      explanation: CrashLoopBackOff = container crashes, restarts, crashes again. Check logs for the error.
+      options:
+      - The image can't be pulled
+      - The container keeps starting and crashing
+      - The pod is waiting for a node
+      - The network is disconnected
+      correct: 1
 
 concepts:
   - title: "The Debugging Toolkit"
@@ -206,6 +254,7 @@ command_practice:
       timeout: 120
       command: "kubectl get pods debug-test"
       expected_contains: "Running"
+    hint: "Start with the kubectl run command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -228,6 +277,7 @@ command_practice:
       required_command_prefix: "kubectl describe pod debug-test"
       command: "kubectl describe pod debug-test"
       expected_contains: "Events"
+    hint: "Start with the kubectl describe command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -245,6 +295,7 @@ command_practice:
       required_command_prefix: "kubectl logs debug-test"
       command: "kubectl logs debug-test"
       expected_contains: ""
+    hint: "Start with the kubectl logs command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -284,6 +335,9 @@ scenarios:
         - type: "resource_state"
           resource: "pod/crashing"
           state: "Running"
+    debrief:
+      cause: "A pod is in CrashLoopBackOff - it keeps crashing and restarting: ``` NAME READY STATUS RESTARTS AGE crashing 0/1 CrashLoopBackOff 5 3m ``` Your mission: Read the error in its logs,"
+      fix: "The log identifies a missing config file. For this lab, replace the Pod with a command that stays running."
     points: 25
     hint_penalty: 5
 
@@ -313,6 +367,9 @@ scenarios:
       type: "history_output"
       command_prefix: "kubectl exec network-debug -- nslookup kubernetes.default.svc.cluster.local"
       expected_contains: "kubernetes.default.svc.cluster.local"
+    debrief:
+      cause: "A Pod reports that it cannot find a Service by name."
+      fix: "kubectl exec network-debug -- nslookup kubernetes.default.svc.cluster.local."
     points: 25
     hint_penalty: 5
 
@@ -327,8 +384,10 @@ quiz:
         - "kubectl exec into the pod"
         - "Restart the cluster"
       correct: 1
+      hint: "Compare the options against 'The Debugging Toolkit': get: Quick status check"
       explanation: "Start with 'get' to see the status, then drill down with describe, logs, exec."
       points: 5
+      retry_hint: "Try again after reviewing 'The Debugging Toolkit'."
 
     - type: "command_challenge"
       question: "Write the command to see detailed information about pod 'web'"
@@ -339,6 +398,7 @@ quiz:
       hint: "Format: kubectl describe pod <name>."
       explanation: "`kubectl describe pod web` shows events, conditions, and configuration."
       points: 10
+      retry_hint: "Format: kubectl describe pod <name>."
 
     - type: "multiple_choice"
       question: "CrashLoopBackOff means:"
@@ -348,8 +408,10 @@ quiz:
         - "The pod is waiting for a node"
         - "The network is disconnected"
       correct: 1
+      hint: "Compare the options against 'The Debugging Toolkit': get: Quick status check"
       explanation: "CrashLoopBackOff = container crashes, restarts, crashes again. Check logs for the error."
       points: 5
+      retry_hint: "Try again after reviewing 'The Debugging Toolkit'."
 
     - type: "command_challenge"
       question: "Write the command to follow logs in real-time for pod 'app'"
@@ -360,14 +422,17 @@ quiz:
       hint: "Format: kubectl logs -f <pod>."
       explanation: "`kubectl logs -f` streams logs like 'tail -f'."
       points: 10
+      retry_hint: "Format: kubectl logs -f <pod>."
 
     - type: "fill_yaml"
       question: "Complete the command to get a shell inside a pod:"
       yaml_template: |
         kubectl exec ____ my-pod -- /bin/sh
       expected: "-it"
+      hint: "Revisit 'The Debugging Toolkit' and match the YAML field in the template; get: Quick status check"
       explanation: "-i = interactive, -t = allocate terminal. Together they give you a shell."
       points: 10
+      retry_hint: "Try again after reviewing 'The Debugging Toolkit'."
 
     - type: "multiple_choice"
       question: "How do you see logs from a crashed container?"
@@ -377,8 +442,10 @@ quiz:
         - "kubectl describe pod"
         - "kubectl get logs pod"
       correct: 1
+      hint: "Compare the options against 'Logs and Interactive Debugging': logs -f follows logs in real-time"
       explanation: "`--previous` shows logs from the previous container instance (before it crashed)."
       points: 5
+      retry_hint: "Try again after reviewing 'Logs and Interactive Debugging'."
 
     - type: "command_challenge"
       question: "Write the command to run 'ls /app' inside pod 'web'"
@@ -389,12 +456,15 @@ quiz:
       hint: "Use 'kubectl exec pod -- command'"
       explanation: "Use `--` to separate kubectl flags from the command to run."
       points: 10
+      retry_hint: "Use 'kubectl exec pod -- command'"
 
     - type: "true_false"
       question: "In 'kubectl logs', the --tail=N flag shows the last N lines."
       correct: true
+      hint: "Check the claim against 'Logs and Interactive Debugging'; remember: logs -f follows logs in real-time"
       explanation: "Correct! `kubectl logs --tail=100` shows only the last 100 lines."
       points: 5
+      retry_hint: "Try again after reviewing 'Logs and Interactive Debugging'."
 
     - type: multiple_choice
       question: A container restarted after a crash. Its current logs are empty, and you need the error from
@@ -406,6 +476,7 @@ quiz:
       - kubectl delete pod POD
       correct: 0
       retry_hint: Ask kubectl for the earlier container instance.
+      hint: "Ask kubectl for the earlier container instance."
       explanation: kubectl logs --previous reads the prior container instance's logs when one is available.
       points: 5
       difficulty: transfer

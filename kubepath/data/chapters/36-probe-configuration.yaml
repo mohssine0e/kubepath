@@ -3,10 +3,56 @@ chapter:
   title: "Probe Configuration"
   description: "Configure HTTP, TCP, and exec probes with proper timing"
 
+  objectives:
+    - "Explain Probe Types."
+    - "Explain Timing Parameters."
+    - "Explain Real-World Probe Examples."
+  prerequisites:
+    - "Chapter 35: Health Probes"
 chapter_summary:
   - HTTP, TCP, and exec probes measure health through different mechanisms.
   - Timeouts, periods, and thresholds determine how quickly transient failures change status.
   - Tune probes using observed healthy behavior while retaining useful failure detection.
+
+recall:
+  takeaways:
+    - "HTTP, TCP, and exec probes measure health through different mechanisms."
+    - "Timeouts, periods, and thresholds determine how quickly transient failures change status."
+    - "Tune probes using observed healthy behavior while retaining useful failure detection."
+  commands:
+    - "cat /tmp/ready"
+    - "test -f /tmp/ready"
+    - "ls /tmp/ready"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 36: Probe Configuration in your own words."
+      model_answer: "\u2022 HTTP, TCP, and exec probes measure health through different mechanisms.\n\u2022 Timeouts, periods, and thresholds determine how quickly transient failures change status.\n\u2022 Tune probes using observed healthy behavior while retaining useful failure detection."
+  questions:
+    - id: ch36-recall-1
+      type: multiple_choice
+      question: Which probe type is best for a MySQL database?
+      explanation: TCP checks if port is open, exec can run mysql commands.
+      options:
+      - HTTP probe
+      - TCP probe or exec probe
+      - gRPC probe
+      - No probe needed
+      correct: 1
+    - id: ch36-recall-2
+      type: fill_yaml
+      question: 'Complete the probe to check if port 6379 is open:'
+      explanation: tcpSocket probe checks if a TCP connection can be made.
+      yaml_template: "livenessProbe:\n  _________:\n    port: 6379\n"
+      expected: tcpSocket
+    - id: ch36-recall-3
+      type: multiple_choice
+      question: What does timeoutSeconds control?
+      explanation: timeoutSeconds is how long to wait for a probe response.
+      options:
+      - Time between probes
+      - Time to wait before first probe
+      - Maximum time for probe response
+      - Total time before restart
+      correct: 2
 
 concepts:
   - title: "Probe Types"
@@ -294,6 +340,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get pod tcp-probe-pod -o jsonpath='{.spec.containers[0].livenessProbe.tcpSocket.port}'"
       expected_contains: "6379"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -330,6 +377,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get pod exec-probe-pod -o jsonpath='{.spec.containers[0].livenessProbe.exec.command}'"
       expected_contains: "cat"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -382,6 +430,7 @@ command_practice:
         - type: "command_output"
           command: "kubectl get pod full-probes-pod -o jsonpath='{.spec.containers[0].readinessProbe.httpGet.path}'"
           expected_equals: "/"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -423,6 +472,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get pod slow-health -o jsonpath='{.status.containerStatuses[0].ready}'"
           expected_equals: "true"
+    debrief:
+      cause: "The container is healthy, but its exec liveness check takes three seconds."
+      fix: "Set timeoutSeconds to 5 or more"
     points: 25
     hint_penalty: 5
 
@@ -466,6 +518,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get pod wrong-probe-type -o jsonpath='{.status.containerStatuses[0].ready}'"
           expected_equals: "true"
+    debrief:
+      cause: "An HTTP probe is configured for a database that doesn't have HTTP: ``` Liveness probe failed: Get \"http://...\": connection refused ``` Your mission: Change to the correct probe typ"
+      fix: "HttpGet to tcpSocket with port 5432"
     points: 25
     hint_penalty: 5
 
@@ -480,8 +535,10 @@ quiz:
         - "gRPC probe"
         - "No probe needed"
       correct: 1
+      hint: "Compare the options against 'Probe Types': HTTP: check endpoint, 2xx/3xx = success"
       explanation: "TCP checks if port is open, exec can run mysql commands."
       points: 5
+      retry_hint: "Try again after reviewing 'Probe Types'."
 
     - type: "fill_yaml"
       question: "Complete the probe to check if port 6379 is open:"
@@ -490,8 +547,10 @@ quiz:
           _________:
             port: 6379
       expected: "tcpSocket"
+      hint: "Revisit 'Probe Types' and match the YAML field in the template; HTTP: check endpoint, 2xx/3xx = success"
       explanation: "tcpSocket probe checks if a TCP connection can be made."
       points: 10
+      retry_hint: "Try again after reviewing 'Probe Types'."
 
     - type: "multiple_choice"
       question: "What does timeoutSeconds control?"
@@ -501,14 +560,18 @@ quiz:
         - "Maximum time for probe response"
         - "Total time before restart"
       correct: 2
+      hint: "Compare the options against 'Probe Types': HTTP: check endpoint, 2xx/3xx = success"
       explanation: "timeoutSeconds is how long to wait for a probe response."
       points: 5
+      retry_hint: "Try again after reviewing 'Probe Types'."
 
     - type: "true_false"
       question: "An exec probe succeeds if the command exits with code 0."
       correct: true
+      hint: "Check the claim against 'Probe Types'; remember: HTTP: check endpoint, 2xx/3xx = success"
       explanation: "Exit code 0 = success, any other code = failure."
       points: 5
+      retry_hint: "Try again after reviewing 'Probe Types'."
 
     - type: "fill_yaml"
       question: "Complete to run a custom health check command:"
@@ -518,8 +581,10 @@ quiz:
             command:
             - /bin/check-health.sh
       expected: "exec"
+      hint: "Revisit 'Probe Types' and match the YAML field in the template; HTTP: check endpoint, 2xx/3xx = success"
       explanation: "exec probe runs a command inside the container."
       points: 10
+      retry_hint: "Try again after reviewing 'Probe Types'."
 
     - type: "multiple_choice"
       question: "What HTTP status codes indicate a successful probe?"
@@ -529,8 +594,10 @@ quiz:
         - "200-399"
         - "Any status code"
       correct: 2
+      hint: "Compare the options against 'Probe Types': HTTP: check endpoint, 2xx/3xx = success"
       explanation: "HTTP probes consider 200-399 as success."
       points: 5
+      retry_hint: "Try again after reviewing 'Probe Types'."
 
     - type: "command_challenge"
       question: "Write a probe command to check if file /tmp/ready exists"
@@ -542,6 +609,7 @@ quiz:
       hint: "Format: test -f <path> (or cat <path>); probe commands run inside the container."
       explanation: "cat /tmp/ready or test -f /tmp/ready checks file existence."
       points: 10
+      retry_hint: "Format: test -f <path> (or cat <path>); probe commands run inside the container."
 
     - type: "multiple_choice"
       question: "What's the default value for failureThreshold?"
@@ -551,8 +619,10 @@ quiz:
         - "5"
         - "10"
       correct: 1
+      hint: "Compare the options against 'Timing Parameters': initialDelaySeconds: wait before first check"
       explanation: "Default failureThreshold is 3 consecutive failures."
       points: 5
+      retry_hint: "Try again after reviewing 'Timing Parameters'."
 
     - type: multiple_choice
       question: An HTTP probe times out at one second while the healthy endpoint normally takes two seconds
@@ -564,6 +634,7 @@ quiz:
       - The Pod label key
       correct: 0
       retry_hint: The failure threshold is about response time, not the URL.
+      hint: "The failure threshold is about response time, not the URL."
       explanation: Increase timeoutSeconds based on observed healthy latency while keeping a useful failure
         signal.
       points: 5

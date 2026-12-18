@@ -3,10 +3,49 @@ chapter:
   title: "Network Policies Basics"
   description: "Control traffic flow between pods with network policies"
 
+  objectives:
+    - "Explain Why Network Policies?."
+    - "Explain Network Policy Structure."
+    - "Explain Default Deny Policies."
+  prerequisites:
+    - "Chapter 32: Helm Basics"
 chapter_summary:
   - NetworkPolicies select Pods and allow stated ingress or egress traffic.
   - A default-deny egress policy can also block DNS unless DNS is allowed.
   - Policy enforcement depends on the cluster networking implementation.
+
+recall:
+  takeaways:
+    - "NetworkPolicies select Pods and allow stated ingress or egress traffic."
+    - "A default-deny egress policy can also block DNS unless DNS is allowed."
+    - "Policy enforcement depends on the cluster networking implementation."
+  commands:
+    - "kubectl get networkpolicies"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 33: Network Policies Basics in your own words."
+      model_answer: "\u2022 NetworkPolicies select Pods and allow stated ingress or egress traffic.\n\u2022 A default-deny egress policy can also block DNS unless DNS is allowed.\n\u2022 Policy enforcement depends on the cluster networking implementation."
+  questions:
+    - id: ch33-recall-1
+      type: multiple_choice
+      question: What is the default network policy in Kubernetes?
+      explanation: By default, Kubernetes allows all pod-to-pod communication.
+      options:
+      - Deny all traffic
+      - Allow all traffic
+      - Allow only within namespace
+      - No default, must be configured
+      correct: 1
+    - id: ch33-recall-2
+      type: fill_yaml
+      question: 'Complete the policy to apply to pods with label app=db:'
+      explanation: podSelector identifies which pods the policy applies to.
+      yaml_template: "spec:\n  ___________:\n    matchLabels:\n      app: db\n"
+      expected: podSelector
+    - id: ch33-recall-3
+      type: true_false
+      question: An empty podSelector {} selects all pods in the namespace.
+      explanation: Empty podSelector means the policy applies to all pods.
+      correct: true
 
 concepts:
   - title: "Why Network Policies?"
@@ -282,6 +321,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get networkpolicy deny-all-ingress"
       expected_contains: "deny-all-ingress"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -317,6 +357,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get networkpolicy allow-frontend-to-backend"
       expected_contains: "allow-frontend-to-backend"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -333,6 +374,7 @@ command_practice:
       required_command_prefix: "kubectl get networkpolicies"
       command: "kubectl get networkpolicies"
       expected_contains: "allow-frontend-to-backend"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -397,6 +439,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get networkpolicy backend-policy -o jsonpath='{.spec.ingress[0].from[0].podSelector.matchLabels.app}'"
           expected_equals: "frontend"
+    debrief:
+      cause: "A policy selects backend Pods but allows sources labeled app=api."
+      fix: "Policy to allow from app=frontend"
     points: 25
     hint_penalty: 5
 
@@ -444,6 +489,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get networkpolicy strict-egress -o jsonpath='{.spec.egress[0].to[0].namespaceSelector.matchLabels}'"
           expected_contains: "kube-system"
+    debrief:
+      cause: "After applying egress deny-all, pods can't resolve DNS: ``` $ kubectl exec my-pod -- nslookup kubernetes ;; connection timed out; no servers could be reached ``` Your mission: Allo"
+      fix: "Add egress rule allowing UDP/TCP 53 to kube-system"
     points: 25
     hint_penalty: 5
 
@@ -458,8 +506,10 @@ quiz:
         - "Allow only within namespace"
         - "No default, must be configured"
       correct: 1
+      hint: "Compare the options against 'Network Policy Structure': podSelector targets pods the policy applies to"
       explanation: "By default, Kubernetes allows all pod-to-pod communication."
       points: 5
+      retry_hint: "Try again after reviewing 'Network Policy Structure'."
 
     - type: "fill_yaml"
       question: "Complete the policy to apply to pods with label app=db:"
@@ -469,14 +519,18 @@ quiz:
             matchLabels:
               app: db
       expected: "podSelector"
+      hint: "Revisit 'Network Policy Structure' and match the YAML field in the template; podSelector targets pods the policy applies to"
       explanation: "podSelector identifies which pods the policy applies to."
       points: 10
+      retry_hint: "Try again after reviewing 'Network Policy Structure'."
 
     - type: "true_false"
       question: "An empty podSelector {} selects all pods in the namespace."
       correct: true
+      hint: "Check the claim against 'Network Policy Structure'; remember: podSelector targets pods the policy applies to"
       explanation: "Empty podSelector means the policy applies to all pods."
       points: 5
+      retry_hint: "Try again after reviewing 'Network Policy Structure'."
 
     - type: "multiple_choice"
       question: "What happens with 'policyTypes: [Ingress]' and no ingress rules?"
@@ -486,8 +540,10 @@ quiz:
         - "The policy has no effect"
         - "Only egress is affected"
       correct: 1
+      hint: "Compare the options against 'Network Policy Structure': podSelector targets pods the policy applies to"
       explanation: "Declaring Ingress policy type with no rules = deny all ingress."
       points: 5
+      retry_hint: "Try again after reviewing 'Network Policy Structure'."
 
     - type: "command_challenge"
       question: "Write the command to list all network policies"
@@ -499,6 +555,7 @@ quiz:
       hint: "Format: kubectl get networkpolicy."
       explanation: "`kubectl get networkpolicies` or `kubectl get netpol`"
       points: 10
+      retry_hint: "Format: kubectl get networkpolicy."
 
     - type: "multiple_choice"
       question: "Which CNI plugins support Network Policies?"
@@ -508,8 +565,10 @@ quiz:
         - "Calico, Cilium, and others (not all)"
         - "Network policies don't need CNI"
       correct: 2
+      hint: "Compare the options against 'Why Network Policies?': Default: all pods can communicate"
       explanation: "Not all CNIs support policies. Calico, Cilium, Weave do."
       points: 5
+      retry_hint: "Try again after reviewing 'Why Network Policies?'."
 
     - type: "fill_yaml"
       question: "Complete the policy to control both ingress and egress:"
@@ -519,14 +578,18 @@ quiz:
           - Ingress
           - ______
       expected: "Egress"
+      hint: "Revisit 'Network Policy Structure' and match the YAML field in the template; podSelector targets pods the policy applies to"
       explanation: "policyTypes can include Ingress, Egress, or both."
       points: 10
+      retry_hint: "Try again after reviewing 'Network Policy Structure'."
 
     - type: "true_false"
       question: "Blocking egress also blocks DNS resolution."
       correct: true
+      hint: "Check the claim against 'Default Deny Policies'; remember: Empty rules = deny all"
       explanation: "DNS uses egress. If blocked, you need to explicitly allow port 53."
       points: 5
+      retry_hint: "Try again after reviewing 'Default Deny Policies'."
 
     - type: multiple_choice
       question: A default-deny egress NetworkPolicy protects an app, but the app can no longer resolve Service
@@ -538,6 +601,7 @@ quiz:
       - No egress because DNS is always exempt
       correct: 0
       retry_hint: DNS queries are outbound traffic from the Pod.
+      hint: "DNS queries are outbound traffic from the Pod."
       explanation: A deny egress policy can block DNS. Add a narrow rule for the cluster DNS destination and
         the required DNS ports.
       points: 5

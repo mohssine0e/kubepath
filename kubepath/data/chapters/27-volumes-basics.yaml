@@ -3,10 +3,50 @@ chapter:
   title: "Volumes Basics"
   description: "Add persistent and ephemeral storage to your pods"
 
+  objectives:
+    - "Explain Why Volumes?."
+    - "Explain emptyDir Volumes."
+    - "Explain hostPath Volumes."
+  prerequisites:
+    - "Chapter 26: Admission Control Overview"
 chapter_summary:
   - emptyDir data survives container restarts within one Pod but disappears with that Pod.
   - Volume mounts let containers in a Pod share files at chosen paths.
   - Use persistent storage for data that must survive Pod replacement; treat hostPath carefully.
+
+recall:
+  takeaways:
+    - "emptyDir data survives container restarts within one Pod but disappears with that Pod."
+    - "Volume mounts let containers in a Pod share files at chosen paths."
+    - "Use persistent storage for data that must survive Pod replacement; treat hostPath carefully."
+  commands:
+    - "kubectl wait --for=condition=Ready pod/emptydir-pod --timeout=90s && kubectl exec emptydir-pod -- sh -c 'echo hello > /scratch/test.txt && cat /scratch/test.txt'"
+    - "kubectl describe pod emptydir-pod | grep -A5 Volumes"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 27: Volumes Basics in your own words."
+      model_answer: "\u2022 emptyDir data survives container restarts within one Pod but disappears with that Pod.\n\u2022 Volume mounts let containers in a Pod share files at chosen paths.\n\u2022 Use persistent storage for data that must survive Pod replacement; treat hostPath carefully."
+  questions:
+    - id: ch27-recall-1
+      type: multiple_choice
+      question: What happens to an emptyDir volume when the pod is deleted?
+      explanation: emptyDir is tied to the pod lifecycle - deleted when pod is removed.
+      options:
+      - It persists on the node
+      - It's deleted along with the pod
+      - It's backed up automatically
+      - It's moved to another pod
+      correct: 1
+    - id: ch27-recall-2
+      type: fill_yaml
+      question: 'Complete the volume spec for an emptyDir:'
+      explanation: 'emptyDir: {} creates an empty directory volume.'
+      yaml_template: "volumes:\n- name: scratch\n  _______: {}\n"
+      expected: emptyDir
+    - id: ch27-recall-3
+      type: true_false
+      question: hostPath volumes are recommended for production workloads.
+      explanation: hostPath is a security risk and not portable. Use PersistentVolumes instead.
+      correct: false
 
 concepts:
   - title: "Why Volumes?"
@@ -281,6 +321,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get pod emptydir-pod -o jsonpath='{.spec.volumes[0].emptyDir}'"
       expected_contains: "{}"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -298,6 +339,7 @@ command_practice:
       timeout: 120
       command: "kubectl exec emptydir-pod -- cat /scratch/test.txt"
       expected_contains: "hello"
+    hint: "Start with the kubectl wait command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -315,6 +357,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl describe pod emptydir-pod"
       expected_contains: "scratch"
+    hint: "Start with the kubectl describe command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -353,6 +396,9 @@ scenarios:
       type: "command_output"
       command: "kubectl exec write-pod -- sh -c 'touch /data/test && echo writable'"
       expected_equals: "writable"
+    debrief:
+      cause: "A pod is failing because the container can't write to the mounted volume: ``` $ kubectl exec write-pod -- touch /data/test touch: /data/test: Read-only file system ``` Your mission"
+      fix: "Remove readOnly or set it to false"
     points: 25
     hint_penalty: 5
 
@@ -388,6 +434,9 @@ scenarios:
       type: "command_output"
       command: "kubectl get pod missing-mount -o jsonpath='{.spec.containers[0].volumeMounts}'"
       expected_contains: "data"
+    debrief:
+      cause: "A pod has a volume defined but nothing appears at the mount path: ``` $ kubectl exec data-pod -- ls /data ls: /data: No such file or directory ``` Your mission: Fix the missing vol"
+      fix: "Add volumeMounts with name: data and mountPath: /data"
     points: 25
     hint_penalty: 5
 
@@ -402,8 +451,10 @@ quiz:
         - "It's backed up automatically"
         - "It's moved to another pod"
       correct: 1
+      hint: "Compare the options against 'emptyDir Volumes': emptyDir starts empty, deleted with pod"
       explanation: "emptyDir is tied to the pod lifecycle - deleted when pod is removed."
       points: 5
+      retry_hint: "Try again after reviewing 'emptyDir Volumes'."
 
     - type: "fill_yaml"
       question: "Complete the volume spec for an emptyDir:"
@@ -412,14 +463,18 @@ quiz:
         - name: scratch
           _______: {}
       expected: "emptyDir"
+      hint: "Revisit 'emptyDir Volumes' and match the YAML field in the template; emptyDir starts empty, deleted with pod"
       explanation: "emptyDir: {} creates an empty directory volume."
       points: 10
+      retry_hint: "Try again after reviewing 'emptyDir Volumes'."
 
     - type: "true_false"
       question: "hostPath volumes are recommended for production workloads."
       correct: false
+      hint: "Check the claim against 'hostPath Volumes'; remember: Mounts node filesystem into pod"
       explanation: "hostPath is a security risk and not portable. Use PersistentVolumes instead."
       points: 5
+      retry_hint: "Try again after reviewing 'hostPath Volumes'."
 
     - type: "multiple_choice"
       question: "What is emptyDir with 'medium: Memory' useful for?"
@@ -429,8 +484,10 @@ quiz:
         - "Network storage"
         - "Encrypted storage"
       correct: 1
+      hint: "Compare the options against 'emptyDir Volumes': emptyDir starts empty, deleted with pod"
       explanation: "Memory-backed emptyDir is faster but uses RAM and is lost on pod delete."
       points: 5
+      retry_hint: "Try again after reviewing 'emptyDir Volumes'."
 
     - type: "fill_yaml"
       question: "Complete the volumeMount to mount 'data' at '/app/data':"
@@ -439,8 +496,10 @@ quiz:
         - name: data
           _________: /app/data
       expected: "mountPath"
+      hint: "Revisit 'Why Volumes?' and match the YAML field in the template; Container filesystems are ephemeral"
       explanation: "mountPath specifies where the volume appears in the container."
       points: 10
+      retry_hint: "Try again after reviewing 'Why Volumes?'."
 
     - type: "multiple_choice"
       question: "Can multiple containers in a pod share the same volume?"
@@ -450,8 +509,10 @@ quiz:
         - "Only if they're the same image"
         - "Only with emptyDir"
       correct: 1
+      hint: "Compare the options against 'Why Volumes?': Container filesystems are ephemeral"
       explanation: "Any container in a pod can mount any volume defined in that pod."
       points: 5
+      retry_hint: "Try again after reviewing 'Why Volumes?'."
 
     - type: "command_challenge"
       question: "Write the command to list volumes in pod 'my-pod'"
@@ -462,12 +523,15 @@ quiz:
       hint: "Format: kubectl describe pod <name> (or kubectl get pod <name> -o yaml)."
       explanation: "kubectl describe or get -o yaml shows volume configuration."
       points: 10
+      retry_hint: "Format: kubectl describe pod <name> (or kubectl get pod <name> -o yaml)."
 
     - type: "true_false"
       question: "emptyDir survives container restarts within the same pod."
       correct: true
+      hint: "Check the claim against 'emptyDir Volumes'; remember: emptyDir starts empty, deleted with pod"
       explanation: "emptyDir persists across container restarts but is deleted with the pod."
       points: 5
+      retry_hint: "Try again after reviewing 'emptyDir Volumes'."
 
     - type: multiple_choice
       question: A Pod writes important data to emptyDir and is later replaced. The data disappears. Which
@@ -479,6 +543,7 @@ quiz:
       - A readiness probe
       correct: 0
       retry_hint: Choose storage with a lifecycle separate from the Pod.
+      hint: "Choose storage with a lifecycle separate from the Pod."
       explanation: emptyDir is tied to a Pod's lifetime. A PVC-backed volume can preserve data across Pod
         replacements when its underlying storage is retained.
       points: 5

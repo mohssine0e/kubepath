@@ -3,10 +3,53 @@ chapter:
   title: "Multi-Container Pods"
   description: "Learn about sidecar patterns and init containers"
 
+  objectives:
+    - "Explain Why Multiple Containers?."
+    - "Explain Init Containers."
+    - "Explain Sidecar Containers."
+  prerequisites:
+    - "Chapter 7: Pod YAML Anatomy"
 chapter_summary:
   - Init containers run in order and must finish before main containers start.
   - Containers in one Pod share networking and can communicate through shared volumes.
   - Specify the container with -c when inspecting logs in a multi-container Pod.
+
+recall:
+  takeaways:
+    - "Init containers run in order and must finish before main containers start."
+    - "Containers in one Pod share networking and can communicate through shared volumes."
+    - "Specify the container with -c when inspecting logs in a multi-container Pod."
+  commands:
+    - "kubectl logs init-demo -c init-wait"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 8: Multi-Container Pods in your own words."
+      model_answer: "\u2022 Init containers run in order and must finish before main containers start.\n\u2022 Containers in one Pod share networking and can communicate through shared volumes.\n\u2022 Specify the container with -c when inspecting logs in a multi-container Pod."
+  questions:
+    - id: ch08-recall-1
+      type: multiple_choice
+      question: When do init containers run?
+      explanation: Init containers run first and must complete successfully before main containers start.
+      options:
+      - After main containers start
+      - At the same time as main containers
+      - Before main containers, and must complete first
+      - Only when the pod is deleted
+      correct: 2
+    - id: ch08-recall-2
+      type: true_false
+      question: Containers in the same pod share the same network namespace.
+      explanation: Yes! They can communicate via localhost and share the same IP address.
+      correct: true
+    - id: ch08-recall-3
+      type: multiple_choice
+      question: What happens if an init container fails?
+      explanation: If an init container fails, Kubernetes restarts the pod to try again.
+      options:
+      - The pod continues with main containers
+      - The pod restarts and tries the init container again
+      - The pod is deleted
+      - Nothing - init containers are optional
+      correct: 1
 
 concepts:
   - title: "Why Multiple Containers?"
@@ -225,6 +268,7 @@ command_practice:
       resource: "pod/init-demo"
       state: "Running"
       timeout: 60
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -247,6 +291,7 @@ command_practice:
       required_command_prefix: "kubectl logs init-demo -c init-wait"
       command: "kubectl logs init-demo -c init-wait"
       expected_contains: "Done"
+    hint: "Start with the kubectl logs command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -288,6 +333,7 @@ command_practice:
       resource: "pod/sidecar-demo"
       state: "Running"
       timeout: 60
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -324,6 +370,9 @@ scenarios:
       type: "resource_state"
       resource: "pod/stuck-init"
       state: "Running"
+    debrief:
+      cause: "A pod is stuck in \"Init:0/1\" status and never becomes Ready: ``` NAME READY STATUS RESTARTS AGE stuck-init 0/1 Init:0/1 0 5m ``` Your mission: Figure out why the init container isn"
+      fix: "Delete and recreate with a proper init command: kubectl delete pod stuck-init"
     points: 25
     hint_penalty: 5
 
@@ -373,14 +422,18 @@ quiz:
         - "Before main containers, and must complete first"
         - "Only when the pod is deleted"
       correct: 2
+      hint: "Compare the options against 'Init Containers': Init containers run before main containers"
       explanation: "Init containers run first and must complete successfully before main containers start."
       points: 5
+      retry_hint: "Try again after reviewing 'Init Containers'."
 
     - type: "true_false"
       question: "Containers in the same pod share the same network namespace."
       correct: true
+      hint: "Check the claim against 'Why Multiple Containers?'; remember: Containers in a pod share network and can share storage"
       explanation: "Yes! They can communicate via localhost and share the same IP address."
       points: 5
+      retry_hint: "Try again after reviewing 'Why Multiple Containers?'."
 
     - type: "multiple_choice"
       question: "What happens if an init container fails?"
@@ -390,8 +443,10 @@ quiz:
         - "The pod is deleted"
         - "Nothing - init containers are optional"
       correct: 1
+      hint: "Compare the options against 'Init Containers': Init containers run before main containers"
       explanation: "If an init container fails, Kubernetes restarts the pod to try again."
       points: 5
+      retry_hint: "Try again after reviewing 'Init Containers'."
 
     - type: "fill_yaml"
       question: "Complete the spec to add an init container:"
@@ -401,8 +456,10 @@ quiz:
           - name: init-setup
             image: busybox
       expected: "initContainers"
+      hint: "Revisit 'Init Containers' and match the YAML field in the template; Init containers run before main containers"
       explanation: "Init containers are defined in the 'initContainers' field, separate from 'containers'."
       points: 10
+      retry_hint: "Try again after reviewing 'Init Containers'."
 
     - type: "multiple_choice"
       question: "Which is a common use case for sidecar containers?"
@@ -412,8 +469,10 @@ quiz:
         - "Storing persistent data"
         - "Scheduling pods to nodes"
       correct: 1
+      hint: "Compare the options against 'Sidecar Containers': Sidecars run alongside the main container"
       explanation: "Sidecars commonly handle logging, proxying, config sync - supporting tasks for the main app."
       points: 5
+      retry_hint: "Try again after reviewing 'Sidecar Containers'."
 
     - type: "command_challenge"
       question: "Write the command to view logs from a specific container named 'sidecar' in pod 'myapp'"
@@ -424,12 +483,15 @@ quiz:
       hint: "Format: kubectl logs <pod> -c <container>."
       explanation: "`kubectl logs <pod> -c <container>` shows logs from a specific container."
       points: 10
+      retry_hint: "Format: kubectl logs <pod> -c <container>."
 
     - type: "true_false"
       question: "Init containers can share volumes with main containers."
       correct: true
+      hint: "Check the claim against 'Init Containers'; remember: Init containers run before main containers"
       explanation: "Yes! Init containers can prepare data in a volume that main containers then use."
       points: 5
+      retry_hint: "Try again after reviewing 'Init Containers'."
 
     - type: "multiple_choice"
       question: "If a pod has 3 init containers, in what order do they run?"
@@ -439,8 +501,10 @@ quiz:
         - "Random order"
         - "Main containers first, then init"
       correct: 1
+      hint: "Compare the options against 'Init Containers': Init containers run before main containers"
       explanation: "Init containers run sequentially in the order they're defined. Each must complete before the next starts."
       points: 5
+      retry_hint: "Try again after reviewing 'Init Containers'."
 
     - type: multiple_choice
       question: A Pod's main container never starts because its init container waits forever for a missing
@@ -452,6 +516,7 @@ quiz:
       - Read only the main container's logs
       correct: 1
       retry_hint: The main container has not started yet.
+      hint: "The main container has not started yet."
       explanation: Init containers must complete before the main containers start, so fix the dependency or
         the init logic that blocks completion.
       points: 5

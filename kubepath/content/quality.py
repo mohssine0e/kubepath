@@ -127,6 +127,15 @@ def audit_content() -> list[ContentIssue]:
         chapter = load_chapter(number)
         if chapter["chapter"]["number"] != number:
             issues.append(ContentIssue(number, "chapter", "chapter number differs from filename"))
+        if not chapter["chapter"].get("objectives"):
+            issues.append(ContentIssue(number, "chapter", "chapter needs objectives"))
+        if number > 1 and not chapter["chapter"].get("prerequisites"):
+            issues.append(ContentIssue(number, "chapter", "chapter needs prerequisites"))
+        recall = chapter.get("recall", {})
+        if not recall.get("questions"):
+            issues.append(ContentIssue(number, "recall", "chapter needs authored recall questions"))
+        if not recall.get("explain"):
+            issues.append(ContentIssue(number, "recall", "chapter needs an explain prompt"))
         for section in ("command_practice", "scenarios"):
             seen = set()
             for item in chapter.get(section, []):
@@ -136,7 +145,12 @@ def audit_content() -> list[ContentIssue]:
                 seen.add(identifier)
                 if section == "command_practice":
                     issues.extend(_check_practice(number, identifier, item))
+                    if not item.get("hint"):
+                        issues.append(ContentIssue(number, identifier, "practice needs a hint"))
                 if section == "scenarios":
+                    debrief = item.get("debrief", {})
+                    if not isinstance(debrief, dict) or not debrief.get("cause") or not debrief.get("fix"):
+                        issues.append(ContentIssue(number, identifier, "scenario needs debrief cause and fix"))
                     issues.extend(_check_validation(number, identifier, item.get("solution_validation", {})))
                     issues.extend(_check_starter_manifest(number, identifier, item.get("manifest", "")))
                     setup = item.get("helm_setup")
@@ -153,8 +167,10 @@ def audit_content() -> list[ContentIssue]:
             difficulty = question.get("difficulty")
             if difficulty not in {None, "foundation", "application", "transfer"}:
                 issues.append(ContentIssue(number, f"quiz-{index}", "unknown difficulty label"))
-            if difficulty == "transfer" and not question.get("retry_hint"):
-                issues.append(ContentIssue(number, f"quiz-{index}", "transfer question needs a retry hint"))
+            if not question.get("hint"):
+                issues.append(ContentIssue(number, f"quiz-{index}", "question needs a hint"))
+            if not question.get("retry_hint"):
+                issues.append(ContentIssue(number, f"quiz-{index}", "question needs a retry hint"))
             authored_concept = question.get("review_concept")
             if authored_concept is not None and (
                 type(authored_concept) is not int

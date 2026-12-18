@@ -3,10 +3,57 @@ chapter:
   title: "API Deprecations & Custom Resources"
   description: "Navigate API versions and extend Kubernetes with CRDs"
 
+  objectives:
+    - "Explain API Versions and Deprecation."
+    - "Explain Handling API Deprecations."
+    - "Explain Custom Resource Definitions (CRDs)."
+  prerequisites:
+    - "Chapter 37: Monitoring & Logging"
 chapter_summary:
   - Discover served API versions before applying old manifests after an upgrade.
   - Migrate deprecated manifests before their API version is removed.
   - CRDs extend the API with new resource types and schemas that kubectl can inspect.
+
+recall:
+  takeaways:
+    - "Discover served API versions before applying old manifests after an upgrade."
+    - "Migrate deprecated manifests before their API version is removed."
+    - "CRDs extend the API with new resource types and schemas that kubectl can inspect."
+  commands:
+    - "kubectl api-versions"
+    - "kubectl api-resources --api-group=apps"
+    - "kubectl get crds"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 38: API Deprecations & Custom Resources in your own words."
+      model_answer: "\u2022 Discover served API versions before applying old manifests after an upgrade.\n\u2022 Migrate deprecated manifests before their API version is removed.\n\u2022 CRDs extend the API with new resource types and schemas that kubectl can inspect."
+  questions:
+    - id: ch38-recall-1
+      type: multiple_choice
+      question: What does 'v1beta1' indicate about an API version?
+      explanation: Beta means well-tested but schema may still change before GA.
+      options:
+      - It's the first version ever released
+      - It's in beta testing, mostly stable but may change
+      - It's completely stable and won't change
+      - It's deprecated and should not be used
+      correct: 1
+    - id: ch38-recall-2
+      type: command_challenge
+      question: Write the command to list all API versions in the cluster
+      explanation: '`kubectl api-versions` lists all available API versions.'
+      expected_contains: api-versions
+      alternatives:
+      - kubectl api-versions
+    - id: ch38-recall-3
+      type: multiple_choice
+      question: What happens when you apply YAML with a removed API version?
+      explanation: Removed APIs return an error - the resource type doesn't exist anymore.
+      options:
+      - It works but shows a warning
+      - It automatically converts to the new version
+      - It fails with 'no matches for kind' error
+      - It creates the resource in a degraded state
+      correct: 2
 
 concepts:
   - title: "API Versions and Deprecation"
@@ -256,6 +303,7 @@ command_practice:
       required_command_prefix: "kubectl api-versions"
       command: "kubectl api-versions | head -5"
       expected_contains: "v1"
+    hint: "Start with the kubectl api-versions command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -272,6 +320,7 @@ command_practice:
       required_command_prefix: "kubectl api-resources --api-group=apps"
       command: "kubectl api-resources --api-group=apps"
       expected_contains: "Deployment"
+    hint: "Start with the kubectl api-resources command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -288,6 +337,7 @@ command_practice:
       required_command_prefix: "kubectl get crds"
       command: "kubectl get crds"
       expected_nonempty: true
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -327,6 +377,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get deployment old-api-deploy -o jsonpath='{.spec.template.metadata.labels.app}'"
           expected_equals: "oldapi"
+    debrief:
+      cause: "Your CI/CD pipeline is failing with a deprecation error: ``` error: unable to recognize \"deploy.yaml\": no matches for kind \"Deployment\" in version \"extensions/v1beta1\" ``` The reje"
+      fix: "ApiVersion from 'extensions/v1beta1' to 'apps/v1' and add selector"
     points: 25
     hint_penalty: 5
 
@@ -356,6 +409,9 @@ scenarios:
         - type: "history_output"
           command_prefix: "kubectl explain customresourcedefinitions.spec.versions"
           expected_contains: "versions"
+    debrief:
+      cause: "A Certificate is available only when its CustomResourceDefinition has been installed."
+      fix: "Customresourcedefinitions.spec.versions with kubectl explain"
     points: 25
     hint_penalty: 5
 
@@ -370,8 +426,10 @@ quiz:
         - "It's completely stable and won't change"
         - "It's deprecated and should not be used"
       correct: 1
+      hint: "Compare the options against 'API Versions and Deprecation': Alpha = experimental, Beta = testing, Stable = production"
       explanation: "Beta means well-tested but schema may still change before GA."
       points: 5
+      retry_hint: "Try again after reviewing 'API Versions and Deprecation'."
 
     - type: "command_challenge"
       question: "Write the command to list all API versions in the cluster"
@@ -381,6 +439,7 @@ quiz:
       hint: "Format: kubectl api-versions."
       explanation: "`kubectl api-versions` lists all available API versions."
       points: 10
+      retry_hint: "Format: kubectl api-versions."
 
     - type: "multiple_choice"
       question: "What happens when you apply YAML with a removed API version?"
@@ -390,8 +449,10 @@ quiz:
         - "It fails with 'no matches for kind' error"
         - "It creates the resource in a degraded state"
       correct: 2
+      hint: "Compare the options against 'API Versions and Deprecation': Alpha = experimental, Beta = testing, Stable = production"
       explanation: "Removed APIs return an error - the resource type doesn't exist anymore."
       points: 5
+      retry_hint: "Try again after reviewing 'API Versions and Deprecation'."
 
     - type: "fill_yaml"
       question: "Complete the modern Deployment apiVersion:"
@@ -399,8 +460,10 @@ quiz:
         apiVersion: _____
         kind: Deployment
       expected: "apps/v1"
+      hint: "Revisit 'Custom Resource Definitions (CRDs)' and match the YAML field in the template; CRDs define new resource types"
       explanation: "Deployments use apps/v1, not extensions/v1beta1."
       points: 10
+      retry_hint: "Try again after reviewing 'Custom Resource Definitions (CRDs)'."
 
     - type: "multiple_choice"
       question: "What is a Custom Resource Definition (CRD)?"
@@ -410,8 +473,10 @@ quiz:
         - "A deprecated feature replaced by Operators"
         - "A configuration file for kubectl"
       correct: 1
+      hint: "Compare the options against 'Custom Resource Definitions (CRDs)': CRDs define new resource types"
       explanation: "CRDs let you define entirely new resource types in Kubernetes."
       points: 5
+      retry_hint: "Try again after reviewing 'Custom Resource Definitions (CRDs)'."
 
     - type: "command_challenge"
       question: "Write the command to list all CRDs in the cluster"
@@ -423,12 +488,15 @@ quiz:
       hint: "Format: kubectl get customresourcedefinitions (or crd)."
       explanation: "`kubectl get crds` lists all Custom Resource Definitions."
       points: 10
+      retry_hint: "Format: kubectl get customresourcedefinitions (or crd)."
 
     - type: "true_false"
       question: "You can use kubectl commands like 'get' and 'describe' with custom resources."
       correct: true
+      hint: "Check the claim against 'Custom Resource Definitions (CRDs)'; remember: CRDs define new resource types"
       explanation: "Once CRDs are installed, custom resources work like built-in ones."
       points: 5
+      retry_hint: "Try again after reviewing 'Custom Resource Definitions (CRDs)'."
 
     - type: "multiple_choice"
       question: "When should you update manifests for API deprecations?"
@@ -438,8 +506,10 @@ quiz:
         - "Only when resources stop working"
         - "Deprecation warnings can be ignored"
       correct: 1
+      hint: "Compare the options against 'Handling API Deprecations': kubectl warns about deprecated APIs"
       explanation: "Update manifests BEFORE upgrading to avoid failures."
       points: 5
+      retry_hint: "Try again after reviewing 'Handling API Deprecations'."
 
     - type: multiple_choice
       question: After a cluster upgrade, an old Deployment manifest using a removed API version is rejected.
@@ -451,6 +521,7 @@ quiz:
       - Change only the manifest filename
       correct: 0
       retry_hint: A removed API cannot be restored by repeating the request.
+      hint: "A removed API cannot be restored by repeating the request."
       explanation: Update the manifest to a currently served Deployment API, including required selector and
         Pod template fields, then validate it before applying.
       points: 5

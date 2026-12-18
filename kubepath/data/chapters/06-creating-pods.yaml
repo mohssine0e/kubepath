@@ -3,10 +3,58 @@ chapter:
   title: "Creating Pods"
   description: "Learn different ways to create and manage pods"
 
+  objectives:
+    - "Explain Imperative vs Declarative."
+    - "Explain Creating Pods Imperatively."
+    - "Explain Creating Pods Declaratively."
+  prerequisites:
+    - "Chapter 5: Building Container Images"
 chapter_summary:
   - Imperative commands are useful for quick creation; manifests describe a repeatable desired state.
   - Use client dry runs to inspect generated YAML before applying it.
   - kubectl apply updates supported fields, while immutable Pod fields may require recreation.
+
+recall:
+  takeaways:
+    - "Imperative commands are useful for quick creation; manifests describe a repeatable desired state."
+    - "Use client dry runs to inspect generated YAML before applying it."
+    - "kubectl apply updates supported fields, while immutable Pod fields may require recreation."
+  commands:
+    - "kubectl run webserver --image=nginx"
+    - "kubectl run test-pod --image=nginx --dry-run=client -o yaml"
+    - "kubectl delete pod webserver"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 6: Creating Pods in your own words."
+      model_answer: "\u2022 Imperative commands are useful for quick creation; manifests describe a repeatable desired state.\n\u2022 Use client dry runs to inspect generated YAML before applying it.\n\u2022 kubectl apply updates supported fields, while immutable Pod fields may require recreation."
+  questions:
+    - id: ch06-recall-1
+      type: multiple_choice
+      question: What is the difference between imperative and declarative?
+      explanation: Imperative = step-by-step commands (HOW). Declarative = desired state in YAML (WHAT).
+      options:
+      - Imperative uses YAML, declarative uses commands
+      - Imperative tells HOW, declarative tells WHAT
+      - There is no difference
+      - Declarative is faster
+      correct: 1
+    - id: ch06-recall-2
+      type: command_challenge
+      question: Write the command to create a pod named 'test' with image 'busybox'
+      explanation: '`kubectl run test --image=busybox` creates a pod imperatively.'
+      expected_contains: kubectl run
+      alternatives:
+      - kubectl run test --image=busybox
+      - kubectl run test --image busybox
+    - id: ch06-recall-3
+      type: multiple_choice
+      question: What does --dry-run=client do?
+      explanation: Dry run simulates the command and shows output without creating anything. Great for generating YAML!
+      options:
+      - Creates the resource without saving
+      - Shows what would be created without actually creating it
+      - Runs the command on a test cluster
+      - Validates the YAML syntax only
+      correct: 1
 
 concepts:
   - title: "Imperative vs Declarative"
@@ -176,6 +224,7 @@ command_practice:
       resource: "pod/webserver"
       state: "Running"
       timeout: 60
+    hint: "Start with the kubectl run command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -197,6 +246,7 @@ command_practice:
       required_command_prefix: "kubectl run test-pod --image=nginx --dry-run=client -o yaml"
       command: "kubectl run test-pod --image=nginx --dry-run=client -o yaml"
       expected_contains: "apiVersion"
+    hint: "Start with the kubectl run command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -217,6 +267,7 @@ command_practice:
       type: "resource_absent"
       required_command_prefix: "kubectl delete pod webserver"
       resource: "pod/webserver"
+    hint: "Start with the kubectl delete command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -252,6 +303,9 @@ scenarios:
     cleanup_resources:
       - kind: Pod
         name: nginx-study
+    debrief:
+      cause: "You try to create a pod but get an error: ``` Error from server (AlreadyExists): pods \"nginx\" already exists ``` Your mission: Create a second Pod named nginx-study without replaci"
+      fix: "`kubectl run nginx-study --image=nginx`, then wait for it to run."
     points: 25
     hint_penalty: 5
 
@@ -289,6 +343,9 @@ scenarios:
       type: "resource_state"
       resource: "pod/bad-yaml"
       state: "Running"
+    debrief:
+      cause: "You try to apply a Pod manifest, but Kubernetes rejects the Pod spec."
+      fix: "The YAML so 'image: nginx' is indented under the container (same level as 'name: app')"
     points: 25
     hint_penalty: 5
 
@@ -303,8 +360,10 @@ quiz:
         - "There is no difference"
         - "Declarative is faster"
       correct: 1
+      hint: "Compare the options against 'Imperative vs Declarative': Imperative: Tell K8s HOW to do something (commands)"
       explanation: "Imperative = step-by-step commands (HOW). Declarative = desired state in YAML (WHAT)."
       points: 5
+      retry_hint: "Try again after reviewing 'Imperative vs Declarative'."
 
     - type: "command_challenge"
       question: "Write the command to create a pod named 'test' with image 'busybox'"
@@ -315,6 +374,7 @@ quiz:
       hint: "Format: kubectl run <pod-name> --image=<image>."
       explanation: "`kubectl run test --image=busybox` creates a pod imperatively."
       points: 10
+      retry_hint: "Format: kubectl run <pod-name> --image=<image>."
 
     - type: "multiple_choice"
       question: "What does --dry-run=client do?"
@@ -324,14 +384,18 @@ quiz:
         - "Runs the command on a test cluster"
         - "Validates the YAML syntax only"
       correct: 1
+      hint: "Compare the options against 'Creating Pods Imperatively': kubectl run creates pods quickly"
       explanation: "Dry run simulates the command and shows output without creating anything. Great for generating YAML!"
       points: 5
+      retry_hint: "Try again after reviewing 'Creating Pods Imperatively'."
 
     - type: "true_false"
       question: "kubectl apply can both create AND update resources."
       correct: true
+      hint: "Check the claim against 'Creating Pods Declaratively'; remember: kubectl apply -f creates or updates from YAML"
       explanation: "Apply is idempotent: creates if new, updates if changed, does nothing if unchanged."
       points: 5
+      retry_hint: "Try again after reviewing 'Creating Pods Declaratively'."
 
     - type: "multiple_choice"
       question: "What happens if you run 'kubectl create' on an existing resource?"
@@ -341,8 +405,10 @@ quiz:
         - "It throws an AlreadyExists error"
         - "It deletes and recreates"
       correct: 2
+      hint: "Compare the options against 'Creating Pods Imperatively': kubectl run creates pods quickly"
       explanation: "Create fails if the resource exists. Use apply instead - it handles existing resources."
       points: 5
+      retry_hint: "Try again after reviewing 'Creating Pods Imperatively'."
 
     - type: "command_challenge"
       question: "Write the command to generate YAML for a pod without creating it"
@@ -353,14 +419,17 @@ quiz:
       hint: "Format: kubectl run <name> --image=<image> --dry-run=client -o yaml."
       explanation: "Use `--dry-run=client -o yaml` to generate templates. This is essential for CKAD!"
       points: 10
+      retry_hint: "Format: kubectl run <name> --image=<image> --dry-run=client -o yaml."
 
     - type: "fill_yaml"
       question: "Complete the command to apply this manifest file:"
       yaml_template: |
         kubectl ____ -f pod.yaml
       expected: "apply"
+      hint: "Revisit 'Creating Pods Declaratively' and match the YAML field in the template; kubectl apply -f creates or updates from YAML"
       explanation: "kubectl apply -f applies a YAML manifest declaratively."
       points: 10
+      retry_hint: "Try again after reviewing 'Creating Pods Declaratively'."
 
     - type: multiple_choice
       question: You created a Pod from app.yaml, then changed its image in the file. kubectl create -f app.yaml
@@ -372,6 +441,7 @@ quiz:
       - Change only the Pod label
       correct: 1
       retry_hint: Choose the command taught for create-and-update reconciliation.
+      hint: "Choose the command taught for create-and-update reconciliation."
       explanation: kubectl apply compares the manifest with the live resource and applies supported changes.
         Immutable Pod fields may still require recreation.
       points: 5

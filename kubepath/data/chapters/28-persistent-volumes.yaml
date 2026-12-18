@@ -3,10 +3,54 @@ chapter:
   title: "Persistent Volumes"
   description: "Provision and use persistent storage that outlives pods"
 
+  objectives:
+    - "Explain PV and PVC Concepts."
+    - "Explain Creating PVs and PVCs."
+    - "Explain Reclaim Policies and Lifecycle."
+  prerequisites:
+    - "Chapter 27: Volumes Basics"
 chapter_summary:
   - A PVC requests storage; a PV represents storage that can satisfy the claim.
   - Class, capacity, and access requirements affect whether a PVC binds.
   - Reclaim policy determines what happens to underlying storage after a claim is deleted.
+
+recall:
+  takeaways:
+    - "A PVC requests storage; a PV represents storage that can satisfy the claim."
+    - "Class, capacity, and access requirements affect whether a PVC binds."
+    - "Reclaim policy determines what happens to underlying storage after a claim is deleted."
+  commands:
+    - "kubectl run pvc-user --image=nginx --overrides='{\"spec\":{\"volumes\":[{\"name\":\"data\",\"persistentVolumeClaim\":{\"claimName\":\"practice-pvc\"}}],\"containers\":[{\"name\":\"pvc-user\",\"image\":\"nginx\",\"volumeMounts\":[{\"name\":\"data\",\"mountPath\":\"/data\"}]}]}}'"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 28: Persistent Volumes in your own words."
+      model_answer: "\u2022 A PVC requests storage; a PV represents storage that can satisfy the claim.\n\u2022 Class, capacity, and access requirements affect whether a PVC binds.\n\u2022 Reclaim policy determines what happens to underlying storage after a claim is deleted."
+  questions:
+    - id: ch28-recall-1
+      type: multiple_choice
+      question: What is the relationship between PV and PVC?
+      explanation: PVCs request storage that is fulfilled by binding to a matching PV.
+      options:
+      - PVC creates PV automatically
+      - PV requests storage from PVC
+      - PVC claims storage from a matching PV
+      - They are the same thing
+      correct: 2
+    - id: ch28-recall-2
+      type: fill_yaml
+      question: 'Complete the PVC spec to request 10Gi of storage:'
+      explanation: PVCs use 'requests' to specify the desired storage size.
+      yaml_template: "resources:\n  _________:\n    storage: 10Gi\n"
+      expected: requests
+    - id: ch28-recall-3
+      type: multiple_choice
+      question: What does the 'Retain' reclaim policy do?
+      explanation: Retain keeps the PV and data, requiring manual cleanup.
+      options:
+      - Deletes the PV when PVC is deleted
+      - Keeps the PV and data after PVC deletion
+      - Automatically resizes the PV
+      - Recycles the PV for immediate reuse
+      correct: 1
 
 concepts:
   - title: "PV and PVC Concepts"
@@ -264,6 +308,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get pv practice-pv"
       expected_contains: "Available"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -295,6 +340,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get pvc practice-pvc"
       expected_contains: "Bound"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -312,6 +358,7 @@ command_practice:
       required_command_prefix: "kubectl run pvc-user --image=nginx --overrides='{\"spec\":{\"volumes\":[{\"name\":\"data\",\"persistentVolumeClaim\":{\"claimName\":\"practice-pvc\"}}],\"containers\":[{\"name\":\"pvc-user\",\"image\":\"nginx\",\"volumeMounts\":[{\"name\":\"data\",\"mountPath\":\"/data\"}]}]}}'"
       command: "kubectl get pod pvc-user -o jsonpath='{.spec.volumes[0].persistentVolumeClaim.claimName}'"
       expected_contains: "practice-pvc"
+    hint: "Start with the kubectl run command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -360,6 +407,9 @@ scenarios:
       type: "command_output"
       command: "kubectl get pvc db-pvc -o jsonpath='{.status.phase}'"
       expected_contains: "Bound"
+    debrief:
+      cause: "A PVC won't bind to any PV: ``` $ kubectl get pvc NAME STATUS VOLUME CAPACITY ACCESS MODES db-pvc Pending ``` Your mission: Figure out why and fix it!"
+      fix: "The PVC storageClassName to 'fast'"
     points: 25
     hint_penalty: 5
 
@@ -405,6 +455,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get pv released-pv -o jsonpath='{.status.phase}'"
           expected_equals: "Available"
+    debrief:
+      cause: "A PV shows \"Released\" status but can't be used by new PVCs: ``` $ kubectl get pv NAME STATUS CLAIM old-pv Released default/deleted-pvc ``` Your mission: Make the PV available again"
+      fix: "kubectl patch pv released-pv --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/claimRef\"}]'"
     points: 25
     hint_penalty: 5
 
@@ -419,8 +472,10 @@ quiz:
         - "PVC claims storage from a matching PV"
         - "They are the same thing"
       correct: 2
+      hint: "Compare the options against 'PV and PVC Concepts': PV = cluster storage resource"
       explanation: "PVCs request storage that is fulfilled by binding to a matching PV."
       points: 5
+      retry_hint: "Try again after reviewing 'PV and PVC Concepts'."
 
     - type: "fill_yaml"
       question: "Complete the PVC spec to request 10Gi of storage:"
@@ -429,8 +484,10 @@ quiz:
           _________:
             storage: 10Gi
       expected: "requests"
+      hint: "Revisit 'Creating PVs and PVCs' and match the YAML field in the template; PV defines capacity, access modes, reclaim policy"
       explanation: "PVCs use 'requests' to specify the desired storage size."
       points: 10
+      retry_hint: "Try again after reviewing 'Creating PVs and PVCs'."
 
     - type: "multiple_choice"
       question: "What does the 'Retain' reclaim policy do?"
@@ -440,8 +497,10 @@ quiz:
         - "Automatically resizes the PV"
         - "Recycles the PV for immediate reuse"
       correct: 1
+      hint: "Compare the options against 'Reclaim Policies and Lifecycle': Retain: keep data after PVC deletion"
       explanation: "Retain keeps the PV and data, requiring manual cleanup."
       points: 5
+      retry_hint: "Try again after reviewing 'Reclaim Policies and Lifecycle'."
 
     - type: "command_challenge"
       question: "Write the command to list all PersistentVolumes"
@@ -453,6 +512,7 @@ quiz:
       hint: "Format: kubectl get persistentvolumes (or pv)."
       explanation: "`kubectl get pv` lists all PersistentVolumes."
       points: 10
+      retry_hint: "Format: kubectl get persistentvolumes (or pv)."
 
     - type: "fill_yaml"
       question: "Complete the pod volume to use PVC 'db-storage':"
@@ -462,8 +522,10 @@ quiz:
           persistentVolumeClaim:
             _________: db-storage
       expected: "claimName"
+      hint: "Revisit 'PV and PVC Concepts' and match the YAML field in the template; PV = cluster storage resource"
       explanation: "claimName references the PVC to use."
       points: 10
+      retry_hint: "Try again after reviewing 'PV and PVC Concepts'."
 
     - type: "multiple_choice"
       question: "What access mode allows multiple nodes to mount read-write?"
@@ -473,14 +535,18 @@ quiz:
         - "ReadWriteMany (RWX)"
         - "ReadWriteSingle (RWS)"
       correct: 2
+      hint: "Compare the options against 'PV and PVC Concepts': PV = cluster storage resource"
       explanation: "RWX (ReadWriteMany) allows multiple nodes to mount read-write."
       points: 5
+      retry_hint: "Try again after reviewing 'PV and PVC Concepts'."
 
     - type: "true_false"
       question: "A PVC must have the same storageClassName as the PV it binds to."
       correct: true
+      hint: "Check the claim against 'PV and PVC Concepts'; remember: PV = cluster storage resource"
       explanation: "storageClassName must match for binding to occur (or both be empty)."
       points: 5
+      retry_hint: "Try again after reviewing 'PV and PVC Concepts'."
 
     - type: "multiple_choice"
       question: "What status does a PV show when it's bound to a PVC?"
@@ -490,8 +556,10 @@ quiz:
         - "Released"
         - "Active"
       correct: 1
+      hint: "Compare the options against 'PV and PVC Concepts': PV = cluster storage resource"
       explanation: "Bound status indicates the PV is claimed by a PVC."
       points: 5
+      retry_hint: "Try again after reviewing 'PV and PVC Concepts'."
 
     - type: multiple_choice
       question: A retained PersistentVolume shows Released after its old PVC was deleted. You need its data.
@@ -503,6 +571,7 @@ quiz:
       - Change the Pod's CPU request
       correct: 0
       retry_hint: Retain leaves the storage for an administrator to handle.
+      hint: "Retain leaves the storage for an administrator to handle."
       explanation: A Retain policy preserves the underlying data but the Released PV needs deliberate recovery
         or rebind steps. Inspect data before changing claim references.
       points: 5

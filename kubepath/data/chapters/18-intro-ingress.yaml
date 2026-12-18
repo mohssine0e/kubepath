@@ -3,6 +3,12 @@ chapter:
   title: "Introduction to Ingress"
   description: "Route external HTTP traffic with path-based and host-based routing"
 
+  objectives:
+    - "Explain Why Ingress?."
+    - "Explain Ingress Controllers."
+    - "Explain Creating Ingress Resources."
+  prerequisites:
+    - "Chapter 17: Service Discovery & DNS"
 chapter_summary:
   - An Ingress resource needs a running controller to route traffic.
   - Rules map host and path matches to backend Services and ports.
@@ -20,6 +26,9 @@ recall:
   traps:
     - "Creating an Ingress without a controller does nothing."
     - "A rule pointing at a misspelled or wrong Service name returns 404 even when Pods are healthy."
+  explain:
+    - prompt: "Explain the key ideas of Chapter 18: Introduction to Ingress in your own words."
+      model_answer: "\u2022 An Ingress resource needs a running controller to route traffic.\n\u2022 Rules map host and path matches to backend Services and ports.\n\u2022 A failing route calls for checking its rule, Service, and endpoints."
   questions:
     - id: ch18-ingress-controller
       type: multiple_choice
@@ -264,6 +273,7 @@ command_practice:
       required_command_prefix: "kubectl get ingressclass"
       command: "kubectl get ingressclass"
       expected_nonempty: true
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -281,6 +291,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl get svc web api"
       expected_contains: "ClusterIP"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -300,6 +311,7 @@ command_practice:
       required_command_prefix: "kubectl create ingress demo-ingress --rule='/web*=web:80' --rule='/api*=api:80'"
       command: "kubectl get ingress demo-ingress"
       expected_contains: "demo-ingress"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -434,8 +446,10 @@ quiz:
         - "Ingress works without a cluster"
         - "LoadBalancer doesn't support HTTP"
       correct: 1
+      hint: "Compare the options against 'Why Ingress?': Ingress routes multiple services through one entry point"
       explanation: "Ingress provides smart L7 routing, allowing multiple services through one IP."
       points: 5
+      retry_hint: "Try again after reviewing 'Why Ingress?'."
 
     - type: "multiple_choice"
       question: "What does an Ingress Controller do?"
@@ -445,8 +459,10 @@ quiz:
         - "Manages Pod lifecycle"
         - "Handles DNS resolution"
       correct: 1
+      hint: "Compare the options against 'Why Ingress?': Ingress routes multiple services through one entry point"
       explanation: "The Controller reads Ingress resources and configures routing accordingly."
       points: 5
+      retry_hint: "Try again after reviewing 'Why Ingress?'."
 
     - type: "fill_yaml"
       question: "Complete the apiVersion for an Ingress resource:"
@@ -454,14 +470,18 @@ quiz:
         apiVersion: ______________
         kind: Ingress
       expected: "networking.k8s.io/v1"
+      hint: "Revisit 'Creating Ingress Resources' and match the YAML field in the template; apiVersion: networking.k8s.io/v1"
       explanation: "Ingress uses networking.k8s.io/v1 API group."
       points: 10
+      retry_hint: "Try again after reviewing 'Creating Ingress Resources'."
 
     - type: "true_false"
       question: "An Ingress resource works immediately after creation without any additional components."
       correct: false
+      hint: "Check the claim against 'Ingress Controllers'; remember: Ingress resources need an Ingress Controller"
       explanation: "An Ingress Controller must be installed to process Ingress resources."
       points: 5
+      retry_hint: "Try again after reviewing 'Ingress Controllers'."
 
     - type: "multiple_choice"
       question: "What does 'pathType: Prefix' mean?"
@@ -471,8 +491,10 @@ quiz:
         - "Matches paths starting with a prefix"
         - "Uses regex matching"
       correct: 1
+      hint: "Compare the options against 'Creating Ingress Resources': apiVersion: networking.k8s.io/v1"
       explanation: "Prefix matches /api and also /api/users, /api/v2, etc."
       points: 5
+      retry_hint: "Try again after reviewing 'Creating Ingress Resources'."
 
     - type: "command_challenge"
       question: "Write the command to enable ingress on minikube"
@@ -482,6 +504,7 @@ quiz:
       hint: "Format: minikube addons enable <addon-name>."
       explanation: "`minikube addons enable ingress` enables NGINX Ingress Controller."
       points: 10
+      retry_hint: "Format: minikube addons enable <addon-name>."
 
     - type: "multiple_choice"
       question: "Which namespace typically contains the Ingress Controller pods?"
@@ -491,8 +514,10 @@ quiz:
         - "ingress-nginx"
         - "ingress"
       correct: 2
+      hint: "Compare the options against 'Ingress Controllers': Ingress resources need an Ingress Controller"
       explanation: "NGINX Ingress Controller pods run in the ingress-nginx namespace."
       points: 5
+      retry_hint: "Try again after reviewing 'Ingress Controllers'."
 
     - type: "multiple_choice"
       question: "What happens if an Ingress backend service doesn't exist?"
@@ -502,8 +527,10 @@ quiz:
         - "The Ingress resource fails to create"
         - "Traffic is dropped silently"
       correct: 1
+      hint: "Compare the options against 'Creating Ingress Resources': apiVersion: networking.k8s.io/v1"
       explanation: "Missing backends result in error responses when traffic hits those paths."
       points: 5
+      retry_hint: "Try again after reviewing 'Creating Ingress Resources'."
 
     - type: multiple_choice
       question: An Ingress rule for /api returns an error while /web works. The controller is running. What
@@ -515,6 +542,7 @@ quiz:
       - The Python version
       correct: 0
       retry_hint: One path failing points to its route or backend.
+      hint: "One path failing points to its route or backend."
       explanation: Check the /api route and its backend Service name, port, and endpoints before changing
         unrelated routes.
       points: 5

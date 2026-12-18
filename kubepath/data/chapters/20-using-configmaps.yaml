@@ -3,6 +3,12 @@ chapter:
   title: "Using ConfigMaps"
   description: "Inject configuration into pods as environment variables or files"
 
+  objectives:
+    - "Explain ConfigMaps as Environment Variables."
+    - "Explain ConfigMaps as Volumes."
+    - "Explain ConfigMap Updates and Best Practices."
+  prerequisites:
+    - "Chapter 19: ConfigMaps Basics"
 chapter_summary:
   - "Use configMapKeyRef for selected environment variables; use envFrom for every key."
   - "Mount a ConfigMap as files when the application reads configuration from disk."
@@ -18,6 +24,9 @@ recall:
   traps:
     - "Changing a ConfigMap does not refresh environment variables already captured by a running container."
     - "A ConfigMap file mounted through subPath does not receive automatic updates."
+  explain:
+    - prompt: "Explain the key ideas of Chapter 20: Using ConfigMaps in your own words."
+      model_answer: "\u2022 Use configMapKeyRef for selected environment variables; use envFrom for every key.\n\u2022 Mount a ConfigMap as files when the application reads configuration from disk.\n\u2022 Environment variables need a pod restart to change; volume files update eventually, except subPath mounts.\n\u2022 A referenced key must exist: a missing key can stop container configuration before the application starts.\n\u2022 Use Pod events and the ConfigMap's data keys to diagnose a failed reference before changing the manifest."
   questions:
     - id: cm-missing-key
       type: multiple_choice
@@ -364,6 +373,7 @@ command_practice:
         - type: "command_output"
           command: "kubectl get pod env-pod-study -o jsonpath='{.spec.containers[0].envFrom[0].configMapRef.name}'"
           expected_equals: "env-demo-study"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -413,6 +423,7 @@ command_practice:
         - type: "command_output"
           command: "kubectl get pod vol-pod-study -o jsonpath='{.spec.containers[0].volumeMounts[0].mountPath}'"
           expected_equals: "/etc/app"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -431,6 +442,7 @@ command_practice:
       timeout: 120
       command: "kubectl exec env-pod-study -- printenv APP_MODE"
       expected_contains: "production"
+    hint: "Start with the kubectl wait command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -561,6 +573,7 @@ quiz:
         - "envFrom only works with Secrets"
         - "There is no difference"
       correct: 1
+      hint: "Compare selecting one named key with importing every key as separate variables."
       explanation: "env/valueFrom selects specific keys, envFrom loads everything at once."
       points: 5
       retry_hint: "Compare selecting one named key with importing every key as separate variables."
@@ -575,6 +588,7 @@ quiz:
             - configMapRef:
                 name: my-config
       expected: "envFrom"
+      hint: "The blank is the field that imports an entire ConfigMap into the container environment."
       explanation: "envFrom loads all keys from a ConfigMap or Secret."
       points: 10
       retry_hint: "The blank is the field that imports an entire ConfigMap into the container environment."
@@ -582,6 +596,7 @@ quiz:
     - type: "true_false"
       question: "ConfigMaps mounted as volumes automatically update when the ConfigMap changes."
       correct: true
+      hint: "Think about how a mounted file differs from an environment variable captured at startup."
       explanation: "Volume mounts update automatically (except subPath). Env vars require pod restart."
       points: 5
       retry_hint: "Think about how a mounted file differs from an environment variable captured at startup."
@@ -594,6 +609,7 @@ quiz:
         - "Create a separate ConfigMap"
         - "It's not possible"
       correct: 1
+      hint: "The volume configuration can select named items; inspect which keys are included."
       explanation: "Use 'items' to select and optionally rename specific keys."
       points: 5
       retry_hint: "The volume configuration can select named items; inspect which keys are included."
@@ -618,6 +634,7 @@ quiz:
         - "The entire directory is replaced"
         - "subPath is not valid with ConfigMaps"
       correct: 1
+      hint: "subPath changes how a single file is mounted; recall whether that mount receives updates."
       explanation: "subPath mounts are an exception - they don't receive automatic updates."
       points: 5
       retry_hint: "subPath changes how a single file is mounted; recall whether that mount receives updates."
@@ -633,6 +650,7 @@ quiz:
         data:
           KEY: value
       expected: "immutable"
+      hint: "Look for the field that makes an API object reject later data changes."
       explanation: "immutable: true prevents changes and improves performance."
       points: 10
       retry_hint: "Look for the field that makes an API object reject later data changes."
@@ -640,6 +658,7 @@ quiz:
     - type: "true_false"
       question: "Environment variables from ConfigMaps update automatically without pod restart."
       correct: false
+      hint: "Consider when a process receives its environment values and what a ConfigMap edit can change."
       explanation: "Env vars are set at pod startup. You must restart the pod to pick up changes."
       points: 5
       retry_hint: "Consider when a process receives its environment values and what a ConfigMap edit can change."
@@ -655,6 +674,7 @@ quiz:
         - "Change the ConfigMap key name to LOG_LEVEL_NEW"
       correct: 1
       retry_hint: "Check when an environment variable is read: at pod start or continuously."
+      hint: "Check when an environment variable is read: at pod start or continuously."
       explanation: "Environment variables are captured when a pod starts. A Deployment rollout creates replacement pods that read the new ConfigMap value."
       points: 10
 
@@ -670,6 +690,7 @@ quiz:
         - "The file will update only after changing the ConfigMap name"
       correct: 0
       retry_hint: "The subPath behavior differs from a normal projected ConfigMap directory."
+      hint: "The subPath behavior differs from a normal projected ConfigMap directory."
       explanation: "A ConfigMap projected through a normal volume updates eventually; a subPath mount does not. Replace the pod or change the mount design."
       points: 10
       difficulty: transfer

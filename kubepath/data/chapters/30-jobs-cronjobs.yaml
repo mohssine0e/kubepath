@@ -3,10 +3,56 @@ chapter:
   title: "Jobs & CronJobs"
   description: "Run one-time tasks and scheduled batch workloads"
 
+  objectives:
+    - "Explain Jobs for One-Time Tasks."
+    - "Explain Job Configuration Options."
+    - "Explain CronJobs for Scheduled Tasks."
+  prerequisites:
+    - "Chapter 29: Storage Classes"
 chapter_summary:
   - Jobs run work to completion; CronJobs create Jobs on a schedule.
   - Backoff and restart settings control how failed Job Pods are retried.
   - Concurrency policy decides what happens when a scheduled run overlaps an active one.
+
+recall:
+  takeaways:
+    - "Jobs run work to completion; CronJobs create Jobs on a schedule."
+    - "Backoff and restart settings control how failed Job Pods are retried."
+    - "Concurrency policy decides what happens when a scheduled run overlaps an active one."
+  commands:
+    - "kubectl create job hello-job --image=busybox -- sh -c 'echo Hello from the job && sleep 5'"
+    - "kubectl wait --for=condition=complete job/hello-job --timeout=60s"
+    - "kubectl create cronjob minute-job --schedule='*/1 * * * *' --image=busybox -- sh -c 'echo Running at $(date)'"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 30: Jobs & CronJobs in your own words."
+      model_answer: "\u2022 Jobs run work to completion; CronJobs create Jobs on a schedule.\n\u2022 Backoff and restart settings control how failed Job Pods are retried.\n\u2022 Concurrency policy decides what happens when a scheduled run overlaps an active one."
+  questions:
+    - id: ch30-recall-1
+      type: multiple_choice
+      question: What is the difference between a Deployment and a Job?
+      explanation: Jobs complete a task and stop. Deployments keep pods running.
+      options:
+      - Deployments are faster than Jobs
+      - Jobs run to completion then stop, Deployments run continuously
+      - Jobs can only have one pod
+      - There is no difference
+      correct: 1
+    - id: ch30-recall-2
+      type: fill_yaml
+      question: 'Complete the Job spec to allow 3 retries:'
+      explanation: backoffLimit sets the number of retries before the job fails.
+      yaml_template: "spec:\n  ____________: 3\n  template:\n    spec:\n      restartPolicy: Never\n"
+      expected: backoffLimit
+    - id: ch30-recall-3
+      type: multiple_choice
+      question: What restartPolicy is valid for Jobs?
+      explanation: Jobs must use Never or OnFailure. 'Always' would conflict with job completion.
+      options:
+      - Always
+      - Never or OnFailure
+      - Restart
+      - Any policy
+      correct: 1
 
 concepts:
   - title: "Jobs for One-Time Tasks"
@@ -242,6 +288,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl get job hello-job"
       expected_contains: "hello-job"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -260,6 +307,7 @@ command_practice:
       timeout: 75
       command: "kubectl get job hello-job -o jsonpath='{.status.succeeded}'"
       expected_equals: "1"
+    hint: "Start with the kubectl wait command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -277,6 +325,7 @@ command_practice:
       require_hint_command: true
       command: "kubectl get cronjob minute-job"
       expected_contains: "minute-job"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -316,6 +365,9 @@ scenarios:
       type: "command_output"
       command: "kubectl get job failing-job -o jsonpath='{.status.succeeded}'"
       expected_contains: "1"
+    debrief:
+      cause: "A Job fails and keeps creating new pods: ``` $ kubectl get pods NAME READY STATUS RESTARTS failing-job-abc 0/1 Error 0 failing-job-def 0/1 Error 0 failing-job-ghi 0/1 Error 0 ``` Y"
+      fix: "The command to exit 0 for success"
     points: 25
     hint_penalty: 5
 
@@ -357,6 +409,9 @@ scenarios:
       type: "command_output"
       command: "kubectl get cronjob suspended-cron -o jsonpath='{.spec.suspend}'"
       expected_contains: "false"
+    debrief:
+      cause: "A CronJob was created but is suspended, so it will not schedule new Jobs: ``` $ kubectl get cronjobs NAME SCHEDULE SUSPEND ACTIVE LAST SCHEDULE backup-job * * * * * True 0 <none> `"
+      fix: "kubectl patch cronjob suspended-cron -p '{\"spec\":{\"suspend\":false}}'"
     points: 25
     hint_penalty: 5
 
@@ -371,8 +426,10 @@ quiz:
         - "Jobs can only have one pod"
         - "There is no difference"
       correct: 1
+      hint: "Compare the options against 'Jobs for One-Time Tasks': Jobs run tasks to completion then stop"
       explanation: "Jobs complete a task and stop. Deployments keep pods running."
       points: 5
+      retry_hint: "Try again after reviewing 'Jobs for One-Time Tasks'."
 
     - type: "fill_yaml"
       question: "Complete the Job spec to allow 3 retries:"
@@ -383,8 +440,10 @@ quiz:
             spec:
               restartPolicy: Never
       expected: "backoffLimit"
+      hint: "Revisit 'Job Configuration Options' and match the YAML field in the template; completions: how many successful pods needed"
       explanation: "backoffLimit sets the number of retries before the job fails."
       points: 10
+      retry_hint: "Try again after reviewing 'Job Configuration Options'."
 
     - type: "multiple_choice"
       question: "What restartPolicy is valid for Jobs?"
@@ -394,8 +453,10 @@ quiz:
         - "Restart"
         - "Any policy"
       correct: 1
+      hint: "Compare the options against 'Jobs for One-Time Tasks': Jobs run tasks to completion then stop"
       explanation: "Jobs must use Never or OnFailure. 'Always' would conflict with job completion."
       points: 5
+      retry_hint: "Try again after reviewing 'Jobs for One-Time Tasks'."
 
     - type: "command_challenge"
       question: "Write the cron schedule for 'every day at 3 AM'"
@@ -405,6 +466,7 @@ quiz:
       hint: "Format: minute hour day month weekday"
       explanation: "0 3 * * * = minute 0, hour 3, every day"
       points: 10
+      retry_hint: "Format: minute hour day month weekday"
 
     - type: "fill_yaml"
       question: "Complete the CronJob to run every 5 minutes:"
@@ -412,8 +474,10 @@ quiz:
         spec:
           schedule: "__________"
       expected: "*/5 * * * *"
+      hint: "Revisit 'Jobs for One-Time Tasks' and match the YAML field in the template; Jobs run tasks to completion then stop"
       explanation: "*/5 * * * * means every 5 minutes."
       points: 10
+      retry_hint: "Try again after reviewing 'Jobs for One-Time Tasks'."
 
     - type: "multiple_choice"
       question: "What does 'concurrencyPolicy: Forbid' do?"
@@ -423,8 +487,10 @@ quiz:
         - "Kills the previous job and starts new one"
         - "Suspends the CronJob"
       correct: 1
+      hint: "Compare the options against 'Jobs for One-Time Tasks': Jobs run tasks to completion then stop"
       explanation: "Forbid skips new runs if the previous one hasn't finished."
       points: 5
+      retry_hint: "Try again after reviewing 'Jobs for One-Time Tasks'."
 
     - type: "command_challenge"
       question: "Write the command to create a Job named 'test' with busybox image"
@@ -435,12 +501,15 @@ quiz:
       hint: "Format: kubectl create job <name> --image=<image>."
       explanation: "`kubectl create job test --image=busybox`"
       points: 10
+      retry_hint: "Format: kubectl create job <name> --image=<image>."
 
     - type: "true_false"
       question: "CronJobs create new Jobs according to their schedule."
       correct: true
+      hint: "Check the claim against 'CronJobs for Scheduled Tasks'; remember: CronJobs create Jobs on a schedule"
       explanation: "Each scheduled run creates a new Job, which creates pod(s)."
       points: 5
+      retry_hint: "Try again after reviewing 'CronJobs for Scheduled Tasks'."
 
     - type: multiple_choice
       question: 'A CronJob uses concurrencyPolicy: Forbid. One run lasts longer than the schedule interval.
@@ -452,6 +521,7 @@ quiz:
       - The CronJob becomes a Deployment
       correct: 0
       retry_hint: Forbid prevents overlap without replacing a running Job.
+      hint: "Forbid prevents overlap without replacing a running Job."
       explanation: Forbid skips a scheduled run when the previous Job is still active. Review run duration
         and schedule if skips are undesirable.
       points: 5

@@ -3,10 +3,58 @@ chapter:
   title: "Namespaces"
   description: "Organize and isolate resources in your cluster"
 
+  objectives:
+    - "Explain What are Namespaces?."
+    - "Explain Default Namespaces."
+    - "Explain Working with Namespaces."
+  prerequisites:
+    - "Chapter 10: Labels, Selectors & Annotations"
 chapter_summary:
   - Namespaces scope names and organize resources within a cluster.
   - Use explicit namespace flags when the same resource name exists in several namespaces.
   - Cross-namespace Service access needs a qualified DNS name and a healthy backend.
+
+recall:
+  takeaways:
+    - "Namespaces scope names and organize resources within a cluster."
+    - "Use explicit namespace flags when the same resource name exists in several namespaces."
+    - "Cross-namespace Service access needs a qualified DNS name and a healthy backend."
+  commands:
+    - "kubectl create namespace practice"
+    - "kubectl run ns-pod --image=nginx -n practice"
+    - "kubectl get pods -A"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 11: Namespaces in your own words."
+      model_answer: "\u2022 Namespaces scope names and organize resources within a cluster.\n\u2022 Use explicit namespace flags when the same resource name exists in several namespaces.\n\u2022 Cross-namespace Service access needs a qualified DNS name and a healthy backend."
+  questions:
+    - id: ch11-recall-1
+      type: multiple_choice
+      question: What is a namespace in Kubernetes?
+      explanation: Namespaces organize namespaced resources and let you scope RBAC and quotas; they do not provide network isolation by themselves.
+      options:
+      - A type of pod
+      - A virtual cluster within a cluster for isolation
+      - A network configuration
+      - A storage class
+      correct: 1
+    - id: ch11-recall-2
+      type: command_challenge
+      question: Write the command to create a namespace called 'production'
+      explanation: '`kubectl create namespace production` creates a new namespace.'
+      expected_contains: kubectl create namespace
+      alternatives:
+      - kubectl create namespace production
+      - kubectl create ns production
+    - id: ch11-recall-3
+      type: multiple_choice
+      question: Which namespace contains Kubernetes system components?
+      explanation: kube-system contains critical components like coredns, kube-proxy, etc.
+      options:
+      - default
+      - kube-public
+      - kube-system
+      - system
+      correct: 2
 
 concepts:
   - title: "What are Namespaces?"
@@ -201,6 +249,7 @@ command_practice:
       required_command_prefix: "kubectl create namespace practice"
       command: "kubectl get namespace practice"
       expected_contains: "Active"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -227,6 +276,7 @@ command_practice:
       namespace: "practice"
       state: "Running"
       timeout: 60
+    hint: "Start with the kubectl run command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -251,6 +301,7 @@ command_practice:
       required_command_prefix: "kubectl get pods -A"
       command: "kubectl get pods -A"
       expected_contains: "practice"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -295,6 +346,9 @@ scenarios:
         - type: "history_output"
           command_prefix: "kubectl get pod api-server -n backend"
           expected_contains: "api-server"
+    debrief:
+      cause: "You're looking for a pod called 'api-server' but can't find it: ``` $ kubectl get pod api-server Error from server (NotFound): pods \"api-server\" not found ``` But your colleague sa"
+      fix: "The pod is in the 'backend' namespace. Use: kubectl get pod api-server -n backend"
     points: 25
     hint_penalty: 5
 
@@ -338,6 +392,9 @@ scenarios:
       type: "command_output"
       command: "kubectl get pods -n test"
       expected_contains: "No resources found"
+    debrief:
+      cause: "You need to delete all resources in the 'test' namespace without deleting the namespace itself."
+      fix: "Ly, use: kubectl delete pod -n test --all"
     points: 25
     hint_penalty: 5
 
@@ -352,8 +409,10 @@ quiz:
         - "A network configuration"
         - "A storage class"
       correct: 1
+      hint: "Compare the options against 'What are Namespaces?': Namespaces group namespaced resources within one cluster"
       explanation: "Namespaces organize namespaced resources and let you scope RBAC and quotas; they do not provide network isolation by themselves."
       points: 5
+      retry_hint: "Try again after reviewing 'What are Namespaces?'."
 
     - type: "command_challenge"
       question: "Write the command to create a namespace called 'production'"
@@ -364,6 +423,7 @@ quiz:
       hint: "Format: kubectl create namespace <name>."
       explanation: "`kubectl create namespace production` creates a new namespace."
       points: 10
+      retry_hint: "Format: kubectl create namespace <name>."
 
     - type: "multiple_choice"
       question: "Which namespace contains Kubernetes system components?"
@@ -373,8 +433,10 @@ quiz:
         - "kube-system"
         - "system"
       correct: 2
+      hint: "Compare the options against 'Default Namespaces': default: Where your resources go by default"
       explanation: "kube-system contains critical components like coredns, kube-proxy, etc."
       points: 5
+      retry_hint: "Try again after reviewing 'Default Namespaces'."
 
     - type: "fill_yaml"
       question: "Complete the pod spec to deploy to the 'staging' namespace:"
@@ -383,8 +445,10 @@ quiz:
           name: my-app
           _________: staging
       expected: "namespace"
+      hint: "Revisit 'Working with Namespaces' and match the YAML field in the template; Create with 'kubectl create namespace'"
       explanation: "The 'namespace' field in metadata specifies where the resource goes."
       points: 10
+      retry_hint: "Try again after reviewing 'Working with Namespaces'."
 
     - type: "command_challenge"
       question: "Write the command to list pods in all namespaces"
@@ -396,12 +460,15 @@ quiz:
       hint: "Use the -A flag (or --all-namespaces)"
       explanation: "`kubectl get pods -A` shows pods across all namespaces."
       points: 10
+      retry_hint: "Use the -A flag (or --all-namespaces)"
 
     - type: "true_false"
       question: "Resources with the same name can exist in different namespaces."
       correct: true
+      hint: "Check the claim against 'What are Namespaces?'; remember: Namespaces group namespaced resources within one cluster"
       explanation: "Yes! 'web-app' in production is separate from 'web-app' in staging."
       points: 5
+      retry_hint: "Try again after reviewing 'What are Namespaces?'."
 
     - type: "multiple_choice"
       question: "How do pods in namespace A talk to a service in namespace B?"
@@ -411,8 +478,10 @@ quiz:
         - "By IP address only"
         - "They need special permissions"
       correct: 1
+      hint: "Compare the options against 'Working with Namespaces': Create with 'kubectl create namespace'"
       explanation: "Cross-namespace communication uses: service.namespace.svc.cluster.local"
       points: 5
+      retry_hint: "Try again after reviewing 'Working with Namespaces'."
 
     - type: "command_challenge"
       question: "Write the command to get pods in the 'development' namespace"
@@ -424,6 +493,7 @@ quiz:
       hint: "Format: kubectl get pods -n <namespace>."
       explanation: "`kubectl get pods -n development` lists pods in that namespace."
       points: 10
+      retry_hint: "Format: kubectl get pods -n <namespace>."
 
     - type: multiple_choice
       question: Two namespaces each contain a Pod named api. kubectl logs api shows the wrong workload. What
@@ -435,6 +505,7 @@ quiz:
       - A new ServiceAccount
       correct: 1
       retry_hint: Names are scoped by namespace.
+      hint: "Names are scoped by namespace."
       explanation: Use kubectl logs api -n TARGET to identify the Pod in the intended namespace.
       points: 5
       difficulty: transfer

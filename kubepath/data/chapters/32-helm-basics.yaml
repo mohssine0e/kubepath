@@ -3,10 +3,57 @@ chapter:
   title: "Helm Basics"
   description: "Learn the Kubernetes package manager for deploying applications"
 
+  objectives:
+    - "Explain What is Helm?."
+    - "Explain Using Helm."
+    - "Explain Customizing with Values."
+  prerequisites:
+    - "Chapter 31: Deployment Strategies"
 chapter_summary:
   - A Helm chart is a template package; a release is an installed chart with values.
   - Use lint and template to inspect a chart before changing the cluster.
   - Helm upgrades create revisions, and rollback restores a chosen release revision.
+
+recall:
+  takeaways:
+    - "A Helm chart is a template package; a release is an installed chart with values."
+    - "Use lint and template to inspect a chart before changing the cluster."
+    - "Helm upgrades create revisions, and rollback restores a chosen release revision."
+  commands:
+    - "helm show values {helm_chart}"
+    - "helm lint {helm_chart}"
+    - "helm template kubepath-preview {helm_chart} --set-string image=nginx:1.27-alpine"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 32: Helm Basics in your own words."
+      model_answer: "\u2022 A Helm chart is a template package; a release is an installed chart with values.\n\u2022 Use lint and template to inspect a chart before changing the cluster.\n\u2022 Helm upgrades create revisions, and rollback restores a chosen release revision."
+  questions:
+    - id: ch32-recall-1
+      type: multiple_choice
+      question: What is a Helm chart?
+      explanation: Charts are packages containing templates for multiple K8s resources.
+      options:
+      - A single Kubernetes YAML file
+      - A package of Kubernetes resource templates
+      - A type of container image
+      - A network diagram
+      correct: 1
+    - id: ch32-recall-2
+      type: command_challenge
+      question: Write the command to install a chart named 'bitnami/nginx' as release 'my-web'
+      explanation: '`helm install my-web bitnami/nginx`'
+      expected_contains: helm install
+      alternatives:
+      - helm install my-web bitnami/nginx
+    - id: ch32-recall-3
+      type: multiple_choice
+      question: What command shows deployed Helm releases?
+      explanation: helm list shows all releases in the current namespace.
+      options:
+      - helm get
+      - helm show
+      - helm list
+      - helm releases
+      correct: 2
 
 concepts:
   - title: "What is Helm?"
@@ -267,6 +314,7 @@ command_practice:
       command: "helm show values {helm_chart}"
       required_command_prefix: "helm show values {helm_chart}"
       expected_contains: "image: nginx:alpine"
+    hint: "Start with the helm show command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -283,6 +331,7 @@ command_practice:
       command: "helm lint {helm_chart}"
       required_command_prefix: "helm lint {helm_chart}"
       expected_contains: "0 chart(s) failed"
+    hint: "Start with the helm lint command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -300,6 +349,7 @@ command_practice:
       command: "helm template kubepath-preview {helm_chart} --set-string image=nginx:1.27-alpine"
       required_command_prefix: "helm template kubepath-preview {helm_chart} --set-string image=nginx:1.27-alpine"
       expected_contains: 'image: "nginx:1.27-alpine"'
+    hint: "Start with the helm template command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -334,6 +384,9 @@ scenarios:
         - type: "resource_state"
           resource: "deployment/kubepath-helm-32a"
           state: "Ready"
+    debrief:
+      cause: "Kubepath installs a local chart as release kubepath-helm-32a with an invalid nginx image tag."
+      fix: "Helm upgrade kubepath-helm-32a <printed-chart-path> --set-string image=nginx:alpine"
     points: 25
     hint_penalty: 5
 
@@ -368,6 +421,9 @@ scenarios:
         - type: "resource_state"
           resource: "deployment/kubepath-helm-32b"
           state: "Ready"
+    debrief:
+      cause: "Kubepath installs release kubepath-helm-32b with nginx:alpine at revision 1, then upgrades it to an invalid image at revision 2."
+      fix: "Helm rollback kubepath-helm-32b 1"
     points: 25
     hint_penalty: 5
 
@@ -382,8 +438,10 @@ quiz:
         - "A type of container image"
         - "A network diagram"
       correct: 1
+      hint: "Compare the options against 'What is Helm?': Helm is the Kubernetes package manager"
       explanation: "Charts are packages containing templates for multiple K8s resources."
       points: 5
+      retry_hint: "Try again after reviewing 'What is Helm?'."
 
     - type: "command_challenge"
       question: "Write the command to install a chart named 'bitnami/nginx' as release 'my-web'"
@@ -393,6 +451,7 @@ quiz:
       hint: "Use helm install <release-name> <chart>"
       explanation: "`helm install my-web bitnami/nginx`"
       points: 10
+      retry_hint: "Use helm install <release-name> <chart>"
 
     - type: "multiple_choice"
       question: "What command shows deployed Helm releases?"
@@ -402,16 +461,20 @@ quiz:
         - "helm list"
         - "helm releases"
       correct: 2
+      hint: "Compare the options against 'What is Helm?': Helm is the Kubernetes package manager"
       explanation: "helm list shows all releases in the current namespace."
       points: 5
+      retry_hint: "Try again after reviewing 'What is Helm?'."
 
     - type: "fill_yaml"
       question: "Complete the command to install with custom values file:"
       yaml_template: |
         helm install myapp bitnami/nginx __ custom.yaml
       expected: "-f"
+      hint: "Revisit 'Customizing with Values' and match the YAML field in the template; helm show values to see options"
       explanation: "-f or --values specifies a values file."
       points: 10
+      retry_hint: "Try again after reviewing 'Customizing with Values'."
 
     - type: "command_challenge"
       question: "Write the command to uninstall a release named 'my-app'"
@@ -422,6 +485,7 @@ quiz:
       hint: "Format: helm uninstall <release>."
       explanation: "`helm uninstall my-app` removes all resources."
       points: 10
+      retry_hint: "Format: helm uninstall <release>."
 
     - type: "multiple_choice"
       question: "How do you rollback a Helm release to revision 2?"
@@ -431,14 +495,18 @@ quiz:
         - "helm revert my-release 2"
         - "helm restore my-release 2"
       correct: 1
+      hint: "Compare the options against 'What is Helm?': Helm is the Kubernetes package manager"
       explanation: "helm rollback <release> <revision> reverts to that version."
       points: 5
+      retry_hint: "Try again after reviewing 'What is Helm?'."
 
     - type: "true_false"
       question: "Helm charts can only contain Deployment resources."
       correct: false
+      hint: "Check the claim against 'What is Helm?'; remember: Helm is the Kubernetes package manager"
       explanation: "Charts can contain any Kubernetes resources: deployments, services, configmaps, etc."
       points: 5
+      retry_hint: "Try again after reviewing 'What is Helm?'."
 
     - type: "command_challenge"
       question: "Write the command to add a repository named 'myrepo' at URL 'https://example.com/charts'"
@@ -448,6 +516,7 @@ quiz:
       hint: "Format: helm repo add <name> <url>."
       explanation: "`helm repo add myrepo https://example.com/charts`"
       points: 10
+      retry_hint: "Format: helm repo add <name> <url>."
 
     - type: multiple_choice
       question: Before upgrading a Helm release, you want to inspect the Kubernetes manifests generated with
@@ -459,6 +528,7 @@ quiz:
       - helm rollback
       correct: 0
       retry_hint: Render locally before applying.
+      hint: "Render locally before applying."
       explanation: helm template renders chart templates with the supplied values so you can inspect the result
         before an upgrade.
       points: 5

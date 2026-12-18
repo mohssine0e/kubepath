@@ -3,6 +3,12 @@ chapter:
   title: "Cluster Architecture"
   description: "Understand how a Kubernetes cluster is organized"
 
+  objectives:
+    - "Explain The Two-Part Structure."
+    - "Explain Control Plane Components."
+    - "Explain Worker Node Components."
+  prerequisites:
+    - "Chapter 1: What is Kubernetes?"
 chapter_summary:
   - The API server handles requests, etcd stores cluster state, and the scheduler assigns unscheduled Pods.
   - Controllers watch the API and reconcile workloads; kubelet runs and reports Pods on each node.
@@ -19,6 +25,9 @@ recall:
   traps:
     - "A running Pod and a reachable API server are different checks: kubectl cluster-info tests the API, not workloads."
     - "etcd is the state store; the API server is the entry point clients talk to."
+  explain:
+    - prompt: "Explain the key ideas of Chapter 2: Cluster Architecture in your own words."
+      model_answer: "\u2022 The API server handles requests, etcd stores cluster state, and the scheduler assigns unscheduled Pods.\n\u2022 Controllers watch the API and reconcile workloads; kubelet runs and reports Pods on each node.\n\u2022 Separate API reachability problems from workloads that are already running."
   questions:
     - id: ch02-etcd
       type: multiple_choice
@@ -256,6 +265,7 @@ command_practice:
       required_command_prefix: "kubectl get nodes -o wide"
       command: "kubectl get nodes -o wide"
       expected_contains: "STATUS"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -286,6 +296,7 @@ command_practice:
       required_extra_argument: true
       command: "kubectl describe node"
       expected_contains: "Conditions:"
+    hint: "Start with the kubectl describe command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -366,6 +377,7 @@ quiz:
         - "Inside each pod"
         - "On your local machine"
       correct: 1
+      hint: "Scheduling is a cluster-wide decision; which side of the architecture owns those decisions?"
       explanation: "The Scheduler is a control plane component. It runs on the master/control plane nodes."
       points: 5
       retry_hint: "Scheduling is a cluster-wide decision; which side of the architecture owns those decisions?"
@@ -378,6 +390,7 @@ quiz:
         - "etcd"
         - "Container Runtime"
       correct: 2
+      hint: "Separate the component that accepts requests from the one that persists state."
       explanation: "etcd is the key-value store that holds all cluster data. If etcd fails, you lose cluster state."
       points: 5
       retry_hint: "Separate the component that accepts requests from the one that persists state."
@@ -385,6 +398,7 @@ quiz:
     - type: "true_false"
       question: "Worker nodes make scheduling decisions about where pods should run."
       correct: false
+      hint: "Recall which component chooses a node and which components run work on that node."
       explanation: "The Scheduler (on the control plane) makes scheduling decisions. Worker nodes just run what they're told."
       points: 5
       retry_hint: "Recall which component chooses a node and which components run work on that node."
@@ -408,6 +422,7 @@ quiz:
         - "Ensures containers are running on its node"
         - "Routes network traffic"
       correct: 2
+      hint: "Focus on the agent that watches and manages containers on each node."
       explanation: "The kubelet is an agent on each node that manages containers and reports status to the API Server."
       points: 5
       retry_hint: "Focus on the agent that watches and manages containers on each node."
@@ -418,6 +433,7 @@ quiz:
         NAME     STATUS    ROLES
         node-1   ____      worker
       expected: "Ready"
+      hint: "Look for the status Kubernetes uses when a node can accept workloads."
       explanation: "A healthy node shows 'Ready' status. 'NotReady' indicates a problem with the node."
       points: 10
       retry_hint: "Look for the status Kubernetes uses when a node can accept workloads."
@@ -431,6 +447,7 @@ quiz:
         - "Container runtime, because it stores desired replicas"
         - "kubelet, because it stores all cluster state"
       correct: 1
+      hint: "Focus on the step between creating a Pod and assigning it to a node."
       explanation: "The Scheduler decides which node receives a new Pod. An unscheduled Pending Pod points first to scheduling or placement constraints."
       retry_hint: "Focus on the step between creating a Pod and assigning it to a node."
       points: 10
@@ -444,6 +461,7 @@ quiz:
         - "Container runtime on one worker"
         - "A Pod's sidecar"
       correct: 0
+      hint: "Trace the first destination of a kubectl request through the architecture diagram."
       explanation: "kubectl sends requests to the API Server. Existing workloads may keep running on workers while that control plane endpoint is unavailable."
       retry_hint: "Trace the first destination of a kubectl request through the architecture diagram."
       points: 10

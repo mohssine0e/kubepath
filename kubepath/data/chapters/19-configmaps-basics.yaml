@@ -3,6 +3,12 @@ chapter:
   title: "ConfigMaps Basics"
   description: "Store and manage non-sensitive configuration data"
 
+  objectives:
+    - "Explain Why ConfigMaps?."
+    - "Explain Creating ConfigMaps."
+    - "Explain ConfigMap Data Types."
+  prerequisites:
+    - "Chapter 18: Introduction to Ingress"
 chapter_summary:
   - Use ConfigMaps for non-sensitive configuration and Secrets for credentials.
   - ConfigMap data values are strings; create them from literals, files, or manifests.
@@ -19,6 +25,9 @@ recall:
   traps:
     - "A singular/plural mismatch in a ConfigMap name causes NotFound before the Pod starts."
     - "Unquoted YAML numbers in ConfigMap data are rejected or behave as the wrong type."
+  explain:
+    - prompt: "Explain the key ideas of Chapter 19: ConfigMaps Basics in your own words."
+      model_answer: "\u2022 Use ConfigMaps for non-sensitive configuration and Secrets for credentials.\n\u2022 ConfigMap data values are strings; create them from literals, files, or manifests.\n\u2022 Plan how a workload consumes configuration before changing a running application."
   questions:
     - id: ch19-configmap-vs-secret
       type: multiple_choice
@@ -290,6 +299,7 @@ command_practice:
       required_command_prefix: "kubectl create configmap db-config --from-literal=DB_HOST=localhost --from-literal=DB_PORT=5432"
       command: "kubectl get configmap db-config -o yaml"
       expected_contains: "DB_HOST"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -308,6 +318,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl describe configmap file-config"
       expected_contains: "log_level"
+    hint: "Start with the echo 'log_level=debug' command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -331,6 +342,7 @@ command_practice:
       required_command_prefix: "kubectl get configmap db-config -o yaml"
       command: "kubectl get configmap db-config -o yaml"
       expected_contains: "data"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -446,6 +458,7 @@ quiz:
         - "For TLS certificates"
         - "For database credentials"
       correct: 1
+      hint: "Decide whether the value is sensitive before choosing its Kubernetes object."
       explanation: "ConfigMaps are for non-sensitive data. Use Secrets for anything sensitive."
       points: 5
       retry_hint: "Decide whether the value is sensitive before choosing its Kubernetes object."
@@ -471,6 +484,7 @@ quiz:
         ____:
           setting: value
       expected: "data"
+      hint: "Distinguish the ConfigMap metadata from the mapping that contains its values."
       explanation: "ConfigMap stores key-values in the 'data' field."
       points: 10
       retry_hint: "Distinguish the ConfigMap metadata from the mapping that contains its values."
@@ -478,6 +492,7 @@ quiz:
     - type: "true_false"
       question: "In a ConfigMap data field, numeric values can be stored without quotes."
       correct: false
+      hint: "Kubernetes stores ConfigMap data as strings; think about the YAML value type."
       explanation: "All values in ConfigMap data must be strings. Numbers need quotes: PORT: '8080'"
       points: 5
       retry_hint: "Kubernetes stores ConfigMap data as strings; think about the YAML value type."
@@ -490,6 +505,7 @@ quiz:
         - "10MB"
         - "No limit"
       correct: 1
+      hint: "Consider the API object's size limit, rather than the size of a Pod or image."
       explanation: "ConfigMaps are limited to 1MB due to etcd storage constraints."
       points: 5
       retry_hint: "Consider the API object's size limit, rather than the size of a Pod or image."
@@ -513,6 +529,7 @@ quiz:
         - "Use binaryData field"
         - "Split into multiple keys"
       correct: 1
+      hint: "YAML block scalars preserve line breaks; think about where the file content belongs."
       explanation: "The | character preserves line breaks for multi-line values."
       points: 5
       retry_hint: "YAML block scalars preserve line breaks; think about where the file content belongs."
@@ -526,6 +543,7 @@ quiz:
         - "Put LOG_LEVEL in a Secret and the token in an annotation"
         - "Put both in a Pod label so they are easy to query"
       correct: 1
+      hint: "Classify each value by whether exposing it would reveal a credential."
       explanation: "A ConfigMap fits non-sensitive settings such as LOG_LEVEL. A Secret is the Kubernetes object for sensitive values such as API tokens."
       retry_hint: "Classify each value by whether exposing it would reveal a credential."
       points: 10

@@ -3,10 +3,58 @@ chapter:
   title: "Introduction to Deployments"
   description: "Learn how Deployments manage and maintain your pods"
 
+  objectives:
+    - "Explain Why Deployments?."
+    - "Explain Deployment YAML."
+    - "Explain Creating Deployments."
+  prerequisites:
+    - "Chapter 11: Namespaces"
 chapter_summary:
   - A Deployment manages replica count and replacement through ReplicaSets.
   - Its selector must match the labels on its Pod template.
   - Deleting a managed Pod triggers replacement; verify that the desired replicas become Ready.
+
+recall:
+  takeaways:
+    - "A Deployment manages replica count and replacement through ReplicaSets."
+    - "Its selector must match the labels on its Pod template."
+    - "Deleting a managed Pod triggers replacement; verify that the desired replicas become Ready."
+  commands:
+    - "kubectl create deployment web --image=nginx --replicas=3 && kubectl rollout status deployment/web --timeout=90s"
+    - "kubectl describe deployment web"
+    - "kubectl get pods -l app=web"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 12: Introduction to Deployments in your own words."
+      model_answer: "\u2022 A Deployment manages replica count and replacement through ReplicaSets.\n\u2022 Its selector must match the labels on its Pod template.\n\u2022 Deleting a managed Pod triggers replacement; verify that the desired replicas become Ready."
+  questions:
+    - id: ch12-recall-1
+      type: multiple_choice
+      question: What is the main advantage of a Deployment over a Pod?
+      explanation: Deployments automatically replace dead pods and enable scaling/updates.
+      options:
+      - Deployments use less memory
+      - Deployments provide self-healing and scaling
+      - Deployments are faster to start
+      - Pods can't run containers
+      correct: 1
+    - id: ch12-recall-2
+      type: fill_yaml
+      question: 'Complete the apiVersion for a Deployment:'
+      explanation: Deployments use 'apps/v1', not 'v1' like Pods.
+      yaml_template: 'apiVersion: ______
+    
+        kind: Deployment
+    
+        '
+      expected: apps/v1
+    - id: ch12-recall-3
+      type: command_challenge
+      question: Write the command to create a deployment named 'api' with image 'node' and 2 replicas
+      explanation: '`kubectl create deployment api --image=node --replicas=2`'
+      expected_contains: --replicas=2
+      alternatives:
+      - kubectl create deployment api --image=node --replicas=2
+      - kubectl create deploy api --image=node --replicas=2
 
 concepts:
   - title: "Why Deployments?"
@@ -211,6 +259,7 @@ command_practice:
       timeout: 120
       command: "kubectl get deployment web"
       expected_contains: "3/3"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -232,6 +281,7 @@ command_practice:
       required_command_prefix: "kubectl describe deployment web"
       command: "kubectl describe deployment web"
       expected_contains: "Replicas"
+    hint: "Start with the kubectl describe command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -258,6 +308,7 @@ command_practice:
       required_command_prefix: "kubectl get pods -l app=web"
       command: "kubectl get pods -l app=web"
       expected_contains: "Running"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -299,6 +350,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get deployment healing-demo"
           expected_contains: "3/3"
+    debrief:
+      cause: "A Deployment has 3 replicas running."
+      fix: "Watch the deployment recover: kubectl get pods -l app=healer -w"
     points: 25
     hint_penalty: 5
 
@@ -367,8 +421,10 @@ quiz:
         - "Deployments are faster to start"
         - "Pods can't run containers"
       correct: 1
+      hint: "Compare the options against 'Why Deployments?': Deployments ensure desired number of pods run"
       explanation: "Deployments automatically replace dead pods and enable scaling/updates."
       points: 5
+      retry_hint: "Try again after reviewing 'Why Deployments?'."
 
     - type: "fill_yaml"
       question: "Complete the apiVersion for a Deployment:"
@@ -376,8 +432,10 @@ quiz:
         apiVersion: ______
         kind: Deployment
       expected: "apps/v1"
+      hint: "Revisit 'Why Deployments?' and match the YAML field in the template; Deployments ensure desired number of pods run"
       explanation: "Deployments use 'apps/v1', not 'v1' like Pods."
       points: 10
+      retry_hint: "Try again after reviewing 'Why Deployments?'."
 
     - type: "command_challenge"
       question: "Write the command to create a deployment named 'api' with image 'node' and 2 replicas"
@@ -388,6 +446,7 @@ quiz:
       hint: "Format: kubectl create deployment <name> --image=<image> --replicas=<count>."
       explanation: "`kubectl create deployment api --image=node --replicas=2`"
       points: 10
+      retry_hint: "Format: kubectl create deployment <name> --image=<image> --replicas=<count>."
 
     - type: "multiple_choice"
       question: "What creates and manages Pods in a Deployment?"
@@ -397,14 +456,18 @@ quiz:
         - "The Scheduler"
         - "kubelet"
       correct: 1
+      hint: "Compare the options against 'Deployment YAML': apiVersion is apps/v1 (not v1)"
       explanation: "Deployment → ReplicaSet → Pods. ReplicaSet actually manages the pods."
       points: 5
+      retry_hint: "Try again after reviewing 'Deployment YAML'."
 
     - type: "true_false"
       question: "The pod template labels must match the selector in a Deployment."
       correct: true
+      hint: "Check the claim against 'Deployment YAML'; remember: apiVersion is apps/v1 (not v1)"
       explanation: "Yes! If they don't match, the Deployment can't find its pods."
       points: 5
+      retry_hint: "Try again after reviewing 'Deployment YAML'."
 
     - type: "command_challenge"
       question: "Write the command to list all deployments"
@@ -416,6 +479,7 @@ quiz:
       hint: "Format: kubectl get deployments (or deploy)."
       explanation: "`kubectl get deployments` or `kubectl get deploy` for short."
       points: 10
+      retry_hint: "Format: kubectl get deployments (or deploy)."
 
     - type: "multiple_choice"
       question: "If a pod managed by a Deployment is deleted, what happens?"
@@ -425,8 +489,10 @@ quiz:
         - "The Deployment creates a new pod automatically"
         - "The cluster shuts down"
       correct: 2
+      hint: "Compare the options against 'Deployment YAML': apiVersion is apps/v1 (not v1)"
       explanation: "Self-healing! The Deployment detects the missing pod and creates a replacement."
       points: 5
+      retry_hint: "Try again after reviewing 'Deployment YAML'."
 
     - type: "fill_yaml"
       question: "Complete the Deployment spec to run 5 replicas:"
@@ -434,8 +500,10 @@ quiz:
         spec:
           ________: 5
       expected: "replicas"
+      hint: "Revisit 'Deployment YAML' and match the YAML field in the template; apiVersion is apps/v1 (not v1)"
       explanation: "The 'replicas' field specifies how many pods to maintain."
       points: 10
+      retry_hint: "Try again after reviewing 'Deployment YAML'."
 
     - type: multiple_choice
       question: A Deployment manifest is rejected because spec.selector.matchLabels says app=api but its Pod
@@ -447,6 +515,7 @@ quiz:
       - Change only the Deployment name
       correct: 0
       retry_hint: The controller must recognize the Pods it creates.
+      hint: "The controller must recognize the Pods it creates."
       explanation: A Deployment's selector must match its Pod template labels, so make both identify the same
         app.
       points: 5

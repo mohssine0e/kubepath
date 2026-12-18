@@ -3,10 +3,56 @@ chapter:
   title: "Deployment Strategies"
   description: "Learn advanced deployment patterns like blue-green and canary"
 
+  objectives:
+    - "Explain Rolling Update Strategy."
+    - "Explain Blue-Green Deployment."
+    - "Explain Canary Deployment."
+  prerequisites:
+    - "Chapter 30: Jobs & CronJobs"
 chapter_summary:
   - RollingUpdate trades surge capacity against temporary unavailability; Recreate replaces all Pods.
   - Blue-green and canary releases depend on deliberate traffic routing and verification.
   - Choose rollout settings with the cluster's available capacity in mind.
+
+recall:
+  takeaways:
+    - "RollingUpdate trades surge capacity against temporary unavailability; Recreate replaces all Pods."
+    - "Blue-green and canary releases depend on deliberate traffic routing and verification."
+    - "Choose rollout settings with the cluster's available capacity in mind."
+  commands:
+    - "kubectl create deployment strategy-demo --image=nginx && kubectl get deployment strategy-demo -o yaml | grep -A5 strategy"
+    - "kubectl patch deployment strategy-demo -p '{\"spec\":{\"strategy\":{\"type\":\"RollingUpdate\",\"rollingUpdate\":{\"maxSurge\":1,\"maxUnavailable\":0}}}}'"
+    - "kubectl create deployment app-blue --image=nginx && kubectl label deployment app-blue version=blue && kubectl create deployment app-green --image=nginx && kubectl label deployment app-green version=green"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 31: Deployment Strategies in your own words."
+      model_answer: "\u2022 RollingUpdate trades surge capacity against temporary unavailability; Recreate replaces all Pods.\n\u2022 Blue-green and canary releases depend on deliberate traffic routing and verification.\n\u2022 Choose rollout settings with the cluster's available capacity in mind."
+  questions:
+    - id: ch31-recall-1
+      type: multiple_choice
+      question: What is the default deployment strategy in Kubernetes?
+      explanation: RollingUpdate is the default, gradually replacing pods.
+      options:
+      - Blue-Green
+      - Canary
+      - RollingUpdate
+      - Recreate
+      correct: 2
+    - id: ch31-recall-2
+      type: fill_yaml
+      question: 'Complete the strategy to allow 2 extra pods during update:'
+      explanation: maxSurge controls how many extra pods can exist during update.
+      yaml_template: "strategy:\n  rollingUpdate:\n    ________: 2\n"
+      expected: maxSurge
+    - id: ch31-recall-3
+      type: multiple_choice
+      question: How do you switch traffic in a blue-green deployment?
+      explanation: Update the Service selector to point to green instead of blue.
+      options:
+      - Scale blue to 0
+      - Delete blue deployment
+      - Change the Service selector
+      - Restart the pods
+      correct: 2
 
 concepts:
   - title: "Rolling Update Strategy"
@@ -253,6 +299,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl get deployment strategy-demo"
       expected_contains: "strategy-demo"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -270,6 +317,7 @@ command_practice:
       required_command_prefix: "kubectl patch deployment strategy-demo -p '{\"spec\":{\"strategy\":{\"type\":\"RollingUpdate\",\"rollingUpdate\":{\"maxSurge\":1,\"maxUnavailable\":0}}}}'"
       command: "kubectl get deployment strategy-demo -o jsonpath='{.spec.strategy.rollingUpdate.maxUnavailable}'"
       expected_contains: "0"
+    hint: "Start with the kubectl patch command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -287,6 +335,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl get deployments -l version"
       expected_contains: "blue"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -343,6 +392,9 @@ scenarios:
         - type: "resource_state"
           resource: "deployment/slow-app"
           state: "Ready"
+    debrief:
+      cause: "A deployment update is taking too long because only one pod updates at a time: ``` $ kubectl rollout status deployment/slow-app Waiting for deployment \"slow-app\" rollout to finish:"
+      fix: "kubectl patch deployment slow-app -p '{\"spec\":{\"strategy\":{\"rollingUpdate\":{\"maxSurge\":3,\"maxUnavailable\":2}}}}'"
     points: 25
     hint_penalty: 5
 
@@ -420,6 +472,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get endpoints bgapp-svc -o jsonpath='{.subsets[0].addresses[0].ip}'"
           expected_nonempty: true
+    debrief:
+      cause: "You have blue and green deployments running."
+      fix: "kubectl patch svc bgapp-svc -p '{\"spec\":{\"selector\":{\"version\":\"green\"}}}'"
     points: 25
     hint_penalty: 5
 
@@ -434,8 +489,10 @@ quiz:
         - "RollingUpdate"
         - "Recreate"
       correct: 2
+      hint: "Compare the options against 'Rolling Update Strategy': Default strategy for Deployments"
       explanation: "RollingUpdate is the default, gradually replacing pods."
       points: 5
+      retry_hint: "Try again after reviewing 'Rolling Update Strategy'."
 
     - type: "fill_yaml"
       question: "Complete the strategy to allow 2 extra pods during update:"
@@ -444,8 +501,10 @@ quiz:
           rollingUpdate:
             ________: 2
       expected: "maxSurge"
+      hint: "Revisit 'Rolling Update Strategy' and match the YAML field in the template; Default strategy for Deployments"
       explanation: "maxSurge controls how many extra pods can exist during update."
       points: 10
+      retry_hint: "Try again after reviewing 'Rolling Update Strategy'."
 
     - type: "multiple_choice"
       question: "How do you switch traffic in a blue-green deployment?"
@@ -455,14 +514,18 @@ quiz:
         - "Change the Service selector"
         - "Restart the pods"
       correct: 2
+      hint: "Compare the options against 'Blue-Green Deployment': Two identical environments"
       explanation: "Update the Service selector to point to green instead of blue."
       points: 5
+      retry_hint: "Try again after reviewing 'Blue-Green Deployment'."
 
     - type: "true_false"
       question: "Canary deployments require a service mesh."
       correct: false
+      hint: "Check the claim against 'Canary Deployment'; remember: Gradual traffic shift to new version"
       explanation: "Basic canary works with replica ratios. Service mesh enables precise control."
       points: 5
+      retry_hint: "Try again after reviewing 'Canary Deployment'."
 
     - type: "multiple_choice"
       question: "What does maxUnavailable: 0 mean?"
@@ -472,8 +535,10 @@ quiz:
         - "Update is disabled"
         - "Rollback is disabled"
       correct: 1
+      hint: "Compare the options against 'Rolling Update Strategy': Default strategy for Deployments"
       explanation: "maxUnavailable: 0 ensures all replicas stay available during update."
       points: 5
+      retry_hint: "Try again after reviewing 'Rolling Update Strategy'."
 
     - type: "fill_yaml"
       question: "Complete the strategy type for instant replacement:"
@@ -481,8 +546,10 @@ quiz:
         strategy:
           type: ________
       expected: "Recreate"
+      hint: "Revisit 'Rolling Update Strategy' and match the YAML field in the template; Default strategy for Deployments"
       explanation: "Recreate kills all old pods before creating new ones (downtime!)."
       points: 10
+      retry_hint: "Try again after reviewing 'Rolling Update Strategy'."
 
     - type: "multiple_choice"
       question: "In canary deployment, how is traffic split controlled?"
@@ -492,8 +559,10 @@ quiz:
         - "By node affinity"
         - "By namespace"
       correct: 1
+      hint: "Compare the options against 'Canary Deployment': Gradual traffic shift to new version"
       explanation: "With 9 stable and 1 canary pods, ~10% traffic goes to canary."
       points: 5
+      retry_hint: "Try again after reviewing 'Canary Deployment'."
 
     - type: "command_challenge"
       question: "Write the command to pause a deployment rollout"
@@ -503,6 +572,7 @@ quiz:
       hint: "Format: kubectl rollout pause deployment/<name>."
       explanation: "`kubectl rollout pause` stops the rollout for inspection."
       points: 10
+      retry_hint: "Format: kubectl rollout pause deployment/<name>."
 
     - type: multiple_choice
       question: A rolling Deployment update requires zero unavailable replicas, but its surge Pod cannot schedule
@@ -514,6 +584,7 @@ quiz:
       - Disable the Deployment controller
       correct: 0
       retry_hint: The rollout needs room for an extra Pod.
+      hint: "The rollout needs room for an extra Pod."
       explanation: With maxUnavailable set to zero, the rollout may need surge capacity. Add capacity or deliberately
         relax the availability target.
       points: 5

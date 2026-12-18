@@ -3,10 +3,55 @@ chapter:
   title: "Storage Classes"
   description: "Enable dynamic provisioning of persistent volumes"
 
+  objectives:
+    - "Explain What are Storage Classes?."
+    - "Explain StorageClass Configuration."
+    - "Explain Default Storage Class."
+  prerequisites:
+    - "Chapter 28: Persistent Volumes"
 chapter_summary:
   - StorageClasses describe provisioning and binding behavior for PVCs.
   - WaitForFirstConsumer delays binding until a consuming Pod can be placed.
   - Know the cluster's default class and use an explicit class choice when needed.
+
+recall:
+  takeaways:
+    - "StorageClasses describe provisioning and binding behavior for PVCs."
+    - "WaitForFirstConsumer delays binding until a consuming Pod can be placed."
+    - "Know the cluster's default class and use an explicit class choice when needed."
+  commands:
+    - "kubectl get storageclass"
+    - "kubectl describe pvc dynamic-pvc"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 29: Storage Classes in your own words."
+      model_answer: "\u2022 StorageClasses describe provisioning and binding behavior for PVCs.\n\u2022 WaitForFirstConsumer delays binding until a consuming Pod can be placed.\n\u2022 Know the cluster's default class and use an explicit class choice when needed."
+  questions:
+    - id: ch29-recall-1
+      type: multiple_choice
+      question: What is the main benefit of StorageClasses?
+      explanation: StorageClasses allow PVs to be created automatically when PVCs are made.
+      options:
+      - They make storage faster
+      - They enable automatic (dynamic) PV provisioning
+      - They encrypt all data
+      - They replace the need for PVCs
+      correct: 1
+    - id: ch29-recall-2
+      type: fill_yaml
+      question: 'Complete the StorageClass annotation to make it default:'
+      explanation: The is-default-class annotation marks a StorageClass as default.
+      yaml_template: "annotations:\n  storageclass.kubernetes.io/______________: \"true\"\n"
+      expected: is-default-class
+    - id: ch29-recall-3
+      type: multiple_choice
+      question: What does 'WaitForFirstConsumer' volumeBindingMode do?
+      explanation: WaitForFirstConsumer delays PV creation until a pod needs the PVC.
+      options:
+      - Waits for admin approval
+      - Creates PV when PVC is created
+      - Creates PV only when a pod uses the PVC
+      - Waits for storage to become available
+      correct: 2
 
 concepts:
   - title: "What are Storage Classes?"
@@ -248,6 +293,7 @@ command_practice:
       required_command_prefix: "kubectl get storageclass"
       command: "kubectl get storageclass"
       expected_nonempty: true
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -278,6 +324,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get pvc dynamic-pvc"
       expected_contains: "dynamic-pvc"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -295,6 +342,7 @@ command_practice:
       required_command_prefix: "kubectl describe pvc dynamic-pvc"
       command: "kubectl describe pvc dynamic-pvc"
       expected_contains: "StorageClass"
+    hint: "Start with the kubectl describe command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -336,6 +384,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get pvc no-class-pvc -o jsonpath='{.spec.volumeName}'"
           expected_equals: "kubepath-no-class-pv"
+    debrief:
+      cause: "no-class-pvc explicitly sets storageClassName: \"\", which turns off dynamic provisioning even when the cluster has a default StorageClass."
+      fix: "HostPath.path /tmp/kubepath-pv-29a and name kubepath-no-class-pv"
     points: 25
     hint_penalty: 5
 
@@ -397,6 +448,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get pvc wrong-class-pvc -o jsonpath='{.spec.volumeName}'"
           expected_equals: "kubepath-static-pv-29"
+    debrief:
+      cause: "wrong-class-pvc requests nonexistent-class."
+      fix: "Recreate wrong-class-pvc with storageClassName: kubepath-static-29"
     points: 25
     hint_penalty: 5
 
@@ -411,8 +465,10 @@ quiz:
         - "They encrypt all data"
         - "They replace the need for PVCs"
       correct: 1
+      hint: "Compare the options against 'What are Storage Classes?': StorageClasses enable dynamic PV provisioning"
       explanation: "StorageClasses allow PVs to be created automatically when PVCs are made."
       points: 5
+      retry_hint: "Try again after reviewing 'What are Storage Classes?'."
 
     - type: "fill_yaml"
       question: "Complete the StorageClass annotation to make it default:"
@@ -420,8 +476,10 @@ quiz:
         annotations:
           storageclass.kubernetes.io/______________: "true"
       expected: "is-default-class"
+      hint: "Revisit 'Default Storage Class' and match the YAML field in the template; Default class used when storageClassName omitted"
       explanation: "The is-default-class annotation marks a StorageClass as default."
       points: 10
+      retry_hint: "Try again after reviewing 'Default Storage Class'."
 
     - type: "multiple_choice"
       question: "What does 'WaitForFirstConsumer' volumeBindingMode do?"
@@ -431,8 +489,10 @@ quiz:
         - "Creates PV only when a pod uses the PVC"
         - "Waits for storage to become available"
       correct: 2
+      hint: "Compare the options against 'StorageClass Configuration': provisioner: what creates the storage"
       explanation: "WaitForFirstConsumer delays PV creation until a pod needs the PVC."
       points: 5
+      retry_hint: "Try again after reviewing 'StorageClass Configuration'."
 
     - type: "command_challenge"
       question: "Write the command to list all StorageClasses"
@@ -444,12 +504,15 @@ quiz:
       hint: "Format: kubectl get storageclass (or sc)."
       explanation: "`kubectl get sc` or `kubectl get storageclass`"
       points: 10
+      retry_hint: "Format: kubectl get storageclass (or sc)."
 
     - type: "true_false"
       question: "If no storageClassName is specified in a PVC, it won't be provisioned."
       correct: false
+      hint: "Check the claim against 'Default Storage Class'; remember: Default class used when storageClassName omitted"
       explanation: "PVCs without storageClassName use the default StorageClass if one exists."
       points: 5
+      retry_hint: "Try again after reviewing 'Default Storage Class'."
 
     - type: "fill_yaml"
       question: "Complete the StorageClass to allow volume expansion:"
@@ -461,8 +524,10 @@ quiz:
         provisioner: ebs.csi.aws.com
         _________________: true
       expected: "allowVolumeExpansion"
+      hint: "Revisit 'StorageClass Configuration' and match the YAML field in the template; provisioner: what creates the storage"
       explanation: "allowVolumeExpansion: true enables resizing PVCs."
       points: 10
+      retry_hint: "Try again after reviewing 'StorageClass Configuration'."
 
     - type: "multiple_choice"
       question: "What is the 'provisioner' field in a StorageClass?"
@@ -472,14 +537,18 @@ quiz:
         - "The reclaim policy"
         - "The storage type"
       correct: 1
+      hint: "Compare the options against 'StorageClass Configuration': provisioner: what creates the storage"
       explanation: "The provisioner is the plugin that actually creates the storage backend."
       points: 5
+      retry_hint: "Try again after reviewing 'StorageClass Configuration'."
 
     - type: "true_false"
       question: "You can have multiple default StorageClasses in a cluster."
       correct: true
+      hint: "Check the claim against 'Default Storage Class'; remember: Default class used when storageClassName omitted"
       explanation: "Kubernetes permits multiple defaults and chooses the most recently created one for a new PVC without an explicit class. Administrators should usually keep one clear default."
       points: 5
+      retry_hint: "Try again after reviewing 'Default Storage Class'."
 
     - type: multiple_choice
       question: A PVC uses a StorageClass with WaitForFirstConsumer and stays Pending before any Pod uses
@@ -491,6 +560,7 @@ quiz:
       - Change the Pod's image tag only
       correct: 0
       retry_hint: Binding is intentionally delayed until placement is known.
+      hint: "Binding is intentionally delayed until placement is known."
       explanation: WaitForFirstConsumer delays binding or provisioning until a consuming Pod can be scheduled,
         so inspect that Pod's placement and storage events.
       points: 5

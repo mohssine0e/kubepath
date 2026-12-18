@@ -3,6 +3,12 @@ chapter:
   title: "Building Container Images"
   description: "Learn how to build and work with container images"
 
+  objectives:
+    - "Explain What is a Container Image?."
+    - "Explain Understanding Dockerfiles."
+    - "Explain Image Tags and Registries."
+  prerequisites:
+    - "Chapter 4: Understanding Pods"
 chapter_summary:
   - An image name and tag identify what a container runtime attempts to pull.
   - Dockerfile instructions create reusable layers; choose image versions deliberately.
@@ -20,6 +26,9 @@ recall:
   traps:
     - "A misspelled image name fails before the container starts; inspect Pod events for the pull error."
     - "Relying on latest makes deployments change without warning; pin a deliberate tag."
+  explain:
+    - prompt: "Explain the key ideas of Chapter 5: Building Container Images in your own words."
+      model_answer: "\u2022 An image name and tag identify what a container runtime attempts to pull.\n\u2022 Dockerfile instructions create reusable layers; choose image versions deliberately.\n\u2022 ImagePullBackOff calls for checking the image reference, registry access, and Pod events."
   questions:
     - id: ch05-imagepullbackoff
       type: multiple_choice
@@ -214,6 +223,7 @@ command_practice:
       required_command_prefix: "docker images"
       command: "docker images"
       expected_nonempty: true
+    hint: "Start with the docker images command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -238,6 +248,7 @@ command_practice:
       required_command_prefix: "docker pull nginx:alpine"
       command: "docker images nginx"
       expected_contains: "alpine"
+    hint: "Start with the docker pull command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -264,6 +275,7 @@ command_practice:
       required_command_prefix: "docker inspect nginx:alpine"
       command: "docker inspect nginx:alpine"
       expected_contains: "Config"
+    hint: "Start with the docker inspect command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -367,8 +379,10 @@ quiz:
         - "A virtual machine"
         - "A Kubernetes namespace"
       correct: 1
+      hint: "Compare the options against 'What is a Container Image?': Image = recipe, Container = cooked dish"
       explanation: "An image is like a recipe - it contains everything needed to run your app. A container is the running instance."
       points: 5
+      retry_hint: "Try again after reviewing 'What is a Container Image?'."
 
     - type: "multiple_choice"
       question: "What does the FROM instruction in a Dockerfile do?"
@@ -378,14 +392,18 @@ quiz:
         - "Specifies the base image to build from"
         - "Exposes a network port"
       correct: 2
+      hint: "Compare the options against 'Understanding Dockerfiles': Dockerfile = build instructions for an image"
       explanation: "FROM sets the base image. All Dockerfiles start with FROM (except scratch images)."
       points: 5
+      retry_hint: "Try again after reviewing 'Understanding Dockerfiles'."
 
     - type: "true_false"
       question: "Using 'latest' tag is recommended for production deployments."
       correct: false
+      hint: "Check the claim against 'Image Tags and Registries'; remember: Full image name: registry/namespace/image:tag"
       explanation: "'latest' can change anytime, causing unexpected behavior. Use specific version tags in production."
       points: 5
+      retry_hint: "Try again after reviewing 'Image Tags and Registries'."
 
     - type: "multiple_choice"
       question: "What does ImagePullBackOff status mean?"
@@ -395,8 +413,10 @@ quiz:
         - "The pod is waiting for CPU resources"
         - "The container keeps crashing"
       correct: 1
+      hint: "Compare the options against 'What is a Container Image?': Image = recipe, Container = cooked dish"
       explanation: "ImagePullBackOff means K8s can't pull the image - usually a typo, wrong tag, or authentication issue."
       points: 5
+      retry_hint: "Try again after reviewing 'What is a Container Image?'."
 
     - type: "fill_yaml"
       question: "Complete the pod spec to use nginx version 1.21:"
@@ -405,8 +425,10 @@ quiz:
         - name: web
           image: nginx:____
       expected: "1.21"
+      hint: "Revisit 'Image Tags and Registries' and match the YAML field in the template; Full image name: registry/namespace/image:tag"
       explanation: "Specifying the version tag ensures consistent deployments."
       points: 10
+      retry_hint: "Try again after reviewing 'Image Tags and Registries'."
 
     - type: "multiple_choice"
       question: "Why are Docker images built in layers?"
@@ -416,8 +438,10 @@ quiz:
         - "To cache unchanged layers and speed up builds"
         - "Because Kubernetes requires it"
       correct: 2
+      hint: "Compare the options against 'What is a Container Image?': Image = recipe, Container = cooked dish"
       explanation: "Layers are cached. If only your code changes, Docker reuses cached base layers for faster builds."
       points: 5
+      retry_hint: "Try again after reviewing 'What is a Container Image?'."
 
     - type: "command_challenge"
       question: "Write the command to pull the alpine version of nginx image"
@@ -428,6 +452,7 @@ quiz:
       hint: "Format: docker pull <repository>:<tag>. The tag goes after the colon."
       explanation: "`docker pull nginx:alpine` downloads the alpine variant, which is smaller than the default."
       points: 10
+      retry_hint: "Format: docker pull <repository>:<tag>. The tag goes after the colon."
 
     - type: multiple_choice
       question: A Pod reports ImagePullBackOff after you changed its image from nginx:1.21 to a misspelled
@@ -439,6 +464,7 @@ quiz:
       - Restart CoreDNS
       correct: 1
       retry_hint: An image pull error happens before the container starts.
+      hint: "An image pull error happens before the container starts."
       explanation: Pod events expose the image pull failure. Fix the repository or tag before investigating
         runtime behavior.
       points: 5

@@ -3,10 +3,54 @@ chapter:
   title: "Health Probes"
   description: "Configure liveness, readiness, and startup probes for robust applications"
 
+  objectives:
+    - "Explain Why Health Probes?."
+    - "Explain Liveness vs Readiness."
+    - "Explain Startup Probes."
+  prerequisites:
+    - "Chapter 34: Network Policy Rules"
 chapter_summary:
   - A failed liveness probe restarts a container; failed readiness removes it from Service traffic.
   - A startup probe gives slow applications time before liveness and readiness checks begin.
   - Probe endpoints should reflect the signal each probe is meant to provide.
+
+recall:
+  takeaways:
+    - "A failed liveness probe restarts a container; failed readiness removes it from Service traffic."
+    - "A startup probe gives slow applications time before liveness and readiness checks begin."
+    - "Probe endpoints should reflect the signal each probe is meant to provide."
+  commands:
+    - "kubectl describe pod liveness-pod | grep -A5 Liveness"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 35: Health Probes in your own words."
+      model_answer: "\u2022 A failed liveness probe restarts a container; failed readiness removes it from Service traffic.\n\u2022 A startup probe gives slow applications time before liveness and readiness checks begin.\n\u2022 Probe endpoints should reflect the signal each probe is meant to provide."
+  questions:
+    - id: ch35-recall-1
+      type: multiple_choice
+      question: What happens when a liveness probe fails?
+      explanation: Liveness failure causes the container to be restarted.
+      options:
+      - Pod is removed from Service endpoints
+      - Container is restarted
+      - Pod is deleted
+      - Nothing happens
+      correct: 1
+    - id: ch35-recall-2
+      type: multiple_choice
+      question: What happens when a readiness probe fails?
+      explanation: Readiness failure removes the pod from Service endpoints (no traffic).
+      options:
+      - Container is restarted
+      - Pod is removed from Service endpoints
+      - Pod is deleted
+      - Startup probe begins
+      correct: 1
+    - id: ch35-recall-3
+      type: fill_yaml
+      question: 'Complete the probe to check /health endpoint:'
+      explanation: httpGet performs an HTTP GET request to the specified path.
+      yaml_template: "livenessProbe:\n  _______:\n    path: /health\n    port: 8080\n"
+      expected: httpGet
 
 concepts:
   - title: "Why Health Probes?"
@@ -250,6 +294,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get pod liveness-pod -o jsonpath='{.spec.containers[0].livenessProbe}'"
       expected_contains: "httpGet"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -284,6 +329,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get pod readiness-pod -o jsonpath='{.spec.containers[0].readinessProbe}'"
       expected_contains: "httpGet"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -301,6 +347,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl describe pod liveness-pod"
       expected_contains: "Liveness"
+    hint: "Start with the kubectl describe command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -350,6 +397,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get pod slow-starter -o jsonpath='{.status.containerStatuses[0].ready}'"
           expected_equals: "true"
+    debrief:
+      cause: "A pod is in CrashLoopBackOff due to liveness probe failures: ``` $ kubectl get pods NAME READY STATUS RESTARTS slow-app 0/1 CrashLoopBackOff 5 $ kubectl describe pod slow-app Liven"
+      fix: "Recreate the Pod with initialDelaySeconds of at least 35 for this exercise"
     points: 25
     hint_penalty: 5
 
@@ -409,6 +459,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get endpoints my-service -o jsonpath='{.subsets[0].addresses[0].ip}'"
           expected_nonempty: true
+    debrief:
+      cause: "A pod is running but not receiving any traffic: ``` $ kubectl get endpoints my-service NAME ENDPOINTS my-service <none> ``` The pod is Running but shows 0/1 Ready!"
+      fix: "HttpGet path from /healthz to /"
     points: 25
     hint_penalty: 5
 
@@ -423,8 +476,10 @@ quiz:
         - "Pod is deleted"
         - "Nothing happens"
       correct: 1
+      hint: "Compare the options against 'Liveness vs Readiness': Liveness: for issues that need restart"
       explanation: "Liveness failure causes the container to be restarted."
       points: 5
+      retry_hint: "Try again after reviewing 'Liveness vs Readiness'."
 
     - type: "multiple_choice"
       question: "What happens when a readiness probe fails?"
@@ -434,8 +489,10 @@ quiz:
         - "Pod is deleted"
         - "Startup probe begins"
       correct: 1
+      hint: "Compare the options against 'Liveness vs Readiness': Liveness: for issues that need restart"
       explanation: "Readiness failure removes the pod from Service endpoints (no traffic)."
       points: 5
+      retry_hint: "Try again after reviewing 'Liveness vs Readiness'."
 
     - type: "fill_yaml"
       question: "Complete the probe to check /health endpoint:"
@@ -445,14 +502,18 @@ quiz:
             path: /health
             port: 8080
       expected: "httpGet"
+      hint: "Revisit 'Why Health Probes?' and match the YAML field in the template; Liveness: restart if unhealthy"
       explanation: "httpGet performs an HTTP GET request to the specified path."
       points: 10
+      retry_hint: "Try again after reviewing 'Why Health Probes?'."
 
     - type: "true_false"
       question: "Startup probe runs continuously throughout the pod's lifetime."
       correct: false
+      hint: "Check the claim against 'Startup Probes'; remember: Delays liveness/readiness until app started"
       explanation: "Startup probe only runs until it succeeds once, then it's disabled."
       points: 5
+      retry_hint: "Try again after reviewing 'Startup Probes'."
 
     - type: "multiple_choice"
       question: "When should you use a startup probe?"
@@ -462,8 +523,10 @@ quiz:
         - "Instead of liveness probes"
         - "Only for database containers"
       correct: 1
+      hint: "Compare the options against 'Startup Probes': Delays liveness/readiness until app started"
       explanation: "Startup probes protect slow-starting apps from being killed early."
       points: 5
+      retry_hint: "Try again after reviewing 'Startup Probes'."
 
     - type: "fill_yaml"
       question: "Complete to wait 30 seconds before first probe:"
@@ -474,8 +537,10 @@ quiz:
             port: 80
           __________________: 30
       expected: "initialDelaySeconds"
+      hint: "Revisit 'Why Health Probes?' and match the YAML field in the template; Liveness: restart if unhealthy"
       explanation: "initialDelaySeconds delays the first probe execution."
       points: 10
+      retry_hint: "Try again after reviewing 'Why Health Probes?'."
 
     - type: "command_challenge"
       question: "Write the command to see probe events for pod 'my-pod'"
@@ -485,6 +550,7 @@ quiz:
       hint: "Format: kubectl describe pod <name>."
       explanation: "`kubectl describe pod my-pod` shows events including probe results."
       points: 10
+      retry_hint: "Format: kubectl describe pod <name>."
 
     - type: "multiple_choice"
       question: "What should you check with a liveness probe?"
@@ -494,8 +560,10 @@ quiz:
         - "Application's internal health (deadlock, crash)"
         - "Available disk space"
       correct: 2
+      hint: "Compare the options against 'Liveness vs Readiness': Liveness: for issues that need restart"
       explanation: "Liveness checks if the app itself is healthy, not its dependencies."
       points: 5
+      retry_hint: "Try again after reviewing 'Liveness vs Readiness'."
 
     - type: multiple_choice
       question: A Pod stays Running and its container is never restarted, but it disappears from Service endpoints
@@ -507,6 +575,7 @@ quiz:
       - No probe can affect endpoints
       correct: 0
       retry_hint: One probe controls whether a Pod receives Service traffic.
+      hint: "One probe controls whether a Pod receives Service traffic."
       explanation: A failed readiness probe makes the Pod not Ready and removes it from Service endpoints
         without restarting the container.
       points: 5

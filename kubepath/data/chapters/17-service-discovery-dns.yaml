@@ -3,6 +3,12 @@ chapter:
   title: "Service Discovery & DNS"
   description: "Master Kubernetes DNS and service discovery mechanisms"
 
+  objectives:
+    - "Explain How Kubernetes DNS Works."
+    - "Explain DNS Name Formats."
+    - "Explain Endpoints and Headless Services."
+  prerequisites:
+    - "Chapter 16: Exposing Services"
 chapter_summary:
   - Service DNS names include namespace information for cross-namespace lookups.
   - DNS resolution proves name discovery, while endpoints prove backend selection.
@@ -19,6 +25,9 @@ recall:
   traps:
     - "An unqualified Service name only searches the caller's namespace."
     - "Empty endpoints usually mean a selector/label mismatch, not a DNS failure."
+  explain:
+    - prompt: "Explain the key ideas of Chapter 17: Service Discovery & DNS in your own words."
+      model_answer: "\u2022 Service DNS names include namespace information for cross-namespace lookups.\n\u2022 DNS resolution proves name discovery, while endpoints prove backend selection.\n\u2022 When a Service name resolves but traffic fails, check selectors, Pods, and readiness."
   questions:
     - id: ch17-cross-namespace-dns
       type: multiple_choice
@@ -269,6 +278,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl get svc dns-test"
       expected_contains: "ClusterIP"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -290,6 +300,7 @@ command_practice:
       required_command_prefix: "kubectl get endpoints dns-test"
       command: "kubectl get endpoints dns-test"
       expected_contains: ":"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -308,6 +319,7 @@ command_practice:
       required_command_prefix: "kubectl create service clusterip headless-demo --clusterip=None --tcp=80:80"
       command: "kubectl get svc headless-demo"
       expected_contains: "None"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -454,8 +466,10 @@ quiz:
       yaml_template: |
         api.prod.svc.____________
       expected: "cluster.local"
+      hint: "Revisit 'DNS Name Formats' and match the YAML field in the template; Full: service.namespace.svc.cluster.local"
       explanation: "Full DNS: service.namespace.svc.cluster.local"
       points: 10
+      retry_hint: "Try again after reviewing 'DNS Name Formats'."
 
     - type: "multiple_choice"
       question: "What runs Kubernetes DNS in the cluster?"
@@ -465,8 +479,10 @@ quiz:
         - "kube-proxy"
         - "API Server"
       correct: 1
+      hint: "Compare the options against 'How Kubernetes DNS Works': Every Service gets automatic DNS"
       explanation: "CoreDNS runs in kube-system namespace and provides cluster DNS."
       points: 5
+      retry_hint: "Try again after reviewing 'How Kubernetes DNS Works'."
 
     - type: "command_challenge"
       question: "Write the command to view endpoints for service 'web'"
@@ -477,6 +493,7 @@ quiz:
       hint: "Format: kubectl get endpoints <service-name>."
       explanation: "`kubectl get endpoints web` shows pod IPs behind the service."
       points: 10
+      retry_hint: "Format: kubectl get endpoints <service-name>."
 
     - type: "multiple_choice"
       question: "If endpoints show '<none>', what's likely wrong?"
@@ -486,14 +503,18 @@ quiz:
         - "DNS is not working"
         - "The cluster IP is invalid"
       correct: 1
+      hint: "Compare the options against 'Endpoints and Headless Services': Endpoints show actual pod IPs"
       explanation: "Empty endpoints usually means the selector doesn't match any running pods."
       points: 5
+      retry_hint: "Try again after reviewing 'Endpoints and Headless Services'."
 
     - type: "true_false"
       question: "A pod in namespace 'dev' can reach service 'api' in namespace 'prod' using just 'api' as the hostname."
       correct: false
+      hint: "Check the claim against 'DNS Name Formats'; remember: Full: service.namespace.svc.cluster.local"
       explanation: "Cross-namespace requires: api.prod or api.prod.svc.cluster.local"
       points: 5
+      retry_hint: "Try again after reviewing 'DNS Name Formats'."
 
     - type: "fill_yaml"
       question: "Complete the Service spec to make it headless:"
@@ -501,8 +522,10 @@ quiz:
         spec:
           clusterIP: ____
       expected: "None"
+      hint: "Revisit 'Endpoints and Headless Services' and match the YAML field in the template; Endpoints show actual pod IPs"
       explanation: "clusterIP: None makes the service headless, returning pod IPs directly."
       points: 10
+      retry_hint: "Try again after reviewing 'Endpoints and Headless Services'."
 
     - type: "multiple_choice"
       question: "What's the shortest DNS name for service 'db' if you're in the same namespace?"
@@ -512,8 +535,10 @@ quiz:
         - "db"
         - "db.svc"
       correct: 2
+      hint: "Compare the options against 'DNS Name Formats': Full: service.namespace.svc.cluster.local"
       explanation: "Within the same namespace, just use the service name: 'db'"
       points: 5
+      retry_hint: "Try again after reviewing 'DNS Name Formats'."
 
     - type: "multiple_choice"
       question: "What does a headless service return for DNS queries?"
@@ -523,8 +548,10 @@ quiz:
         - "No response"
         - "The node IP"
       correct: 1
+      hint: "Compare the options against 'Endpoints and Headless Services': Endpoints show actual pod IPs"
       explanation: "Headless services return all pod IPs instead of a single ClusterIP."
       points: 5
+      retry_hint: "Try again after reviewing 'Endpoints and Headless Services'."
 
     - type: multiple_choice
       question: A cross-namespace Service name resolves, but requests fail and kubectl get endpoints shows
@@ -536,6 +563,7 @@ quiz:
       - The shell history file
       correct: 0
       retry_hint: Name resolution and backend selection are separate checks.
+      hint: "Name resolution and backend selection are separate checks."
       explanation: DNS can resolve the Service even when it has no ready backend endpoints. Inspect selectors
         and Pod readiness.
       points: 5

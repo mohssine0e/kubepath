@@ -124,6 +124,15 @@ def _validate_chapter(data: dict[str, Any], filepath: Path) -> None:
                 f"Chapter file {filepath}: concept {i} missing required 'content' field"
             )
 
+    for field in ("objectives", "prerequisites"):
+        value = chapter_meta.get(field)
+        if value is not None and (
+            not isinstance(value, list) or any(not isinstance(item, str) or not item.strip() for item in value)
+        ):
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: 'chapter.{field}' must be a list of non-empty text"
+            )
+
     if "chapter_summary" in data:
         summary = data["chapter_summary"]
         if not isinstance(summary, list) or not summary or any(
@@ -157,6 +166,14 @@ def _validate_recall(recall: Any, filepath: Path) -> None:
             not isinstance(item, str) or not item.strip() for item in recall[field]
         )):
             raise ChapterValidationError(f"Chapter file {filepath}: recall.{field} must contain non-empty text")
+    explain = recall.get("explain", [])
+    if not isinstance(explain, list) or any(
+        not isinstance(item, dict)
+        or not isinstance(item.get("prompt"), str) or not item["prompt"].strip()
+        or not isinstance(item.get("model_answer"), str) or not item["model_answer"].strip()
+        for item in explain
+    ):
+        raise ChapterValidationError(f"Chapter file {filepath}: recall.explain must contain prompt and model_answer text")
     questions = recall.get("questions", [])
     if not isinstance(questions, list):
         raise ChapterValidationError(f"Chapter file {filepath}: recall.questions must be a list")

@@ -3,6 +3,12 @@ chapter:
   title: "Your First kubectl Commands"
   description: "Learn the kubectl command pattern and essential commands"
 
+  objectives:
+    - "Explain The kubectl Pattern."
+    - "Explain Namespaces - Organizing Your Cluster."
+    - "Apply the chapter's kubectl commands for Your First kubectl Commands."
+  prerequisites:
+    - "Chapter 2: Cluster Architecture"
 chapter_summary:
   - Use kubectl get for a quick view and kubectl describe for conditions and events.
   - Check the current context and namespace before diagnosing a missing resource.
@@ -20,6 +26,9 @@ recall:
   traps:
     - "A missing resource may simply be in another namespace; check kubectl config view --minify or current context."
     - "kubectl get shows status columns; kubectl describe adds conditions and events."
+  explain:
+    - prompt: "Explain the key ideas of Chapter 3: Your First kubectl Commands in your own words."
+      model_answer: "\u2022 Use kubectl get for a quick view and kubectl describe for conditions and events.\n\u2022 Check the current context and namespace before diagnosing a missing resource.\n\u2022 Use -n for one namespace and -A to inspect resources across namespaces."
   questions:
     - id: ch03-describe-vs-get
       type: multiple_choice
@@ -181,6 +190,7 @@ command_practice:
       required_command_prefix: "kubectl get namespaces"
       command: "kubectl get namespaces"
       expected_contains: "default"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -209,6 +219,7 @@ command_practice:
       required_command_prefix: "kubectl get pods -n kube-system"
       command: "kubectl get pods -n kube-system"
       expected_contains: "Running"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -235,6 +246,7 @@ command_practice:
       required_command_prefix: "kubectl get all"
       command: "kubectl get all"
       expected_contains: "NAME"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -350,6 +362,7 @@ quiz:
         - "Creates a new resource"
         - "Deletes a resource"
       correct: 1
+      hint: "Compare a short resource table with a detailed description of one resource."
       explanation: "'get' lists resources in a table format. Use 'describe' for details about one resource."
       points: 5
       retry_hint: "Compare a short resource table with a detailed description of one resource."
@@ -357,6 +370,7 @@ quiz:
     - type: "true_false"
       question: "The flag '-n' is used to specify a namespace."
       correct: true
+      hint: "Think about the flag that changes the namespace for a kubectl request."
       explanation: "-n is short for --namespace. Example: `kubectl get pods -n production`"
       points: 5
       retry_hint: "Think about the flag that changes the namespace for a kubectl request."
@@ -369,6 +383,7 @@ quiz:
         - "default"
         - "root"
       correct: 2
+      hint: "This is the namespace used when no other namespace is specified."
       explanation: "The default namespace is literally named 'default'. Resources go here if you don't specify a namespace."
       points: 5
       retry_hint: "This is the namespace used when no other namespace is specified."
@@ -393,6 +408,7 @@ quiz:
         - "'get' shows a summary, 'describe' shows detailed info about ONE resource"
         - "'describe' only works with pods"
       correct: 2
+      hint: "Ask whether the command returns a list or detailed events and conditions."
       explanation: "'get' lists many resources briefly. 'describe' gives complete details about one specific resource."
       points: 5
       retry_hint: "Ask whether the command returns a list or detailed events and conditions."
@@ -405,6 +421,7 @@ quiz:
         - "kubectl get pods -A"
         - "kubectl get pods --global"
       correct: 2
+      hint: "A single namespace flag is too narrow; look for the flag that includes every namespace."
       explanation: "The -A flag (short for --all-namespaces) shows resources across all namespaces."
       points: 5
       retry_hint: "A single namespace flag is too narrow; look for the flag that includes every namespace."
@@ -418,6 +435,7 @@ quiz:
         - "The Pod must be a Deployment rather than a Pod"
         - "kubectl get pods -A creates a temporary copy"
       correct: 0
+      hint: "Compare the scope of the first command with the scope of -A."
       explanation: "Without -n, kubectl looks in the current namespace. The -A listing reveals the Pod in staging."
       retry_hint: "Compare the scope of the first command with the scope of -A."
       points: 10

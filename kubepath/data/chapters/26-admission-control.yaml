@@ -3,10 +3,55 @@ chapter:
   title: "Admission Control Overview"
   description: "Understand how Kubernetes validates and modifies resources"
 
+  objectives:
+    - "Explain What is Admission Control?."
+    - "Explain Common Admission Controllers."
+    - "Explain Pod Security Standards."
+  prerequisites:
+    - "Chapter 25: RBAC Basics"
 chapter_summary:
   - Admission checks requests after authentication and authorization, before persistence.
   - Mutating admission changes a request; validating admission can accept or reject it.
   - LimitRange defaults and ResourceQuota usage can jointly affect whether a Pod is admitted.
+
+recall:
+  takeaways:
+    - "Admission checks requests after authentication and authorization, before persistence."
+    - "Mutating admission changes a request; validating admission can accept or reject it."
+    - "LimitRange defaults and ResourceQuota usage can jointly affect whether a Pod is admitted."
+  commands:
+    - "kubectl create quota namespace-quota --hard=pods=5,requests.cpu=2,requests.memory=4Gi"
+    - "kubectl describe resourcequota namespace-quota"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 26: Admission Control Overview in your own words."
+      model_answer: "\u2022 Admission checks requests after authentication and authorization, before persistence.\n\u2022 Mutating admission changes a request; validating admission can accept or reject it.\n\u2022 LimitRange defaults and ResourceQuota usage can jointly affect whether a Pod is admitted."
+  questions:
+    - id: ch26-recall-1
+      type: multiple_choice
+      question: When does admission control run in the request flow?
+      explanation: Admission runs after AuthN and AuthZ but before the resource is persisted.
+      options:
+      - Before authentication
+      - Before authorization
+      - After authorization, before storage
+      - After the resource is stored
+      correct: 2
+    - id: ch26-recall-2
+      type: multiple_choice
+      question: What's the difference between mutating and validating admission?
+      explanation: Mutating can modify requests; validating can only accept or reject them.
+      options:
+      - Mutating rejects requests, validating modifies them
+      - Mutating modifies requests, validating accepts or rejects
+      - They are the same thing
+      - Mutating runs after validating
+      correct: 1
+    - id: ch26-recall-3
+      type: fill_yaml
+      question: 'Complete the LimitRange to set default CPU to 200m:'
+      explanation: The 'default' field sets default limits for containers.
+      yaml_template: "spec:\n  limits:\n  - type: Container\n    _______:\n      cpu: \"200m\"\n"
+      expected: default
 
 concepts:
   - title: "What is Admission Control?"
@@ -270,6 +315,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get limitrange default-limits"
       expected_contains: "default-limits"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -287,6 +333,7 @@ command_practice:
       required_command_prefix: "kubectl create quota namespace-quota --hard=pods=5,requests.cpu=2,requests.memory=4Gi"
       command: "kubectl get resourcequota namespace-quota"
       expected_contains: "namespace-quota"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -303,6 +350,7 @@ command_practice:
       required_command_prefix: "kubectl describe resourcequota namespace-quota"
       command: "kubectl describe resourcequota namespace-quota"
       expected_contains: "Used"
+    hint: "Start with the kubectl describe command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -347,6 +395,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get pod big-pod -o jsonpath='{.spec.containers[0].resources.limits.cpu}'"
           expected_equals: "2"
+    debrief:
+      cause: "A pod creation fails with: ``` Error: pods \"big-pod\" is forbidden: maximum cpu usage per Container is 1, but limit is 2 ``` The starter installs only the LimitRange because Kuberne"
+      fix: "A Pod named big-pod with an nginx container and a 2 CPU limit"
     points: 25
     hint_penalty: 5
 
@@ -404,6 +455,9 @@ scenarios:
           expected_min_int: 3
         - type: "resource_exists"
           resource: "pod/extra-pod"
+    debrief:
+      cause: "Trying to create a pod but getting quota error: ``` Error: pods \"extra-pod\" is forbidden: exceeded quota: namespace-quota, requested: pods=1, used: pods=5, limited: pods=5 ``` The "
+      fix: "After patching the quota, create extra-pod with kubectl run extra-pod --image=nginx"
     points: 25
     hint_penalty: 5
 
@@ -418,8 +472,10 @@ quiz:
         - "After authorization, before storage"
         - "After the resource is stored"
       correct: 2
+      hint: "Compare the options against 'What is Admission Control?': Runs after authentication and authorization"
       explanation: "Admission runs after AuthN and AuthZ but before the resource is persisted."
       points: 5
+      retry_hint: "Try again after reviewing 'What is Admission Control?'."
 
     - type: "multiple_choice"
       question: "What's the difference between mutating and validating admission?"
@@ -429,8 +485,10 @@ quiz:
         - "They are the same thing"
         - "Mutating runs after validating"
       correct: 1
+      hint: "Compare the options against 'What is Admission Control?': Runs after authentication and authorization"
       explanation: "Mutating can modify requests; validating can only accept or reject them."
       points: 5
+      retry_hint: "Try again after reviewing 'What is Admission Control?'."
 
     - type: "fill_yaml"
       question: "Complete the LimitRange to set default CPU to 200m:"
@@ -441,8 +499,10 @@ quiz:
             _______:
               cpu: "200m"
       expected: "default"
+      hint: "Revisit 'Common Admission Controllers' and match the YAML field in the template; LimitRange: default and max limits per container"
       explanation: "The 'default' field sets default limits for containers."
       points: 10
+      retry_hint: "Try again after reviewing 'Common Admission Controllers'."
 
     - type: "multiple_choice"
       question: "What does ResourceQuota limit?"
@@ -452,8 +512,10 @@ quiz:
         - "API request rate"
         - "Network bandwidth"
       correct: 1
+      hint: "Compare the options against 'Common Admission Controllers': LimitRange: default and max limits per container"
       explanation: "ResourceQuota sets aggregate limits for an entire namespace."
       points: 5
+      retry_hint: "Try again after reviewing 'Common Admission Controllers'."
 
     - type: "command_challenge"
       question: "Write the command to view ResourceQuota 'dev-quota' details"
@@ -464,6 +526,7 @@ quiz:
       hint: "Format: kubectl describe resourcequota <name>."
       explanation: "`kubectl describe resourcequota dev-quota` shows usage and limits."
       points: 10
+      retry_hint: "Format: kubectl describe resourcequota <name>."
 
     - type: "multiple_choice"
       question: "Which Pod Security Standard is most restrictive?"
@@ -473,8 +536,10 @@ quiz:
         - "Restricted"
         - "Standard"
       correct: 2
+      hint: "Compare the options against 'Pod Security Standards': Three levels: Privileged, Baseline, Restricted"
       explanation: "Restricted is the strictest, requiring non-root, no capabilities, etc."
       points: 5
+      retry_hint: "Try again after reviewing 'Pod Security Standards'."
 
     - type: "fill_yaml"
       question: "Complete the namespace label to enforce restricted security:"
@@ -482,14 +547,18 @@ quiz:
         labels:
           pod-security.kubernetes.io/_______: restricted
       expected: "enforce"
+      hint: "Revisit 'Pod Security Standards' and match the YAML field in the template; Three levels: Privileged, Baseline, Restricted"
       explanation: "enforce mode blocks pods that violate the policy."
       points: 10
+      retry_hint: "Try again after reviewing 'Pod Security Standards'."
 
     - type: "true_false"
       question: "LimitRange can set default values for containers that don't specify resources."
       correct: true
+      hint: "Check the claim against 'Common Admission Controllers'; remember: LimitRange: default and max limits per container"
       explanation: "LimitRange can inject default requests and limits for containers."
       points: 5
+      retry_hint: "Try again after reviewing 'Common Admission Controllers'."
 
     - type: multiple_choice
       question: A new Pod is rejected because a namespace ResourceQuota has too little remaining requested
@@ -501,6 +570,7 @@ quiz:
       - The kubeconfig file mode
       correct: 0
       retry_hint: The admission error concerns aggregate requested resources.
+      hint: "The admission error concerns aggregate requested resources."
       explanation: Inspect ResourceQuota usage and the Pod's requests, then adjust requests or quota deliberately.
         A LimitRange default alone may increase quota usage.
       points: 5

@@ -3,6 +3,10 @@ chapter:
   title: "What is Kubernetes?"
   description: "Understand what Kubernetes is and why it matters"
 
+  objectives:
+    - "Explain The Container Problem."
+    - "Explain What is Kubernetes?."
+    - "Explain Why Kubernetes Matters."
 chapter_summary:
   - Containers package an application; Kubernetes schedules and manages its running copies.
   - Declare the desired state, then let controllers reconcile actual state toward it.
@@ -20,6 +24,9 @@ recall:
   traps:
     - "Kubernetes is declarative: you state the desired end state, not the step-by-step commands to reach it."
     - "Pods, not individual containers, are the schedulable units."
+  explain:
+    - prompt: "Explain the key ideas of Chapter 1: What is Kubernetes? in your own words."
+      model_answer: "\u2022 Containers package an application; Kubernetes schedules and manages its running copies.\n\u2022 Declare the desired state, then let controllers reconcile actual state toward it.\n\u2022 A node is a machine in the cluster; Pods are the units scheduled onto nodes."
   questions:
     - id: ch01-declarative
       type: multiple_choice
@@ -198,6 +205,7 @@ command_practice:
       required_command_prefix: "kubectl version --client"
       command: "kubectl version --client"
       expected_contains: "Client Version"
+    hint: "Start with the kubectl version command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -217,6 +225,7 @@ command_practice:
       required_command_prefix: "kubectl cluster-info"
       command: "kubectl cluster-info"
       expected_contains: "Kubernetes"
+    hint: "Start with the kubectl cluster-info command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -244,6 +253,7 @@ command_practice:
       required_command_prefix: "kubectl get nodes"
       command: "kubectl get nodes"
       expected_contains: "Ready"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -322,6 +332,7 @@ quiz:
         - "Replacing virtual machines completely"
         - "Making code easier to write"
       correct: 1
+      hint: "Think about what a container carries when an app moves between machines."
       explanation: "Containers package an app with all its dependencies, solving the 'works on my machine' problem."
       points: 5
       retry_hint: "Think about what a container carries when an app moves between machines."
@@ -329,6 +340,7 @@ quiz:
     - type: "true_false"
       question: "Kubernetes only works with Docker containers."
       correct: false
+      hint: "Kubernetes talks to container runtimes through an interface; consider whether one vendor is required."
       explanation: "Kubernetes works with multiple container runtimes including containerd, CRI-O, and Docker."
       points: 5
       retry_hint: "Kubernetes talks to container runtimes through an interface; consider whether one vendor is required."
@@ -341,6 +353,7 @@ quiz:
         - "You describe the desired end state, and K8s figures out how to achieve it"
         - "You must declare all variables before using them"
       correct: 2
+      hint: "Compare describing an end state with writing a step-by-step repair script."
       explanation: "Declarative means you say WHAT you want (e.g., '3 replicas'), not HOW to get there. Kubernetes handles the how."
       points: 5
       retry_hint: "Compare describing an end state with writing a step-by-step repair script."
@@ -363,6 +376,7 @@ quiz:
         - "A network connection between containers"
         - "A configuration file"
       correct: 1
+      hint: "Place this term in the diagram: control plane, machines, and running Pods."
       explanation: "A node is a worker machine in Kubernetes. It can be a physical server or a virtual machine."
       points: 5
       retry_hint: "Place this term in the diagram: control plane, machines, and running Pods."
@@ -370,6 +384,7 @@ quiz:
     - type: "true_false"
       question: "Kubernetes can automatically restart a container if it crashes."
       correct: true
+      hint: "Think about how Kubernetes responds when a Pod's container exits unexpectedly."
       explanation: "Self-healing is a core feature. K8s monitors containers and restarts them if they fail."
       points: 5
       retry_hint: "Think about how Kubernetes responds when a Pod's container exits unexpectedly."
@@ -383,6 +398,7 @@ quiz:
         - "Delete the whole cluster because one Pod failed"
         - "Change the image without checking the workload definition"
       correct: 1
+      hint: "Compare the declared replica count with the current count, then think about reconciliation."
       explanation: "A controller reconciles actual state with the desired replica count. With capacity available, a replacement Pod is scheduled."
       retry_hint: "Compare the declared replica count with the current count, then think about reconciliation."
       points: 10
@@ -396,6 +412,7 @@ quiz:
         - "The container image must contain an entire database server"
         - "Containers cannot run outside a developer laptop"
       correct: 0
+      hint: "Separate what is inside the image from the services it connects to at runtime."
       explanation: "The image carries application dependencies, but the database and network path remain external requirements."
       retry_hint: "Separate what is inside the image from the services it connects to at runtime."
       points: 10

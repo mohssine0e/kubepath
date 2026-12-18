@@ -3,10 +3,51 @@ chapter:
   title: "SecurityContexts"
   description: "Configure pod and container security settings"
 
+  objectives:
+    - "Explain What are SecurityContexts?."
+    - "Explain Common SecurityContext Settings."
+    - "Explain Secure Pod Example."
+  prerequisites:
+    - "Chapter 23: ServiceAccounts"
 chapter_summary:
   - runAsNonRoot and runAsUser control process identity; fsGroup concerns volume group access.
   - Read-only root filesystems need writable mounts for application paths that write data.
   - Set security controls together with an image that can actually run under them.
+
+recall:
+  takeaways:
+    - "runAsNonRoot and runAsUser control process identity; fsGroup concerns volume group access."
+    - "Read-only root filesystems need writable mounts for application paths that write data."
+    - "Set security controls together with an image that can actually run under them."
+  commands:
+    - "kubectl run nonroot-pod --image=busybox --restart=Never --overrides='{\"spec\":{\"securityContext\":{\"runAsUser\":1000}}}' -- sleep 3600"
+    - "kubectl wait --for=condition=Ready pod/nonroot-pod --timeout=90s && kubectl exec nonroot-pod -- id"
+    - "kubectl run readonly-pod --image=nginx --overrides='{\"spec\":{\"containers\":[{\"name\":\"readonly-pod\",\"image\":\"nginx\",\"securityContext\":{\"readOnlyRootFilesystem\":true}}]}}'"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 24: SecurityContexts in your own words."
+      model_answer: "\u2022 runAsNonRoot and runAsUser control process identity; fsGroup concerns volume group access.\n\u2022 Read-only root filesystems need writable mounts for application paths that write data.\n\u2022 Set security controls together with an image that can actually run under them."
+  questions:
+    - id: ch24-recall-1
+      type: multiple_choice
+      question: 'What does runAsNonRoot: true do?'
+      explanation: runAsNonRoot validates at runtime that the container isn't running as UID 0.
+      options:
+      - Changes the user to UID 1000
+      - Prevents the pod from starting if the container runs as root
+      - Drops all Linux capabilities
+      - Makes the filesystem read-only
+      correct: 1
+    - id: ch24-recall-2
+      type: fill_yaml
+      question: 'Complete the spec to run container as UID 1000:'
+      explanation: runAsUser sets the UID that the container process runs as.
+      yaml_template: "securityContext:\n  _________: 1000\n"
+      expected: runAsUser
+    - id: ch24-recall-3
+      type: true_false
+      question: Container-level securityContext overrides pod-level settings.
+      explanation: Container-level settings take precedence over pod-level for that container.
+      correct: true
 
 concepts:
   - title: "What are SecurityContexts?"
@@ -235,6 +276,7 @@ command_practice:
       required_command_prefix: "kubectl run nonroot-pod --image=busybox --restart=Never --overrides='{\"spec\":{\"securityContext\":{\"runAsUser\":1000}}}' -- sleep 3600"
       command: "kubectl get pod nonroot-pod -o jsonpath='{.spec.securityContext.runAsUser}'"
       expected_contains: "1000"
+    hint: "Start with the kubectl run command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -252,6 +294,7 @@ command_practice:
       timeout: 120
       command: "kubectl exec nonroot-pod -- id"
       expected_contains: "uid=1000"
+    hint: "Start with the kubectl wait command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -271,6 +314,7 @@ command_practice:
       required_command_prefix: "kubectl run readonly-pod --image=nginx --overrides='{\"spec\":{\"containers\":[{\"name\":\"readonly-pod\",\"image\":\"nginx\",\"securityContext\":{\"readOnlyRootFilesystem\":true}}]}}'"
       command: "kubectl get pod readonly-pod -o jsonpath='{.spec.containers[0].securityContext.readOnlyRootFilesystem}'"
       expected_contains: "true"
+    hint: "Start with the kubectl run command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -355,6 +399,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get pod readonly-fail -o jsonpath='{.status.containerStatuses[0].ready}'"
           expected_equals: "true"
+    debrief:
+      cause: "A pod with readOnlyRootFilesystem: true keeps crashing: ``` $ kubectl logs app-fail nginx: [emerg] open() \"/var/run/nginx.pid\" failed: Read-only file system ``` Your mission: Make "
+      fix: "Add volumeMounts for /var/run and /var/cache/nginx"
     points: 25
     hint_penalty: 5
 
@@ -369,8 +416,10 @@ quiz:
         - "Drops all Linux capabilities"
         - "Makes the filesystem read-only"
       correct: 1
+      hint: "Compare the options against 'Common SecurityContext Settings': runAsUser/runAsGroup set process UID/GID"
       explanation: "runAsNonRoot validates at runtime that the container isn't running as UID 0."
       points: 5
+      retry_hint: "Try again after reviewing 'Common SecurityContext Settings'."
 
     - type: "fill_yaml"
       question: "Complete the spec to run container as UID 1000:"
@@ -378,14 +427,18 @@ quiz:
         securityContext:
           _________: 1000
       expected: "runAsUser"
+      hint: "Revisit 'Common SecurityContext Settings' and match the YAML field in the template; runAsUser/runAsGroup set process UID/GID"
       explanation: "runAsUser sets the UID that the container process runs as."
       points: 10
+      retry_hint: "Try again after reviewing 'Common SecurityContext Settings'."
 
     - type: "true_false"
       question: "Container-level securityContext overrides pod-level settings."
       correct: true
+      hint: "Check the claim against 'Common SecurityContext Settings'; remember: runAsUser/runAsGroup set process UID/GID"
       explanation: "Container-level settings take precedence over pod-level for that container."
       points: 5
+      retry_hint: "Try again after reviewing 'Common SecurityContext Settings'."
 
     - type: "multiple_choice"
       question: "What should you do when using readOnlyRootFilesystem: true?"
@@ -395,8 +448,10 @@ quiz:
         - "Disable all logging"
         - "Run as root instead"
       correct: 1
+      hint: "Compare the options against 'Secure Pod Example': Combine multiple security settings"
       explanation: "Use emptyDir volumes to provide writable paths like /tmp or /var/run."
       points: 5
+      retry_hint: "Try again after reviewing 'Secure Pod Example'."
 
     - type: "fill_yaml"
       question: "Complete the spec to prevent writing to container filesystem:"
@@ -404,8 +459,10 @@ quiz:
         securityContext:
           ____________________: true
       expected: "readOnlyRootFilesystem"
+      hint: "Revisit 'Common SecurityContext Settings' and match the YAML field in the template; runAsUser/runAsGroup set process UID/GID"
       explanation: "readOnlyRootFilesystem prevents any writes to the container filesystem."
       points: 10
+      retry_hint: "Try again after reviewing 'Common SecurityContext Settings'."
 
     - type: "multiple_choice"
       question: "What is the most secure approach for capabilities?"
@@ -415,8 +472,10 @@ quiz:
         - "Drop ALL, then add only what's needed"
         - "Capabilities don't affect security"
       correct: 2
+      hint: "Compare the options against 'Secure Pod Example': Combine multiple security settings"
       explanation: "Start with no capabilities and add only the specific ones your app needs."
       points: 5
+      retry_hint: "Try again after reviewing 'Secure Pod Example'."
 
     - type: "command_challenge"
       question: "Write the command to check the user ID inside pod 'my-pod'"
@@ -427,12 +486,15 @@ quiz:
       hint: "Format: kubectl exec <pod> -- <command>."
       explanation: "`kubectl exec my-pod -- id` shows the UID, GID, and groups."
       points: 10
+      retry_hint: "Format: kubectl exec <pod> -- <command>."
 
     - type: "true_false"
       question: "fsGroup only affects volume permissions, not the main process user."
       correct: true
+      hint: "Check the claim against 'Common SecurityContext Settings'; remember: runAsUser/runAsGroup set process UID/GID"
       explanation: "fsGroup sets the group ownership of mounted volumes, not the process UID."
       points: 5
+      retry_hint: "Try again after reviewing 'Common SecurityContext Settings'."
 
     - type: multiple_choice
       question: 'A Pod has runAsNonRoot: true, but its image starts as UID 0 and is rejected. What change
@@ -444,6 +506,7 @@ quiz:
       - Change the Service type
       correct: 0
       retry_hint: The process user is the failing condition.
+      hint: "The process user is the failing condition."
       explanation: Set a suitable non-root runtime user or prepare the image for non-root execution. fsGroup
         addresses volume group access, not process UID.
       points: 5

@@ -3,10 +3,54 @@ chapter:
   title: "Network Policy Rules"
   description: "Master complex network policy selectors and rules"
 
+  objectives:
+    - "Explain Ingress Rules Deep Dive."
+    - "Explain Egress Rules."
+    - "Explain Cross-Namespace Policies."
+  prerequisites:
+    - "Chapter 33: Network Policies Basics"
 chapter_summary:
   - Selectors inside one NetworkPolicy peer combine conditions; separate peers are alternatives.
   - namespaceSelector, podSelector, and ipBlock express different source or destination sets.
   - Verify the policy's namespace, selected Pods, ports, and actual connectivity.
+
+recall:
+  takeaways:
+    - "Selectors inside one NetworkPolicy peer combine conditions; separate peers are alternatives."
+    - "namespaceSelector, podSelector, and ipBlock express different source or destination sets."
+    - "Verify the policy's namespace, selected Pods, ports, and actual connectivity."
+  commands:
+    - "kubectl describe networkpolicy multi-source-ingress"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 34: Network Policy Rules in your own words."
+      model_answer: "\u2022 Selectors inside one NetworkPolicy peer combine conditions; separate peers are alternatives.\n\u2022 namespaceSelector, podSelector, and ipBlock express different source or destination sets.\n\u2022 Verify the policy's namespace, selected Pods, ports, and actual connectivity."
+  questions:
+    - id: ch34-recall-1
+      type: multiple_choice
+      question: What logic applies when you have two items in the 'from' array?
+      explanation: Separate array items (-) create OR logic.
+      options:
+      - AND - both must match
+      - OR - either can match
+      - XOR - exactly one must match
+      - NOT - neither should match
+      correct: 1
+    - id: ch34-recall-2
+      type: fill_yaml
+      question: 'Complete the ipBlock to allow all external IPs:'
+      explanation: cidr specifies the IP range in CIDR notation.
+      yaml_template: "ipBlock:\n  ____: 0.0.0.0/0\n"
+      expected: cidr
+    - id: ch34-recall-3
+      type: multiple_choice
+      question: How do you allow traffic from a pod in another namespace?
+      explanation: namespaceSelector allows specifying source namespaces.
+      options:
+      - Use podSelector only
+      - Use namespaceSelector
+      - Use ipBlock
+      - Impossible with NetworkPolicy
+      correct: 1
 
 concepts:
   - title: "Ingress Rules Deep Dive"
@@ -272,6 +316,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get networkpolicy multi-source-ingress -o yaml"
       expected_contains: "monitoring"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -311,6 +356,7 @@ command_practice:
       type: "command_output"
       command: "kubectl get networkpolicy allow-external-https -o yaml"
       expected_contains: "443"
+    hint: "Start with the kubectl apply command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -328,6 +374,7 @@ command_practice:
       required_command_prefix: "kubectl describe networkpolicy multi-source-ingress"
       command: "kubectl describe networkpolicy multi-source-ingress"
       expected_contains: "Allowing ingress traffic"
+    hint: "Start with the kubectl describe command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -381,6 +428,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get networkpolicy wrong-logic -o jsonpath='{range .spec.ingress[0].from[*]}x{end}'"
           expected_equals: "x"
+    debrief:
+      cause: "A policy should allow traffic from frontend pods in production namespace, but it's allowing all frontend pods from any namespace: ```yaml from: - namespaceSelector: matchLabels: en"
+      fix: "Remove the dash before podSelector to make it AND"
     points: 25
     hint_penalty: 5
 
@@ -427,6 +477,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get networkpolicy strict-egress-external -o jsonpath='{.spec.egress[1].ports[0].port}'"
           expected_equals: "443"
+    debrief:
+      cause: "A policy permits calls to an internal API only."
+      fix: "IpBlock cidr: 203.0.113.0/24 with port 443."
     points: 25
     hint_penalty: 5
 
@@ -441,8 +494,10 @@ quiz:
         - "XOR - exactly one must match"
         - "NOT - neither should match"
       correct: 1
+      hint: "Compare the options against 'Ingress Rules Deep Dive': Separate array items = OR logic"
       explanation: "Separate array items (-) create OR logic."
       points: 5
+      retry_hint: "Try again after reviewing 'Ingress Rules Deep Dive'."
 
     - type: "fill_yaml"
       question: "Complete the ipBlock to allow all external IPs:"
@@ -450,8 +505,10 @@ quiz:
         ipBlock:
           ____: 0.0.0.0/0
       expected: "cidr"
+      hint: "Revisit 'Egress Rules' and match the YAML field in the template; Egress controls outbound traffic"
       explanation: "cidr specifies the IP range in CIDR notation."
       points: 10
+      retry_hint: "Try again after reviewing 'Egress Rules'."
 
     - type: "multiple_choice"
       question: "How do you allow traffic from a pod in another namespace?"
@@ -461,14 +518,18 @@ quiz:
         - "Use ipBlock"
         - "Impossible with NetworkPolicy"
       correct: 1
+      hint: "Compare the options against 'Cross-Namespace Policies': namespaceSelector for cross-namespace traffic"
       explanation: "namespaceSelector allows specifying source namespaces."
       points: 5
+      retry_hint: "Try again after reviewing 'Cross-Namespace Policies'."
 
     - type: "true_false"
       question: "To create AND logic, put namespaceSelector and podSelector in the same array item."
       correct: true
+      hint: "Check the claim against 'Ingress Rules Deep Dive'; remember: Separate array items = OR logic"
       explanation: "Properties in the same block are ANDed together."
       points: 5
+      retry_hint: "Try again after reviewing 'Ingress Rules Deep Dive'."
 
     - type: "fill_yaml"
       question: "Complete the egress rule to block IP range 10.0.0.0/8:"
@@ -478,8 +539,10 @@ quiz:
           ______:
             - 10.0.0.0/8
       expected: "except"
+      hint: "Revisit 'Egress Rules' and match the YAML field in the template; Egress controls outbound traffic"
       explanation: "except excludes specific ranges from the cidr."
       points: 10
+      retry_hint: "Try again after reviewing 'Egress Rules'."
 
     - type: "multiple_choice"
       question: "What port should you allow for DNS in egress policies?"
@@ -489,8 +552,10 @@ quiz:
         - "53"
         - "8080"
       correct: 2
+      hint: "Compare the options against 'Egress Rules': Egress controls outbound traffic"
       explanation: "DNS uses port 53 for both UDP and TCP."
       points: 5
+      retry_hint: "Try again after reviewing 'Egress Rules'."
 
     - type: "command_challenge"
       question: "Write the command to describe network policy 'my-policy'"
@@ -501,12 +566,15 @@ quiz:
       hint: "Format: kubectl describe networkpolicy <name>."
       explanation: "`kubectl describe networkpolicy my-policy`"
       points: 10
+      retry_hint: "Format: kubectl describe networkpolicy <name>."
 
     - type: "true_false"
       question: "A NetworkPolicy in namespace A can block traffic in namespace B."
       correct: false
+      hint: "Check the claim against 'Cross-Namespace Policies'; remember: namespaceSelector for cross-namespace traffic"
       explanation: "Network policies only affect pods in the namespace where they're defined."
       points: 5
+      retry_hint: "Try again after reviewing 'Cross-Namespace Policies'."
 
     - type: multiple_choice
       question: You want traffic only from Pods labeled app=frontend in namespaces labeled team=blue. How
@@ -518,6 +586,7 @@ quiz:
       - Use only ipBlock
       correct: 0
       retry_hint: Selectors in one peer are combined; peers in a list are alternatives.
+      hint: "Selectors in one peer are combined; peers in a list are alternatives."
       explanation: Putting both selectors in the same from item applies both conditions to the source Pod.
       points: 5
       difficulty: transfer

@@ -3,10 +3,60 @@ chapter:
   title: "Pod YAML Anatomy"
   description: "Understand every part of a Kubernetes YAML manifest"
 
+  objectives:
+    - "Explain The Four Required Fields."
+    - "Explain Understanding apiVersion and kind."
+    - "Explain The Spec Section."
+  prerequisites:
+    - "Chapter 6: Creating Pods"
 chapter_summary:
   - Kubernetes manifests identify apiVersion, kind, metadata, and spec at the top level.
   - Place desired container settings under spec, not under metadata or status.
   - Use kubectl explain and kubectl get -o yaml to inspect fields and live objects.
+
+recall:
+  takeaways:
+    - "Kubernetes manifests identify apiVersion, kind, metadata, and spec at the top level."
+    - "Place desired container settings under spec, not under metadata or status."
+    - "Use kubectl explain and kubectl get -o yaml to inspect fields and live objects."
+  commands:
+    - "kubectl run yaml-test --image=nginx && sleep 5 && kubectl get pod yaml-test -o yaml"
+    - "kubectl api-resources | grep -i deployment"
+    - "kubectl explain pod.spec.containers"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 7: Pod YAML Anatomy in your own words."
+      model_answer: "\u2022 Kubernetes manifests identify apiVersion, kind, metadata, and spec at the top level.\n\u2022 Place desired container settings under spec, not under metadata or status.\n\u2022 Use kubectl explain and kubectl get -o yaml to inspect fields and live objects."
+  questions:
+    - id: ch07-recall-1
+      type: multiple_choice
+      question: What are the four required top-level fields in Kubernetes YAML?
+      explanation: 'Every Kubernetes resource needs: apiVersion, kind, metadata, and spec.'
+      options:
+      - name, image, port, labels
+      - apiVersion, kind, metadata, spec
+      - type, version, config, data
+      - api, resource, name, containers
+      correct: 1
+    - id: ch07-recall-2
+      type: fill_yaml
+      question: 'Complete the apiVersion for a Pod:'
+      explanation: Pods use apiVersion 'v1' - they're part of the core API.
+      yaml_template: 'apiVersion: ____
+    
+        kind: Pod
+    
+        '
+      expected: v1
+    - id: ch07-recall-3
+      type: multiple_choice
+      question: What does the 'spec' section define?
+      explanation: Spec = specification = what you WANT. Status (not in YAML) shows what IS.
+      options:
+      - The resource's name
+      - The API version
+      - The desired state of the resource
+      - The current status
+      correct: 2
 
 concepts:
   - title: "The Four Required Fields"
@@ -210,6 +260,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl get pod yaml-test -o yaml"
       expected_contains: "apiVersion"
+    hint: "Start with the kubectl run command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -231,6 +282,7 @@ command_practice:
       require_hint_command: true
       command: "kubectl api-resources | grep -i deployment"
       expected_contains: "apps/v1"
+    hint: "Start with the kubectl api-resources command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -257,6 +309,7 @@ command_practice:
       required_command_prefix: "kubectl explain pod.spec.containers"
       command: "kubectl explain pod.spec.containers"
       expected_contains: "FIELDS"
+    hint: "Start with the kubectl explain command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -285,6 +338,9 @@ scenarios:
       type: "resource_state"
       resource: "pod/wrong-api"
       state: "Running"
+    debrief:
+      cause: "You try to apply a YAML file but get an error: ``` error: unable to recognize \"pod.yaml\": no matches for kind \"Pod\" in version \"apps/v1\" ``` The rejected manifest uses apiVersion: "
+      fix: "ApiVersion from 'apps/v1' to 'v1' in the YAML file"
     points: 25
     hint_penalty: 5
 
@@ -313,6 +369,9 @@ scenarios:
       type: "resource_state"
       resource: "pod/missing-field"
       state: "Running"
+    debrief:
+      cause: "A pod YAML is failing validation: ``` error: error validating \"pod.yaml\": error validating data: ValidationError(Pod.spec.containers[0]): missing required field \"image\" ``` The rej"
+      fix: "Add 'image: nginx' under the container spec, at the same level as 'name'"
     points: 25
     hint_penalty: 5
 
@@ -327,8 +386,10 @@ quiz:
         - "type, version, config, data"
         - "api, resource, name, containers"
       correct: 1
+      hint: "Compare the options against 'The Four Required Fields': apiVersion: Which API version to use"
       explanation: "Every Kubernetes resource needs: apiVersion, kind, metadata, and spec."
       points: 5
+      retry_hint: "Try again after reviewing 'The Four Required Fields'."
 
     - type: "fill_yaml"
       question: "Complete the apiVersion for a Pod:"
@@ -336,8 +397,10 @@ quiz:
         apiVersion: ____
         kind: Pod
       expected: "v1"
+      hint: "Revisit 'Understanding apiVersion and kind' and match the YAML field in the template; Core resources use 'v1'"
       explanation: "Pods use apiVersion 'v1' - they're part of the core API."
       points: 10
+      retry_hint: "Try again after reviewing 'Understanding apiVersion and kind'."
 
     - type: "multiple_choice"
       question: "What does the 'spec' section define?"
@@ -347,8 +410,10 @@ quiz:
         - "The desired state of the resource"
         - "The current status"
       correct: 2
+      hint: "Compare the options against 'The Spec Section': spec.containers is a list (can have multiple)"
       explanation: "Spec = specification = what you WANT. Status (not in YAML) shows what IS."
       points: 5
+      retry_hint: "Try again after reviewing 'The Spec Section'."
 
     - type: "command_challenge"
       question: "Write the command to see a pod's full YAML"
@@ -360,6 +425,7 @@ quiz:
       hint: "Format: kubectl get pod <name> -o <format>."
       explanation: "`kubectl get pod <name> -o yaml` shows the complete YAML including status."
       points: 10
+      retry_hint: "Format: kubectl get pod <name> -o <format>."
 
     - type: "multiple_choice"
       question: "What apiVersion do Deployments use?"
@@ -369,8 +435,10 @@ quiz:
         - "deployment/v1"
         - "core/v1"
       correct: 1
+      hint: "Compare the options against 'The Four Required Fields': apiVersion: Which API version to use"
       explanation: "Deployments are in the 'apps' API group, so they use 'apps/v1'."
       points: 5
+      retry_hint: "Try again after reviewing 'The Four Required Fields'."
 
     - type: "fill_yaml"
       question: "Complete the container spec with the required image field:"
@@ -379,8 +447,10 @@ quiz:
         - name: web
           ____: nginx:1.21
       expected: "image"
+      hint: "Revisit 'The Four Required Fields' and match the YAML field in the template; apiVersion: Which API version to use"
       explanation: "Every container needs 'name' and 'image' fields."
       points: 10
+      retry_hint: "Try again after reviewing 'The Four Required Fields'."
 
     - type: "command_challenge"
       question: "Write the command to see documentation for pod containers"
@@ -391,6 +461,7 @@ quiz:
       hint: "Format: kubectl explain pod.spec.containers. Use dot notation to drill into fields."
       explanation: "`kubectl explain pod.spec.containers` shows field documentation."
       points: 10
+      retry_hint: "Format: kubectl explain pod.spec.containers. Use dot notation to drill into fields."
 
     - type: multiple_choice
       question: Kubernetes rejects a Pod manifest because containers is nested under metadata. Where should
@@ -402,6 +473,7 @@ quiz:
       - Under metadata.labels
       correct: 1
       retry_hint: Separate the object identity from its desired workload.
+      hint: "Separate the object identity from its desired workload."
       explanation: A Pod's container list belongs in spec.containers; metadata holds identity and labels.
       points: 5
       difficulty: transfer

@@ -3,6 +3,12 @@ chapter:
   title: "Exposing Services"
   description: "Learn NodePort and LoadBalancer service types for external access"
 
+  objectives:
+    - "Explain NodePort Services."
+    - "Explain LoadBalancer Services."
+    - "Explain Service Type Comparison."
+  prerequisites:
+    - "Chapter 15: Service Basics"
 chapter_summary:
   - NodePort exposes a Service through node ports; LoadBalancer also needs provider support.
   - A pending external IP can be an environment capability issue rather than a broken Pod.
@@ -20,6 +26,9 @@ recall:
   traps:
     - "A NodePort Service with no endpoints cannot route traffic even though the port is open."
     - "EXTERNAL-IP <pending> on a local cluster usually means no LoadBalancer implementation is installed."
+  explain:
+    - prompt: "Explain the key ideas of Chapter 16: Exposing Services in your own words."
+      model_answer: "\u2022 NodePort exposes a Service through node ports; LoadBalancer also needs provider support.\n\u2022 A pending external IP can be an environment capability issue rather than a broken Pod.\n\u2022 Choose an exposure method that matches the cluster and verify its backend endpoints."
   questions:
     - id: ch16-nodeport-external-ip
       type: multiple_choice
@@ -271,6 +280,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl get svc nodeport-demo"
       expected_contains: "NodePort"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -296,6 +306,7 @@ command_practice:
       required_command_prefix: "kubectl get svc nodeport-demo -o wide"
       command: "kubectl get svc nodeport-demo"
       expected_contains: "80:"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -314,6 +325,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl get svc specific-port"
       expected_contains: "30100"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -451,8 +463,10 @@ quiz:
         - "30000-32767"
         - "Any port"
       correct: 2
+      hint: "Compare the options against 'NodePort Services': NodePort exposes service on all nodes at same port"
       explanation: "NodePort uses ports 30000-32767 by default to avoid conflicts."
       points: 5
+      retry_hint: "Try again after reviewing 'NodePort Services'."
 
     - type: "multiple_choice"
       question: "What does LoadBalancer type do that NodePort doesn't?"
@@ -462,8 +476,10 @@ quiz:
         - "Provisions external IP from cloud provider"
         - "Supports multiple ports"
       correct: 2
+      hint: "Compare the options against 'LoadBalancer Services': LoadBalancer provisions external load balancer"
       explanation: "LoadBalancer automatically provisions an external IP through your cloud provider."
       points: 5
+      retry_hint: "Try again after reviewing 'LoadBalancer Services'."
 
     - type: "command_challenge"
       question: "Write the command to create a NodePort service for deployment 'api'"
@@ -474,6 +490,7 @@ quiz:
       hint: "Format: kubectl expose deployment <name> --type=NodePort --port=<port>."
       explanation: "`kubectl expose deployment api --port=80 --type=NodePort`"
       points: 10
+      retry_hint: "Format: kubectl expose deployment <name> --type=NodePort --port=<port>."
 
     - type: "fill_yaml"
       question: "Complete the Service spec for external access via node IP:"
@@ -481,14 +498,18 @@ quiz:
         spec:
           type: ________
       expected: "NodePort"
+      hint: "Revisit 'Service Type Comparison' and match the YAML field in the template; ClusterIP: internal only (default)"
       explanation: "NodePort type exposes the service on each node's IP."
       points: 10
+      retry_hint: "Try again after reviewing 'Service Type Comparison'."
 
     - type: "true_false"
       question: "LoadBalancer services work on any Kubernetes cluster without additional setup."
       correct: false
+      hint: "Check the claim against 'LoadBalancer Services'; remember: LoadBalancer provisions external load balancer"
       explanation: "LoadBalancer requires cloud provider integration or tools like MetalLB."
       points: 5
+      retry_hint: "Try again after reviewing 'LoadBalancer Services'."
 
     - type: "multiple_choice"
       question: "In the output 'PORT(S): 80:31234/TCP', what is 31234?"
@@ -498,8 +519,10 @@ quiz:
         - "The nodePort for external access"
         - "The container port"
       correct: 2
+      hint: "Compare the options against 'NodePort Services': NodePort exposes service on all nodes at same port"
       explanation: "The second number (31234) is the nodePort - the port exposed on each node."
       points: 5
+      retry_hint: "Try again after reviewing 'NodePort Services'."
 
     - type: "multiple_choice"
       question: "Which service type should you use for internal microservice communication?"
@@ -509,8 +532,10 @@ quiz:
         - "ClusterIP"
         - "ExternalName"
       correct: 2
+      hint: "Compare the options against 'Service Type Comparison': ClusterIP: internal only (default)"
       explanation: "ClusterIP is for internal-only access, perfect for service-to-service communication."
       points: 5
+      retry_hint: "Try again after reviewing 'Service Type Comparison'."
 
     - type: multiple_choice
       question: A LoadBalancer Service has EXTERNAL-IP pending on a local cluster without a load balancer
@@ -522,6 +547,7 @@ quiz:
       - Disable readiness probes
       correct: 0
       retry_hint: The Service type needs supporting infrastructure.
+      hint: "The Service type needs supporting infrastructure."
       explanation: A local cluster may not provide an external load balancer. NodePort or a supported local
         implementation provides a usable access path.
       points: 5

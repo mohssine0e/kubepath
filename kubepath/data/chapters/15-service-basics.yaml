@@ -3,10 +3,56 @@ chapter:
   title: "Service Basics"
   description: "Learn how Services provide stable networking for pods"
 
+  objectives:
+    - "Explain The Problem Services Solve."
+    - "Explain ClusterIP Service."
+    - "Explain Service DNS."
+  prerequisites:
+    - "Chapter 14: Rollbacks"
 chapter_summary:
   - A Service provides a stable address in front of changing Pod endpoints.
   - ClusterIP serves internal traffic; selectors connect a Service to matching Pods.
   - A Service can exist with no usable endpoints, so inspect both labels and readiness.
+
+recall:
+  takeaways:
+    - "A Service provides a stable address in front of changing Pod endpoints."
+    - "ClusterIP serves internal traffic; selectors connect a Service to matching Pods."
+    - "A Service can exist with no usable endpoints, so inspect both labels and readiness."
+  commands:
+    - "kubectl create deployment web --image=nginx --replicas=3 && kubectl expose deployment web --port=80"
+    - "kubectl get endpoints web"
+    - "kubectl run dns-test --image=busybox --rm -it --restart=Never -- nslookup web.default.svc.cluster.local"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 15: Service Basics in your own words."
+      model_answer: "\u2022 A Service provides a stable address in front of changing Pod endpoints.\n\u2022 ClusterIP serves internal traffic; selectors connect a Service to matching Pods.\n\u2022 A Service can exist with no usable endpoints, so inspect both labels and readiness."
+  questions:
+    - id: ch15-recall-1
+      type: multiple_choice
+      question: Why do we need Services?
+      explanation: Pod IPs are ephemeral. Services provide stable IPs and DNS names.
+      options:
+      - Pods can't run containers without Services
+      - Pod IPs change, Services provide stable endpoints
+      - Services are required for storage
+      - Services replace Deployments
+      correct: 1
+    - id: ch15-recall-2
+      type: fill_yaml
+      question: 'Complete the Service selector to match pods with label app=api:'
+      explanation: The selector field defines which pods the Service routes to.
+      yaml_template: "spec:\n  ________:\n    app: api\n"
+      expected: selector
+    - id: ch15-recall-3
+      type: multiple_choice
+      question: What is the default Service type?
+      explanation: ClusterIP is the default. It's only accessible inside the cluster.
+      options:
+      - NodePort
+      - LoadBalancer
+      - ClusterIP
+      - ExternalName
+      correct: 2
 
 concepts:
   - title: "The Problem Services Solve"
@@ -184,6 +230,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl get service web"
       expected_contains: "ClusterIP"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -201,6 +248,7 @@ command_practice:
       required_command_prefix: "kubectl get endpoints web"
       command: "kubectl get endpoints web"
       expected_contains: ":"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -218,6 +266,7 @@ command_practice:
       required_command_prefix: "kubectl run dns-test --image=busybox --rm -it --restart=Never -- nslookup web.default.svc.cluster.local"
       command: "kubectl get svc web"
       expected_contains: "ClusterIP"
+    hint: "Start with the kubectl run command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -262,6 +311,9 @@ scenarios:
       type: "command_output"
       command: "kubectl get endpoints my-svc -o jsonpath='{.subsets[0].addresses[0].ip}'"
       expected_nonempty: true
+    debrief:
+      cause: "A Service exists but has no endpoints: ``` $ kubectl get endpoints my-svc NAME ENDPOINTS AGE my-svc <none> 5m ``` Your mission: Fix the Service so it finds its pods!"
+      fix: "Edit the service: kubectl edit svc my-svc and change selector to 'app: backend-app'"
     points: 25
     hint_penalty: 5
 
@@ -309,6 +361,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get endpoints port-svc -o jsonpath='{.subsets[0].addresses[0].ip}'"
           expected_nonempty: true
+    debrief:
+      cause: "A Service is routing traffic but the app isn't responding."
+      fix: "Edit service to set targetPort: 80"
     points: 25
     hint_penalty: 5
 
@@ -323,8 +378,10 @@ quiz:
         - "Services are required for storage"
         - "Services replace Deployments"
       correct: 1
+      hint: "Compare the options against 'The Problem Services Solve': Pods have changing IPs - can't rely on them"
       explanation: "Pod IPs are ephemeral. Services provide stable IPs and DNS names."
       points: 5
+      retry_hint: "Try again after reviewing 'The Problem Services Solve'."
 
     - type: "fill_yaml"
       question: "Complete the Service selector to match pods with label app=api:"
@@ -333,8 +390,10 @@ quiz:
           ________:
             app: api
       expected: "selector"
+      hint: "Revisit 'ClusterIP Service' and match the YAML field in the template; ClusterIP is the default Service type"
       explanation: "The selector field defines which pods the Service routes to."
       points: 10
+      retry_hint: "Try again after reviewing 'ClusterIP Service'."
 
     - type: "multiple_choice"
       question: "What is the default Service type?"
@@ -344,8 +403,10 @@ quiz:
         - "ClusterIP"
         - "ExternalName"
       correct: 2
+      hint: "Compare the options against 'ClusterIP Service': ClusterIP is the default Service type"
       explanation: "ClusterIP is the default. It's only accessible inside the cluster."
       points: 5
+      retry_hint: "Try again after reviewing 'ClusterIP Service'."
 
     - type: "command_challenge"
       question: "Write the command to expose deployment 'api' on port 3000"
@@ -356,12 +417,15 @@ quiz:
       hint: "Format: kubectl expose deployment <name> --port=<port>."
       explanation: "`kubectl expose deployment api --port=3000` creates a ClusterIP Service."
       points: 10
+      retry_hint: "Format: kubectl expose deployment <name> --port=<port>."
 
     - type: "true_false"
       question: "ClusterIP Services can be accessed from outside the cluster."
       correct: false
+      hint: "Check the claim against 'The Problem Services Solve'; remember: Pods have changing IPs - can't rely on them"
       explanation: "No! ClusterIP is internal only. Use NodePort or LoadBalancer for external access."
       points: 5
+      retry_hint: "Try again after reviewing 'The Problem Services Solve'."
 
     - type: "multiple_choice"
       question: "What shows the pod IPs a Service routes to?"
@@ -371,16 +435,20 @@ quiz:
         - "kubectl get services"
         - "kubectl describe deployment"
       correct: 1
+      hint: "Compare the options against 'The Problem Services Solve': Pods have changing IPs - can't rely on them"
       explanation: "Endpoints show the actual pod IPs. No endpoints = selector problem."
       points: 5
+      retry_hint: "Try again after reviewing 'The Problem Services Solve'."
 
     - type: "fill_yaml"
       question: "Complete the DNS name for service 'db' in namespace 'prod':"
       yaml_template: |
         db.______.svc.cluster.local
       expected: "prod"
+      hint: "Revisit 'Service DNS' and match the YAML field in the template; Every Service gets automatic DNS"
       explanation: "DNS format: service.namespace.svc.cluster.local"
       points: 10
+      retry_hint: "Try again after reviewing 'Service DNS'."
 
     - type: multiple_choice
       question: A Service has a ClusterIP, yet its endpoints list is empty. The intended Pods are Ready. What
@@ -392,6 +460,7 @@ quiz:
       - The number of namespaces and nodes
       correct: 0
       retry_hint: A Service needs matching backend Pods.
+      hint: "A Service needs matching backend Pods."
       explanation: Compare Service selectors with Pod labels. A Service can exist without any selected endpoints.
       points: 5
       difficulty: transfer

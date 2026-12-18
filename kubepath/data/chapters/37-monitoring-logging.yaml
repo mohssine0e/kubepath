@@ -3,10 +3,56 @@ chapter:
   title: "Monitoring & Logging"
   description: "Monitor resource usage and access container logs"
 
+  objectives:
+    - "Explain Container Logging."
+    - "Explain Resource Monitoring."
+    - "Explain Debugging with Events and Describe."
+  prerequisites:
+    - "Chapter 36: Probe Configuration"
 chapter_summary:
   - Applications should expose useful stdout and stderr logs for kubectl logs.
   - kubectl describe includes resource conditions and events for diagnosis.
   - kubectl top needs a working metrics pipeline; logs are not a substitute for usage metrics.
+
+recall:
+  takeaways:
+    - "Applications should expose useful stdout and stderr logs for kubectl logs."
+    - "kubectl describe includes resource conditions and events for diagnosis."
+    - "kubectl top needs a working metrics pipeline; logs are not a substitute for usage metrics."
+  commands:
+    - "kubectl run log-pod --image=busybox --restart=Never -- sh -c 'echo Started; sleep 3600'"
+    - "kubectl wait --for=condition=Ready pod/log-pod --timeout=90s && kubectl logs log-pod --tail=10"
+    - "kubectl describe pod log-pod"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 37: Monitoring & Logging in your own words."
+      model_answer: "\u2022 Applications should expose useful stdout and stderr logs for kubectl logs.\n\u2022 kubectl describe includes resource conditions and events for diagnosis.\n\u2022 kubectl top needs a working metrics pipeline; logs are not a substitute for usage metrics."
+  questions:
+    - id: ch37-recall-1
+      type: command_challenge
+      question: Write the command to view logs of pod 'web' and follow them
+      explanation: '`kubectl logs web -f` follows logs in real-time.'
+      expected_contains: -f
+      alternatives:
+      - kubectl logs web -f
+      - kubectl logs -f web
+    - id: ch37-recall-2
+      type: multiple_choice
+      question: Where should containerized applications write logs?
+      explanation: Kubernetes captures stdout/stderr. Don't log to files.
+      options:
+      - To /var/log/app.log
+      - To stdout and stderr
+      - To a log file in /tmp
+      - To a network socket
+      correct: 1
+    - id: ch37-recall-3
+      type: fill_yaml
+      question: 'Complete the command to see logs from previous container:'
+      explanation: --previous shows logs from the previously crashed container.
+      yaml_template: 'kubectl logs mypod ________
+    
+        '
+      expected: --previous
 
 concepts:
   - title: "Container Logging"
@@ -255,6 +301,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl get pod log-pod -o jsonpath='{.spec.containers[0].image}'"
       expected_contains: "busybox"
+    hint: "Start with the kubectl run command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -272,6 +319,7 @@ command_practice:
       timeout: 120
       command: "kubectl logs log-pod --tail=10"
       expected_contains: "Started"
+    hint: "Start with the kubectl wait command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -291,6 +339,7 @@ command_practice:
       required_command_prefix: "kubectl describe pod log-pod"
       command: "kubectl describe pod log-pod"
       expected_contains: "Events:"
+    hint: "Start with the kubectl describe command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -325,6 +374,9 @@ scenarios:
       type: "history_output"
       command_prefix: "kubectl logs crashing-pod"
       expected_contains: "ERROR: Config file not found!"
+    debrief:
+      cause: "A pod is in CrashLoopBackOff and you need to find out why: ``` $ kubectl get pods NAME READY STATUS RESTARTS crashing-pod 0/1 CrashLoopBackOff 5 ``` Your mission: Run a log inspect"
+      fix: "kubectl logs crashing-pod --previous"
     points: 25
     hint_penalty: 5
 
@@ -357,6 +409,9 @@ scenarios:
       type: "history_output"
       command_prefix: "kubectl describe pod mem-check-pod"
       expected_contains: "256Mi"
+    debrief:
+      cause: "An alert says mem-check-pod is using more memory than expected."
+      fix: "Find the Memory entry under the app container's Limits section"
     points: 25
     hint_penalty: 5
 
@@ -372,6 +427,7 @@ quiz:
       hint: "Format: kubectl logs -f <pod>."
       explanation: "`kubectl logs web -f` follows logs in real-time."
       points: 10
+      retry_hint: "Format: kubectl logs -f <pod>."
 
     - type: "multiple_choice"
       question: "Where should containerized applications write logs?"
@@ -381,16 +437,20 @@ quiz:
         - "To a log file in /tmp"
         - "To a network socket"
       correct: 1
+      hint: "Compare the options against 'Container Logging': Containers log to stdout/stderr"
       explanation: "Kubernetes captures stdout/stderr. Don't log to files."
       points: 5
+      retry_hint: "Try again after reviewing 'Container Logging'."
 
     - type: "fill_yaml"
       question: "Complete the command to see logs from previous container:"
       yaml_template: |
         kubectl logs mypod ________
       expected: "--previous"
+      hint: "Revisit 'Container Logging' and match the YAML field in the template; Containers log to stdout/stderr"
       explanation: "--previous shows logs from the previously crashed container."
       points: 10
+      retry_hint: "Try again after reviewing 'Container Logging'."
 
     - type: "multiple_choice"
       question: "What is required for 'kubectl top' to work?"
@@ -400,8 +460,10 @@ quiz:
         - "Prometheus"
         - "Logging agent"
       correct: 1
+      hint: "Compare the options against 'Resource Monitoring': Requires Metrics Server"
       explanation: "Metrics Server must be installed to collect resource metrics."
       points: 5
+      retry_hint: "Try again after reviewing 'Resource Monitoring'."
 
     - type: "command_challenge"
       question: "Write the command to see CPU/memory of all pods in namespace 'prod'"
@@ -412,6 +474,7 @@ quiz:
       hint: "Format: kubectl top pods -n <namespace>."
       explanation: "`kubectl top pods -n prod`"
       points: 10
+      retry_hint: "Format: kubectl top pods -n <namespace>."
 
     - type: "multiple_choice"
       question: "How long do Kubernetes events typically persist?"
@@ -421,8 +484,10 @@ quiz:
         - "24 hours"
         - "Until cluster restart"
       correct: 1
+      hint: "Compare the options against 'Debugging with Events and Describe': Events show cluster activities"
       explanation: "Events are stored for about 1 hour by default."
       points: 5
+      retry_hint: "Try again after reviewing 'Debugging with Events and Describe'."
 
     - type: "command_challenge"
       question: "Write the command to see logs from container 'sidecar' in pod 'web'"
@@ -433,12 +498,15 @@ quiz:
       hint: "Format: kubectl logs <pod> -c <container>."
       explanation: "`kubectl logs web -c sidecar`"
       points: 10
+      retry_hint: "Format: kubectl logs <pod> -c <container>."
 
     - type: "true_false"
       question: "kubectl describe shows events at the bottom of its output."
       correct: true
+      hint: "Check the claim against 'Debugging with Events and Describe'; remember: Events show cluster activities"
       explanation: "The Events section appears at the bottom of describe output."
       points: 5
+      retry_hint: "Try again after reviewing 'Debugging with Events and Describe'."
 
     - type: multiple_choice
       question: kubectl top pods reports that the Metrics API is unavailable, while kubectl logs works. What
@@ -450,6 +518,7 @@ quiz:
       - The kubectl color theme
       correct: 0
       retry_hint: kubectl top and kubectl logs use different data sources.
+      hint: "kubectl top and kubectl logs use different data sources."
       explanation: kubectl top needs a working Metrics API. Check its provider rather than treating log output
         as resource metrics.
       points: 5

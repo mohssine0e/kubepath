@@ -3,10 +3,56 @@ chapter:
   title: "RBAC Basics"
   description: "Control who can do what in your Kubernetes cluster"
 
+  objectives:
+    - "Explain What is RBAC?."
+    - "Explain Roles and ClusterRoles."
+    - "Explain RoleBindings and ClusterRoleBindings."
+  prerequisites:
+    - "Chapter 24: SecurityContexts"
 chapter_summary:
   - Roles are namespaced; ClusterRoles define rules that may be bound at different scopes.
   - RoleBindings grant permissions in one namespace to named subjects.
   - Use kubectl auth can-i to verify the exact verb, resource, identity, and scope.
+
+recall:
+  takeaways:
+    - "Roles are namespaced; ClusterRoles define rules that may be bound at different scopes."
+    - "RoleBindings grant permissions in one namespace to named subjects."
+    - "Use kubectl auth can-i to verify the exact verb, resource, identity, and scope."
+  commands:
+    - "kubectl create role pod-reader --verb=get,list,watch --resource=pods"
+    - "kubectl create rolebinding pod-reader-binding --role=pod-reader --serviceaccount=default:default"
+    - "kubectl auth can-i list pods --as=system:serviceaccount:default:default"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 25: RBAC Basics in your own words."
+      model_answer: "\u2022 Roles are namespaced; ClusterRoles define rules that may be bound at different scopes.\n\u2022 RoleBindings grant permissions in one namespace to named subjects.\n\u2022 Use kubectl auth can-i to verify the exact verb, resource, identity, and scope."
+  questions:
+    - id: ch25-recall-1
+      type: multiple_choice
+      question: What does RBAC stand for?
+      explanation: RBAC = Role-Based Access Control, defining who can do what.
+      options:
+      - Role-Based Access Control
+      - Resource-Based Authentication Control
+      - Remote Backup And Copy
+      - Runtime Binary Access Check
+      correct: 0
+    - id: ch25-recall-2
+      type: fill_yaml
+      question: 'Complete the Role to allow listing pods:'
+      explanation: The 'verbs' field specifies what actions are allowed.
+      yaml_template: "rules:\n- apiGroups: [\"\"]\n  resources: [\"pods\"]\n  _____: [\"get\", \"list\"]\n"
+      expected: verbs
+    - id: ch25-recall-3
+      type: multiple_choice
+      question: What's the difference between Role and ClusterRole?
+      explanation: Role works in one namespace, ClusterRole works across all namespaces.
+      options:
+      - Role is for users, ClusterRole is for ServiceAccounts
+      - Role is namespace-scoped, ClusterRole is cluster-wide
+      - Role is for reading, ClusterRole is for writing
+      - There is no difference
+      correct: 1
 
 concepts:
   - title: "What is RBAC?"
@@ -235,6 +281,7 @@ command_practice:
       required_command_prefix: "kubectl create role pod-reader --verb=get,list,watch --resource=pods"
       command: "kubectl get role pod-reader"
       expected_contains: "pod-reader"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -252,6 +299,7 @@ command_practice:
       required_command_prefix: "kubectl create rolebinding pod-reader-binding --role=pod-reader --serviceaccount=default:default"
       command: "kubectl get rolebinding pod-reader-binding"
       expected_contains: "pod-reader-binding"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -268,6 +316,7 @@ command_practice:
       required_command_prefix: "kubectl auth can-i list pods --as=system:serviceaccount:default:default"
       command: "kubectl auth can-i list pods --as=system:serviceaccount:default:default"
       expected_contains: "yes"
+    hint: "Start with the kubectl auth command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -312,6 +361,9 @@ scenarios:
         name: pod-lister-binding
       - kind: Role
         name: pod-lister
+    debrief:
+      cause: "A ServiceAccount gets \"forbidden\" when trying to list Pods: ``` Error: pods is forbidden: User \"system:serviceaccount:default:app-sa\" cannot list resource \"pods\" in API group \"\" in"
+      fix: "kubectl create role pod-lister --verb=list --resource=pods && kubectl create rolebinding pod-lister-binding --role=pod-lister --serviceaccount=default:app-sa"
     points: 25
     hint_penalty: 5
 
@@ -361,6 +413,9 @@ scenarios:
       type: "command_output"
       command: "kubectl auth can-i create deployments --as=system:serviceaccount:default:deploy-sa"
       expected_contains: "yes"
+    debrief:
+      cause: "A Role was created to allow managing Deployments, but it's not working: ``` $ kubectl auth can-i create deployments --as=system:serviceaccount:default:deploy-sa no ``` Your mission"
+      fix: "ApiGroups from '' to 'apps'"
     points: 25
     hint_penalty: 5
 
@@ -375,8 +430,10 @@ quiz:
         - "Remote Backup And Copy"
         - "Runtime Binary Access Check"
       correct: 0
+      hint: "Compare the options against 'What is RBAC?': Role = permissions (verbs + resources)"
       explanation: "RBAC = Role-Based Access Control, defining who can do what."
       points: 5
+      retry_hint: "Try again after reviewing 'What is RBAC?'."
 
     - type: "fill_yaml"
       question: "Complete the Role to allow listing pods:"
@@ -386,8 +443,10 @@ quiz:
           resources: ["pods"]
           _____: ["get", "list"]
       expected: "verbs"
+      hint: "Revisit 'What is RBAC?' and match the YAML field in the template; Role = permissions (verbs + resources)"
       explanation: "The 'verbs' field specifies what actions are allowed."
       points: 10
+      retry_hint: "Try again after reviewing 'What is RBAC?'."
 
     - type: "multiple_choice"
       question: "What's the difference between Role and ClusterRole?"
@@ -397,8 +456,10 @@ quiz:
         - "Role is for reading, ClusterRole is for writing"
         - "There is no difference"
       correct: 1
+      hint: "Compare the options against 'RoleBindings and ClusterRoleBindings': Subjects: User, Group, or ServiceAccount"
       explanation: "Role works in one namespace, ClusterRole works across all namespaces."
       points: 5
+      retry_hint: "Try again after reviewing 'RoleBindings and ClusterRoleBindings'."
 
     - type: "command_challenge"
       question: "Write the command to check if you can delete pods"
@@ -408,6 +469,7 @@ quiz:
       hint: "Format: kubectl auth can-i <verb> <resource>."
       explanation: "`kubectl auth can-i delete pods` checks your permissions."
       points: 10
+      retry_hint: "Format: kubectl auth can-i <verb> <resource>."
 
     - type: "fill_yaml"
       question: "Complete the RoleBinding subject for ServiceAccount 'my-sa':"
@@ -417,8 +479,10 @@ quiz:
           name: my-sa
           namespace: default
       expected: "ServiceAccount"
+      hint: "Revisit 'RoleBindings and ClusterRoleBindings' and match the YAML field in the template; Subjects: User, Group, or ServiceAccount"
       explanation: "ServiceAccount is one of the subject types (along with User and Group)."
       points: 10
+      retry_hint: "Try again after reviewing 'RoleBindings and ClusterRoleBindings'."
 
     - type: "multiple_choice"
       question: "Which apiGroup contains Deployments?"
@@ -428,14 +492,18 @@ quiz:
         - "batch"
         - "networking.k8s.io"
       correct: 1
+      hint: "Compare the options against 'RoleBindings and ClusterRoleBindings': Subjects: User, Group, or ServiceAccount"
       explanation: "Deployments, ReplicaSets, and StatefulSets are in the 'apps' API group."
       points: 5
+      retry_hint: "Try again after reviewing 'RoleBindings and ClusterRoleBindings'."
 
     - type: "true_false"
       question: "A RoleBinding can reference a ClusterRole to grant its permissions in a single namespace."
       correct: true
+      hint: "Check the claim against 'Roles and ClusterRoles'; remember: Role = namespace-scoped permissions"
       explanation: "This is a common pattern for reusing ClusterRoles with namespace-scoped access."
       points: 5
+      retry_hint: "Try again after reviewing 'Roles and ClusterRoles'."
 
     - type: "command_challenge"
       question: "Write the command to create a Role named 'secret-reader' that can get secrets"
@@ -446,6 +514,7 @@ quiz:
       hint: "Format: kubectl create role <name> --verb=<verb> --resource=<resource>."
       explanation: "`kubectl create role secret-reader --verb=get --resource=secrets`"
       points: 10
+      retry_hint: "Format: kubectl create role <name> --verb=<verb> --resource=<resource>."
 
     - type: multiple_choice
       question: A ServiceAccount can list Pods in dev but gets Forbidden in prod. It has a RoleBinding only
@@ -457,6 +526,7 @@ quiz:
       - A larger CPU limit
       correct: 0
       retry_hint: A RoleBinding grants permissions in its own namespace.
+      hint: "A RoleBinding grants permissions in its own namespace."
       explanation: Grant the needed permission in prod with a Role and RoleBinding there, keeping the scope
         narrow.
       points: 5

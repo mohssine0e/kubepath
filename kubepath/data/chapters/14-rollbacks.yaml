@@ -3,10 +3,55 @@ chapter:
   title: "Rollbacks"
   description: "Learn how to undo deployments when things go wrong"
 
+  objectives:
+    - "Explain Why Rollbacks?."
+    - "Explain Rollback Commands."
+    - "Explain Revision History Settings."
+  prerequisites:
+    - "Chapter 13: Scaling & Rolling Updates"
 chapter_summary:
   - Rollout history tracks Deployment template revisions and supports targeted undo.
   - Confirm the intended revision and watch rollout status after a rollback.
   - Independently changed ConfigMaps and other dependencies need separate verification.
+
+recall:
+  takeaways:
+    - "Rollout history tracks Deployment template revisions and supports targeted undo."
+    - "Confirm the intended revision and watch rollout status after a rollback."
+    - "Independently changed ConfigMaps and other dependencies need separate verification."
+  commands:
+    - "kubectl create deployment rollback-demo --image=nginx:1.19 && sleep 5 && kubectl set image deployment/rollback-demo nginx=nginx:1.20 && sleep 5 && kubectl set image deployment/rollback-demo nginx=nginx:1.21"
+    - "kubectl rollout history deployment/rollback-demo"
+    - "kubectl rollout undo deployment/rollback-demo"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 14: Rollbacks in your own words."
+      model_answer: "\u2022 Rollout history tracks Deployment template revisions and supports targeted undo.\n\u2022 Confirm the intended revision and watch rollout status after a rollback.\n\u2022 Independently changed ConfigMaps and other dependencies need separate verification."
+  questions:
+    - id: ch14-recall-1
+      type: command_challenge
+      question: Write the command to rollback deployment 'api' to the previous version
+      explanation: '`kubectl rollout undo deployment/api` goes back one revision.'
+      expected_contains: rollout undo
+      alternatives:
+      - kubectl rollout undo deployment/api
+      - kubectl rollout undo deployment api
+    - id: ch14-recall-2
+      type: multiple_choice
+      question: What does 'kubectl rollout undo' do?
+      explanation: '''rollout undo'' reverts to the previous working version.'
+      options:
+      - Deletes the deployment
+      - Reverts to the previous revision
+      - Scales down to zero
+      - Pauses the deployment
+      correct: 1
+    - id: ch14-recall-3
+      type: command_challenge
+      question: Write the command to rollback to revision 2
+      explanation: '`--to-revision=2` rolls back to a specific revision.'
+      expected_contains: --to-revision=2
+      alternatives:
+      - kubectl rollout undo deployment/web --to-revision=2
 
 concepts:
   - title: "Why Rollbacks?"
@@ -201,6 +246,7 @@ command_practice:
       check_cluster_state: true
       command: "kubectl rollout history deployment/rollback-demo"
       expected_contains: "REVISION"
+    hint: "Start with the kubectl create command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -222,6 +268,7 @@ command_practice:
       required_command_prefix: "kubectl rollout history deployment/rollback-demo"
       command: "kubectl rollout history deployment/rollback-demo"
       expected_contains: "REVISION"
+    hint: "Start with the kubectl rollout command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -243,6 +290,7 @@ command_practice:
       required_command_prefix: "kubectl rollout undo deployment/rollback-demo"
       command: "kubectl rollout status deployment/rollback-demo"
       expected_contains: "successfully"
+    hint: "Start with the kubectl rollout command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -289,6 +337,9 @@ scenarios:
         - type: "resource_state"
           resource: "deployment/bad-deploy"
           state: "Ready"
+    debrief:
+      cause: "This lab begins with a healthy revision 1."
+      fix: "kubectl rollout undo deployment/bad-deploy, then verify the image and Ready replicas."
     points: 25
     hint_penalty: 5
 
@@ -340,6 +391,9 @@ scenarios:
         - type: "command_output"
           command: "kubectl get deployment multi-revision -o jsonpath='{.spec.template.spec.containers[0].env[0].value}'"
           expected_equals: "1"
+    debrief:
+      cause: "You need to rollback to revision 1, not just the previous version."
+      fix: "`kubectl rollout undo deployment/multi-revision --to-revision=1` to target revision 1."
     points: 25
     hint_penalty: 5
 
@@ -355,6 +409,7 @@ quiz:
       hint: "Format: kubectl rollout undo deployment/<name>."
       explanation: "`kubectl rollout undo deployment/api` goes back one revision."
       points: 10
+      retry_hint: "Format: kubectl rollout undo deployment/<name>."
 
     - type: "multiple_choice"
       question: "What does 'kubectl rollout undo' do?"
@@ -364,8 +419,10 @@ quiz:
         - "Scales down to zero"
         - "Pauses the deployment"
       correct: 1
+      hint: "Compare the options against 'Rollback Commands': kubectl rollout undo goes back one version"
       explanation: "'rollout undo' reverts to the previous working version."
       points: 5
+      retry_hint: "Try again after reviewing 'Rollback Commands'."
 
     - type: "command_challenge"
       question: "Write the command to rollback to revision 2"
@@ -375,14 +432,17 @@ quiz:
       hint: "Format: kubectl rollout undo deployment/<name> --to-revision=<n>."
       explanation: "`--to-revision=2` rolls back to a specific revision."
       points: 10
+      retry_hint: "Format: kubectl rollout undo deployment/<name> --to-revision=<n>."
 
     - type: "fill_yaml"
       question: "Complete the command to view deployment history:"
       yaml_template: |
         kubectl rollout _______ deployment/web
       expected: "history"
+      hint: "Revisit 'Revision History Settings' and match the YAML field in the template; revisionHistoryLimit controls how many revisions to keep"
       explanation: "`kubectl rollout history` shows all past revisions."
       points: 10
+      retry_hint: "Try again after reviewing 'Revision History Settings'."
 
     - type: "multiple_choice"
       question: "How many revisions does Kubernetes keep by default?"
@@ -392,14 +452,18 @@ quiz:
         - "10"
         - "Unlimited"
       correct: 2
+      hint: "Compare the options against 'Revision History Settings': revisionHistoryLimit controls how many revisions to keep"
       explanation: "Default is 10 revisions. Change with revisionHistoryLimit."
       points: 5
+      retry_hint: "Try again after reviewing 'Revision History Settings'."
 
     - type: "true_false"
       question: "A rollback deletes the failed revision from history."
       correct: false
+      hint: "Check the claim against 'Rollback Commands'; remember: kubectl rollout undo goes back one version"
       explanation: "No! Rollback creates a NEW revision. Old ones stay in history."
       points: 5
+      retry_hint: "Try again after reviewing 'Rollback Commands'."
 
     - type: "command_challenge"
       question: "Write the command to see details of revision 3"
@@ -409,6 +473,7 @@ quiz:
       hint: "Format: kubectl rollout history deployment/<name> --revision=<n>."
       explanation: "`kubectl rollout history deployment/web --revision=3` shows that revision."
       points: 10
+      retry_hint: "Format: kubectl rollout history deployment/<name> --revision=<n>."
 
     - type: "multiple_choice"
       question: "When should you rollback?"
@@ -418,8 +483,10 @@ quiz:
         - "Only on weekends"
         - "Never - always fix forward"
       correct: 1
+      hint: "Compare the options against 'Rollback Commands': kubectl rollout undo goes back one version"
       explanation: "Rollback when the new version is broken. It's faster than debugging."
       points: 5
+      retry_hint: "Try again after reviewing 'Rollback Commands'."
 
     - type: multiple_choice
       question: You rolled back a Deployment image, but the application still fails because an external ConfigMap
@@ -431,6 +498,7 @@ quiz:
       - The CLI theme
       correct: 1
       retry_hint: A rollout history covers the Deployment template, not every dependency.
+      hint: "A rollout history covers the Deployment template, not every dependency."
       explanation: A Deployment rollback does not automatically restore an independently edited ConfigMap.
         Verify its value and what the running Pods read.
       points: 5

@@ -3,10 +3,54 @@ chapter:
   title: "Labels, Selectors & Annotations"
   description: "Organize and query Kubernetes resources effectively"
 
+  objectives:
+    - "Explain What are Labels?."
+    - "Explain Using Selectors."
+    - "Explain Annotations."
+  prerequisites:
+    - "Chapter 9: Debugging Pods"
 chapter_summary:
   - Labels identify and select resources; annotations hold extra metadata rather than selectors.
   - Services use label selectors to find their backend Pods.
   - When endpoints are missing, compare the Service selector with Pod labels and readiness.
+
+recall:
+  takeaways:
+    - "Labels identify and select resources; annotations hold extra metadata rather than selectors."
+    - "Services use label selectors to find their backend Pods."
+    - "When endpoints are missing, compare the Service selector with Pod labels and readiness."
+  commands:
+    - "kubectl run labeled-pod --image=nginx --labels='app=demo,env=test'"
+    - "kubectl get pods -l app=demo"
+    - "kubectl get pods --show-labels"
+  explain:
+    - prompt: "Explain the key ideas of Chapter 10: Labels, Selectors & Annotations in your own words."
+      model_answer: "\u2022 Labels identify and select resources; annotations hold extra metadata rather than selectors.\n\u2022 Services use label selectors to find their backend Pods.\n\u2022 When endpoints are missing, compare the Service selector with Pod labels and readiness."
+  questions:
+    - id: ch10-recall-1
+      type: multiple_choice
+      question: What is the difference between labels and annotations?
+      explanation: Labels are for grouping/selecting resources. Annotations store non-identifying metadata.
+      options:
+      - Labels are for Pods, annotations for Services
+      - Labels allow selection, annotations store metadata
+      - There is no difference
+      - Annotations are for selection, labels for metadata
+      correct: 1
+    - id: ch10-recall-2
+      type: command_challenge
+      question: Write the command to find all pods with label app=frontend
+      explanation: '`kubectl get pods -l app=frontend` finds pods with that label.'
+      expected_contains: -l app=frontend
+      alternatives:
+      - kubectl get pods -l app=frontend
+      - kubectl get pod -l app=frontend
+    - id: ch10-recall-3
+      type: fill_yaml
+      question: 'Complete the label in this pod spec:'
+      explanation: Labels go under the 'labels' field in metadata.
+      yaml_template: "metadata:\n  name: web\n  ______:\n    app: frontend\n"
+      expected: labels
 
 concepts:
   - title: "What are Labels?"
@@ -236,6 +280,7 @@ command_practice:
       required_command_prefix: "kubectl run labeled-pod --image=nginx --labels='app=demo,env=test'"
       command: "kubectl get pod labeled-pod --show-labels"
       expected_contains: "app=demo"
+    hint: "Start with the kubectl run command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-02"
@@ -260,6 +305,7 @@ command_practice:
       required_command_prefix: "kubectl get pods -l app=demo"
       command: "kubectl get pods -l app=demo"
       expected_contains: "labeled-pod"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
   - id: "cmd-03"
@@ -281,6 +327,7 @@ command_practice:
       required_command_prefix: "kubectl get pods --show-labels"
       command: "kubectl get pods --show-labels"
       expected_contains: "LABELS"
+    hint: "Start with the kubectl get command family and check the task's required resource and flags."
     points: 10
 
 scenarios:
@@ -328,6 +375,9 @@ scenarios:
       type: "command_output"
       command: "kubectl get endpoints my-service -o jsonpath='{.subsets[0].addresses[0].ip}'"
       expected_nonempty: true
+    debrief:
+      cause: "A Service is created but has no endpoints (0 pods connected): ``` $ kubectl get endpoints my-service NAME ENDPOINTS AGE my-service <none> 5m ``` The pods exist, but the Service can"
+      fix: "By relabeling the pod: `kubectl label pod web-pod app=webapp --overwrite`"
     points: 25
     hint_penalty: 5
 
@@ -389,6 +439,9 @@ scenarios:
         - type: "history_output"
           command_prefix: "kubectl get pods -l env=production"
           expected_contains: "prod-api"
+    debrief:
+      cause: "Your cluster has pods across multiple environments."
+      fix: "`kubectl get pods -l env=production`"
     points: 25
     hint_penalty: 5
 
@@ -403,8 +456,10 @@ quiz:
         - "There is no difference"
         - "Annotations are for selection, labels for metadata"
       correct: 1
+      hint: "Compare the options against 'What are Labels?': Labels are key-value pairs for organization"
       explanation: "Labels are for grouping/selecting resources. Annotations store non-identifying metadata."
       points: 5
+      retry_hint: "Try again after reviewing 'What are Labels?'."
 
     - type: "command_challenge"
       question: "Write the command to find all pods with label app=frontend"
@@ -415,6 +470,7 @@ quiz:
       hint: "Format: kubectl get pods -l <key>=<value>."
       explanation: "`kubectl get pods -l app=frontend` finds pods with that label."
       points: 10
+      retry_hint: "Format: kubectl get pods -l <key>=<value>."
 
     - type: "fill_yaml"
       question: "Complete the label in this pod spec:"
@@ -424,8 +480,10 @@ quiz:
           ______:
             app: frontend
       expected: "labels"
+      hint: "Revisit 'What are Labels?' and match the YAML field in the template; Labels are key-value pairs for organization"
       explanation: "Labels go under the 'labels' field in metadata."
       points: 10
+      retry_hint: "Try again after reviewing 'What are Labels?'."
 
     - type: "multiple_choice"
       question: "How do Services find their target Pods?"
@@ -435,8 +493,10 @@ quiz:
         - "By label selector"
         - "By namespace only"
       correct: 2
+      hint: "Compare the options against 'Using Selectors': -l flag for command line label selection"
       explanation: "Services use selectors to find pods. Pods must have matching labels."
       points: 5
+      retry_hint: "Try again after reviewing 'Using Selectors'."
 
     - type: "command_challenge"
       question: "Write the command to add label tier=backend to pod 'api'"
@@ -447,12 +507,15 @@ quiz:
       hint: "Format: kubectl label pod <name> <key>=<value>."
       explanation: "`kubectl label pod api tier=backend` adds a label to an existing pod."
       points: 10
+      retry_hint: "Format: kubectl label pod <name> <key>=<value>."
 
     - type: "true_false"
       question: "You can select resources using annotations."
       correct: false
+      hint: "Check the claim against 'What are Labels?'; remember: Labels are key-value pairs for organization"
       explanation: "No! Annotations are for metadata storage only. Use labels for selection."
       points: 5
+      retry_hint: "Try again after reviewing 'What are Labels?'."
 
     - type: "multiple_choice"
       question: "Which selector finds pods in staging OR production?"
@@ -462,8 +525,10 @@ quiz:
         - "-l env!=test"
         - "-l env"
       correct: 1
+      hint: "Compare the options against 'Using Selectors': -l flag for command line label selection"
       explanation: "Use 'in' operator for OR logic: 'env in (staging, production)'"
       points: 5
+      retry_hint: "Try again after reviewing 'Using Selectors'."
 
     - type: "command_challenge"
       question: "Write the command to show all pods with their labels"
@@ -474,6 +539,7 @@ quiz:
       hint: "Format: kubectl get pods --show-labels."
       explanation: "`--show-labels` adds a LABELS column to the output."
       points: 10
+      retry_hint: "Format: kubectl get pods --show-labels."
 
     - type: multiple_choice
       question: A Service exists but has no endpoints. Its selector is app=web while the intended Pods have
@@ -485,6 +551,7 @@ quiz:
       - The kubectl version
       correct: 0
       retry_hint: Services select Pods by one kind of metadata.
+      hint: "Services select Pods by one kind of metadata."
       explanation: A Service discovers its backends through labels matching its selector. Annotations do not
         select Pods.
       points: 5
