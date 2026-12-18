@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.16 — 2026-12-18
+
+- Complete chapter metadata across all 38 chapters: objectives, prerequisites, practice hints, quiz hints/retry hints, scenario debriefs, and authored recall/explain prompts.
+- Strengthened content quality checks to enforce metadata, hints, debriefs, recall, and explain prompts.
+- Added `kubepath next`, `kubepath explain N`, and `kubepath search TERM` commands and rendered chapter prerequisites.
+
 ## 0.2.15 — 2026-12-17
 
 - Pressing Enter with no input redraws the current screen in concepts, practice, scenarios, menu, browse, and standalone challenges, so terminal resize/layout changes can be refreshed on demand.
