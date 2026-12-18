@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.19 — 2026-12-18
+
+- State exact required resource names in command-practice instructions and command quiz prompts, so learners are not rejected for choosing another valid-looking name.
+- Add a content lint check to enforce that named resources required by a practice command appear in the task text.
+
 ## 0.2.18 — 2026-12-18
 
 - Add chapter difficulty labels (beginner, intermediate, advanced) with validation and display alongside priority tags.
