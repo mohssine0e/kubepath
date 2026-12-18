@@ -183,6 +183,9 @@ def render_chapter_header(
     console.print(f"[chapter]Chapter {number}: {escape(str(title))}[/chapter]")
     if description:
         console.print(f"[hint]{escape(str(description))}[/hint]")
+    prerequisites = chapter.get("prerequisites", [])
+    if prerequisites:
+        console.print("[hint]Prerequisites: " + escape(", ".join(str(item) for item in prerequisites)) + "[/hint]")
     objectives = chapter.get("objectives", [])
     if objectives:
         console.print("[info]You will be able to:[/info]")

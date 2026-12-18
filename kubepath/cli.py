@@ -2584,6 +2584,83 @@ def recover(backup: str = typer.Argument(..., help="Snapshot filename from 'kube
         get_console().print(f"[hint]Damaged original kept at {damaged}[/hint]")
 
 
+@app.command(name="next")
+def next_step():
+    """Recommend the highest-value next action."""
+    console = get_console()
+    from kubepath.content.recall import due_items
+    due_recall = due_items()
+    due_review = get_due_review_count()
+    progress = load_progress()
+    records = progress.get("chapters", {})
+    chapters = get_available_chapters()
+    active = progress.get("active_chapter")
+    active_section = progress.get("active_section", "concepts")
+    next_chapter = next((ch for ch in chapters if records.get(str(ch), {}).get("section") != "completed"), None)
+    if due_recall:
+        console.print(f"[info]Recommended: review {len(due_recall)} due recall question(s).[/info]")
+        console.print("[hint]Run: kubepath recall[/hint]")
+    elif due_review:
+        console.print(f"[info]Recommended: clear {due_review} weak review question(s).[/info]")
+        console.print("[hint]Run: kubepath review[/hint]")
+    elif active and active in chapters:
+        title = ""
+        try:
+            title = load_chapter(active)["chapter"]["title"]
+        except (ChapterNotFoundError, ChapterValidationError):
+            pass
+        console.print(f"[info]Recommended: continue Chapter {active} ({title}) at {active_section}.[/info]")
+        console.print(f"[hint]Run: kubepath start {active}[/hint]")
+    elif next_chapter:
+        title = ""
+        try:
+            title = load_chapter(next_chapter)["chapter"]["title"]
+        except (ChapterNotFoundError, ChapterValidationError):
+            pass
+        console.print(f"[info]Recommended: start Chapter {next_chapter}: {title}.[/info]")
+        console.print(f"[hint]Run: kubepath start {next_chapter}[/hint]")
+    else:
+        console.print("[success]All chapters are complete. Try recall or module-challenge to keep skills sharp.[/success]")
+    if due_recall or due_review:
+        console.print(f"[hint]Also due: {due_review} weak question(s), {len(due_recall)} recall question(s).[/hint]")
+
+
+@app.command()
+def explain(chapter: int = typer.Argument(..., help="Chapter number to explain from memory")):
+    """Explain a chapter's key ideas from memory and self-rate the result."""
+    from kubepath.content.recall import _run_explain
+    _run_explain(chapter)
+
+
+@app.command()
+def search(term: str = typer.Argument(..., help="Text to search across chapter content")):
+    """Search chapter titles, summaries, concepts, and questions without changing progress."""
+    console = get_console()
+    needle = term.lower()
+    hits = []
+    for number in get_available_chapters():
+        try:
+            chapter = load_chapter(number)
+        except (ChapterNotFoundError, ChapterValidationError):
+            continue
+        title = chapter["chapter"].get("title", "")
+        haystacks = [title, chapter["chapter"].get("description", "")]
+        haystacks += chapter.get("chapter_summary", [])
+        haystacks += [c.get("title", "") + " " + c.get("content", "") for c in chapter.get("concepts", [])]
+        haystacks += [s.get("title", "") for s in chapter.get("scenarios", [])]
+        haystacks += [q.get("question", "") + " " + q.get("explanation", "") for q in chapter.get("quiz", {}).get("questions", [])]
+        for text in haystacks:
+            if needle in str(text).lower():
+                hits.append((number, title, " ".join(str(text).split())[:140]))
+                break
+    if not hits:
+        console.print(f"[warning]No matches for {term!r}.[/warning]")
+        return
+    console.print(f"[info]{len(hits)} chapter(s) matched {term!r}:[/info]")
+    for number, title, snippet in hits:
+        console.print(f"  [info]\\[{number}][/info] {escape(str(title))} — {escape(snippet)}")
+
+
 @app.command()
 def stats():
     """Show course completion, verified mastery, and review needs."""
