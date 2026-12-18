@@ -2,6 +2,7 @@ chapter:
   number: 5
   title: "Building Container Images"
   description: "Learn how to build and work with container images"
+  priority: important
 
   objectives:
     - "Explain What is a Container Image?."
@@ -55,6 +56,7 @@ recall:
 
 concepts:
   - title: "What is a Container Image?"
+    priority: important
     content: |
       A **container image** is a package that contains everything needed to run
       your application: code, runtime, libraries, and configuration.
@@ -103,6 +105,7 @@ concepts:
       - "One image can spawn many containers"
 
   - title: "Understanding Dockerfiles"
+    priority: important
     content: |
       A **Dockerfile** is a text file with instructions to build an image.
 
@@ -149,6 +152,7 @@ concepts:
       - "Put frequently changing code at the bottom for faster builds"
 
   - title: "Image Tags and Registries"
+    priority: important
     content: |
       **Image Names Explained:**
 

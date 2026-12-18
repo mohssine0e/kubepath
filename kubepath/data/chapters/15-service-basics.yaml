@@ -2,6 +2,7 @@ chapter:
   number: 15
   title: "Service Basics"
   description: "Learn how Services provide stable networking for pods"
+  priority: essential
 
   objectives:
     - "Explain The Problem Services Solve."
@@ -56,6 +57,7 @@ recall:
 
 concepts:
   - title: "The Problem Services Solve"
+    priority: important
     content: |
       Pods are ephemeral - they come and go. Their IP addresses change.
       How do other pods find them?
@@ -101,6 +103,7 @@ concepts:
       - "Services find pods using label selectors"
 
   - title: "ClusterIP Service"
+    priority: important
     content: |
       **ClusterIP** is the default Service type. It's only accessible
       from inside the cluster.
@@ -161,6 +164,7 @@ concepts:
       - "Selector finds which pods to send traffic to"
 
   - title: "Service DNS"
+    priority: important
     content: |
       Every Service gets a DNS name automatically.
 

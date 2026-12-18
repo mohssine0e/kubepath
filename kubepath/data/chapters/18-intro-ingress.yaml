@@ -2,6 +2,7 @@ chapter:
   number: 18
   title: "Introduction to Ingress"
   description: "Route external HTTP traffic with path-based and host-based routing"
+  priority: important
 
   objectives:
     - "Explain Why Ingress?."
@@ -57,6 +58,7 @@ recall:
 
 concepts:
   - title: "Why Ingress?"
+    priority: important
     content: |
       Services expose one app at a time. **Ingress** routes multiple apps
       through a single entry point.
@@ -130,6 +132,7 @@ concepts:
       - "Saves cost vs multiple LoadBalancer services"
 
   - title: "Ingress Controllers"
+    priority: important
     content: |
       An Ingress resource does nothing alone. You need an **Ingress Controller**.
 
@@ -181,6 +184,7 @@ concepts:
       - "Check controller is running in ingress-nginx namespace"
 
   - title: "Creating Ingress Resources"
+    priority: important
     content: |
       **Basic Ingress YAML:**
 

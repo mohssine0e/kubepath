@@ -2,6 +2,7 @@ chapter:
   number: 38
   title: "API Deprecations & Custom Resources"
   description: "Navigate API versions and extend Kubernetes with CRDs"
+  priority: important
 
   objectives:
     - "Explain API Versions and Deprecation."
@@ -57,6 +58,7 @@ recall:
 
 concepts:
   - title: "API Versions and Deprecation"
+    priority: important
     content: |
       Kubernetes APIs evolve over time. Understanding versions prevents surprises.
 
@@ -125,6 +127,7 @@ concepts:
       - "Always test YAML against new K8s versions"
 
   - title: "Handling API Deprecations"
+    priority: important
     content: |
       When Kubernetes deprecates an API, your YAML manifests need updating.
 
@@ -206,6 +209,7 @@ concepts:
       - "Always test in staging first"
 
   - title: "Custom Resource Definitions (CRDs)"
+    priority: important
     content: |
       **CRDs** extend Kubernetes with your own resource types.
 

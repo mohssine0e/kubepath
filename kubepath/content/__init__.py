@@ -41,6 +41,7 @@ from kubepath.content.renderer import (
     render_quiz_navigation_help,
     format_time_remaining,
     render_course_progress,
+    priority_label,
     render_chapter_progress,
     # Gamification
     render_player_status,
@@ -91,6 +92,7 @@ __all__ = [
     "render_quiz_navigation_help",
     "format_time_remaining",
     "render_course_progress",
+    "priority_label",
     "render_chapter_progress",
     # Gamification
     "render_player_status",

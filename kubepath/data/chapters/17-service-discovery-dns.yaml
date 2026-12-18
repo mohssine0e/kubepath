@@ -2,6 +2,7 @@ chapter:
   number: 17
   title: "Service Discovery & DNS"
   description: "Master Kubernetes DNS and service discovery mechanisms"
+  priority: important
 
   objectives:
     - "Explain How Kubernetes DNS Works."
@@ -56,6 +57,7 @@ recall:
 
 concepts:
   - title: "How Kubernetes DNS Works"
+    priority: important
     content: |
       Every Service automatically gets a DNS name. Pods can find services by name.
 
@@ -119,6 +121,7 @@ concepts:
       - "No manual DNS configuration needed"
 
   - title: "DNS Name Formats"
+    priority: important
     content: |
       Kubernetes DNS names follow a specific pattern.
 
@@ -189,6 +192,7 @@ concepts:
       - "Apps should use DNS names, not IPs"
 
   - title: "Endpoints and Headless Services"
+    priority: important
     content: |
       **Endpoints** show the actual pod IPs behind a Service.
 

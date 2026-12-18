@@ -2,6 +2,7 @@ chapter:
   number: 36
   title: "Probe Configuration"
   description: "Configure HTTP, TCP, and exec probes with proper timing"
+  priority: important
 
   objectives:
     - "Explain Probe Types."
@@ -56,6 +57,7 @@ recall:
 
 concepts:
   - title: "Probe Types"
+    priority: important
     content: |
       Kubernetes supports three probe mechanisms: HTTP, TCP, and exec.
 
@@ -131,6 +133,7 @@ concepts:
       - "Choose based on your application type"
 
   - title: "Timing Parameters"
+    priority: important
     content: |
       **Probe timing** determines how quickly failures are detected
       and how often checks run.
@@ -210,6 +213,7 @@ concepts:
       - "Balance speed vs stability"
 
   - title: "Real-World Probe Examples"
+    priority: important
     content: |
       **Web Application:**
 

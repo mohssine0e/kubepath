@@ -2,6 +2,7 @@ chapter:
   number: 32
   title: "Helm Basics"
   description: "Learn the Kubernetes package manager for deploying applications"
+  priority: important
 
   objectives:
     - "Explain What is Helm?."
@@ -57,6 +58,7 @@ recall:
 
 concepts:
   - title: "What is Helm?"
+    priority: important
     content: |
       **Helm** is the package manager for Kubernetes. It bundles related
       resources into reusable packages called **charts**.
@@ -121,6 +123,7 @@ concepts:
       - "Values customize chart configuration"
 
   - title: "Using Helm"
+    priority: important
     content: |
       **Installing Helm:**
 
@@ -208,6 +211,7 @@ concepts:
       - "helm list to see releases"
 
   - title: "Customizing with Values"
+    priority: important
     content: |
       **Values** are how you configure Helm charts without editing templates.
 

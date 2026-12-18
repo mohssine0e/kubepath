@@ -2,6 +2,7 @@ chapter:
   number: 31
   title: "Deployment Strategies"
   description: "Learn advanced deployment patterns like blue-green and canary"
+  priority: important
 
   objectives:
     - "Explain Rolling Update Strategy."
@@ -56,6 +57,7 @@ recall:
 
 concepts:
   - title: "Rolling Update Strategy"
+    priority: important
     content: |
       The default Kubernetes deployment strategy is **Rolling Update**.
       It gradually replaces old pods with new ones.
@@ -113,6 +115,7 @@ concepts:
       - "Both can be absolute numbers or percentages"
 
   - title: "Blue-Green Deployment"
+    priority: important
     content: |
       **Blue-Green** runs two complete environments, switching traffic instantly.
 
@@ -201,6 +204,7 @@ concepts:
       - "Requires 2x resources during deployment"
 
   - title: "Canary Deployment"
+    priority: important
     content: |
       **Canary** gradually shifts traffic to the new version.
 

@@ -2,6 +2,7 @@ chapter:
   number: 30
   title: "Jobs & CronJobs"
   description: "Run one-time tasks and scheduled batch workloads"
+  priority: essential
 
   objectives:
     - "Explain Jobs for One-Time Tasks."
@@ -56,6 +57,7 @@ recall:
 
 concepts:
   - title: "Jobs for One-Time Tasks"
+    priority: important
     content: |
       **Jobs** run a task to completion, then stop. Unlike Deployments,
       they're designed for batch work, not long-running services.
@@ -121,6 +123,7 @@ concepts:
       - "Use for batch work, not services"
 
   - title: "Job Configuration Options"
+    priority: important
     content: |
       **Parallelism and Completions:**
 
@@ -201,6 +204,7 @@ concepts:
       - "ttlSecondsAfterFinished: auto cleanup"
 
   - title: "CronJobs for Scheduled Tasks"
+    priority: important
     content: |
       **CronJobs** run Jobs on a schedule. Think of them as cron for Kubernetes.
 

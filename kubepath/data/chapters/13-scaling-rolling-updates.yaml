@@ -2,6 +2,7 @@ chapter:
   number: 13
   title: "Scaling & Rolling Updates"
   description: "Scale your applications and update them without downtime"
+  priority: essential
 
   objectives:
     - "Explain Scaling Deployments."
@@ -56,6 +57,7 @@ recall:
 
 concepts:
   - title: "Scaling Deployments"
+    priority: important
     content: |
       **Scaling** means changing the number of pod replicas.
 
@@ -118,6 +120,7 @@ concepts:
       - "Scaling is fast and automatic"
 
   - title: "Rolling Updates"
+    priority: important
     content: |
       **Rolling updates** let you update pods without downtime.
 
@@ -176,6 +179,7 @@ concepts:
       - "Use 'kubectl set image' for quick updates"
 
   - title: "Monitoring Rollouts"
+    priority: important
     content: |
       **kubectl rollout** commands let you monitor and control updates.
 

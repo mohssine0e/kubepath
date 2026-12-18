@@ -14,6 +14,18 @@ from rich.text import Text
 from kubepath.console import get_console
 
 
+PRIORITY_LABELS = {
+    "essential": "Essential",
+    "important": "Important",
+    "optional": "Optional",
+}
+
+
+def priority_label(value: str | None) -> str:
+    """Format a priority tag for display."""
+    return PRIORITY_LABELS.get(str(value or "").lower(), "Important")
+
+
 def _terminal_width(console: Console) -> int | None:
     """Use the current terminal width when it is available."""
     width = getattr(console, "width", None)
@@ -127,6 +139,9 @@ def render_concept(
 
     # Create the panel title with progress indicator
     panel_title = f"[chapter]{index}/{total}[/chapter] {escape(str(title))}"
+    concept_priority = concept.get("priority")
+    if concept_priority:
+        panel_title += f"  [hint]({priority_label(concept_priority)})[/hint]"
 
     # Render content as markdown
     md_content = _concept_content(content, console)
@@ -180,7 +195,9 @@ def render_chapter_header(
     description = chapter.get("description", "")
 
     console.print()
-    console.print(f"[chapter]Chapter {number}: {escape(str(title))}[/chapter]")
+    priority = chapter.get("priority")
+    priority_text = f"  [hint]({priority_label(priority)})[/hint]" if priority else ""
+    console.print(f"[chapter]Chapter {number}: {escape(str(title))}[/chapter]{priority_text}")
     if description:
         console.print(f"[hint]{escape(str(description))}[/hint]")
     prerequisites = chapter.get("prerequisites", [])

@@ -2,6 +2,7 @@ chapter:
   number: 11
   title: "Namespaces"
   description: "Organize and isolate resources in your cluster"
+  priority: important
 
   objectives:
     - "Explain What are Namespaces?."
@@ -58,6 +59,7 @@ recall:
 
 concepts:
   - title: "What are Namespaces?"
+    priority: important
     content: |
       **Namespaces** divide namespaced resources into separate groups within
       one Kubernetes cluster. They help organize names and apply access rules
@@ -116,6 +118,7 @@ concepts:
       - "Enable resource quotas and access control"
 
   - title: "Default Namespaces"
+    priority: important
     content: |
       Every Kubernetes cluster comes with built-in namespaces.
 
@@ -165,6 +168,7 @@ concepts:
       - "Create custom namespaces for organization"
 
   - title: "Working with Namespaces"
+    priority: important
     content: |
       **Creating Namespaces:**
 

@@ -2,6 +2,7 @@ chapter:
   number: 29
   title: "Storage Classes"
   description: "Enable dynamic provisioning of persistent volumes"
+  priority: important
 
   objectives:
     - "Explain What are Storage Classes?."
@@ -55,6 +56,7 @@ recall:
 
 concepts:
   - title: "What are Storage Classes?"
+    priority: important
     content: |
       **StorageClasses** enable dynamic provisioning of PersistentVolumes.
       Instead of admins pre-creating PVs, they're created automatically.
@@ -119,6 +121,7 @@ concepts:
       - "Provisioner creates PVs on demand"
 
   - title: "StorageClass Configuration"
+    priority: important
     content: |
       **CSI** means Container Storage Interface. A CSI driver is the
       installed component that connects Kubernetes to a storage system.
@@ -204,6 +207,7 @@ concepts:
       - "WaitForFirstConsumer: smart placement"
 
   - title: "Default Storage Class"
+    priority: important
     content: |
       One StorageClass can be marked as **default**. PVCs without a
       storageClassName use it automatically.

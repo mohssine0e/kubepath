@@ -2,6 +2,7 @@ chapter:
   number: 8
   title: "Multi-Container Pods"
   description: "Learn about sidecar patterns and init containers"
+  priority: essential
 
   objectives:
     - "Explain Why Multiple Containers?."
@@ -53,6 +54,7 @@ recall:
 
 concepts:
   - title: "Why Multiple Containers?"
+    priority: important
     content: |
       Sometimes one container isn't enough. Multiple containers in a pod can
       work together as a team.
@@ -103,6 +105,7 @@ concepts:
       - "All containers in a pod start and stop together"
 
   - title: "Init Containers"
+    priority: important
     content: |
       **Init containers** run before your main containers and must complete
       successfully.
@@ -164,6 +167,7 @@ concepts:
       - "Pod restarts if init container fails"
 
   - title: "Sidecar Containers"
+    priority: important
     content: |
       **Sidecar containers** run alongside your main container and provide
       supporting functionality.

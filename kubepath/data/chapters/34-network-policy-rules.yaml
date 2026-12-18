@@ -2,6 +2,7 @@ chapter:
   number: 34
   title: "Network Policy Rules"
   description: "Master complex network policy selectors and rules"
+  priority: important
 
   objectives:
     - "Explain Ingress Rules Deep Dive."
@@ -54,6 +55,7 @@ recall:
 
 concepts:
   - title: "Ingress Rules Deep Dive"
+    priority: important
     content: |
       **Ingress rules** control incoming traffic to selected pods.
 
@@ -126,6 +128,7 @@ concepts:
       - "Protocol defaults to TCP"
 
   - title: "Egress Rules"
+    priority: important
     content: |
       **Egress rules** control outgoing traffic from selected pods.
 
@@ -199,6 +202,7 @@ concepts:
       - "Use 'except' to exclude IP ranges"
 
   - title: "Cross-Namespace Policies"
+    priority: important
     content: |
       **namespaceSelector** allows traffic from/to other namespaces.
 

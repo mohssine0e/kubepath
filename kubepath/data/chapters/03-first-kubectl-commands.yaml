@@ -2,6 +2,7 @@ chapter:
   number: 3
   title: "Your First kubectl Commands"
   description: "Learn the kubectl command pattern and essential commands"
+  priority: essential
 
   objectives:
     - "Explain The kubectl Pattern."
@@ -57,6 +58,7 @@ recall:
 
 concepts:
   - title: "The kubectl Pattern"
+    priority: important
     content: |
       Every kubectl command follows a simple pattern. Once you understand it,
       you can figure out almost any command!
@@ -105,6 +107,7 @@ concepts:
       - "You can use short names: pods = po, services = svc"
 
   - title: "Namespaces - Organizing Your Cluster"
+    priority: important
     content: |
       **What are Namespaces?**
 

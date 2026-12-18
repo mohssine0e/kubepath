@@ -2,6 +2,7 @@ chapter:
   number: 28
   title: "Persistent Volumes"
   description: "Provision and use persistent storage that outlives pods"
+  priority: essential
 
   objectives:
     - "Explain PV and PVC Concepts."
@@ -54,6 +55,7 @@ recall:
 
 concepts:
   - title: "PV and PVC Concepts"
+    priority: important
     content: |
       **PersistentVolumes (PV)** are cluster-level storage resources.
       **PersistentVolumeClaims (PVC)** are requests for storage by users.
@@ -116,6 +118,7 @@ concepts:
       - "Access modes: RWO, ROX, RWX"
 
   - title: "Creating PVs and PVCs"
+    priority: important
     content: |
       **PersistentVolume Example:**
 
@@ -210,6 +213,7 @@ concepts:
       - "Pods reference PVCs in volumes section"
 
   - title: "Reclaim Policies and Lifecycle"
+    priority: important
     content: |
       **What happens when a PVC is deleted?**
 

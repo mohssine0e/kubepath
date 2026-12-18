@@ -2,6 +2,7 @@ chapter:
   number: 2
   title: "Cluster Architecture"
   description: "Understand how a Kubernetes cluster is organized"
+  priority: optional
 
   objectives:
     - "Explain The Two-Part Structure."
@@ -59,6 +60,7 @@ recall:
 
 concepts:
   - title: "The Two-Part Structure"
+    priority: important
     content: |
       A Kubernetes cluster has two main parts: the **Control Plane** and **Worker Nodes**.
 
@@ -108,6 +110,7 @@ concepts:
       - "They communicate constantly to keep the cluster healthy"
 
   - title: "Control Plane Components"
+    priority: important
     content: |
       The Control Plane has four main components. Think of them as departments in HQ.
 
@@ -172,6 +175,7 @@ concepts:
       - "etcd: Stores all cluster state (critical!)"
 
   - title: "Worker Node Components"
+    priority: important
     content: |
       Each worker node has three main components that run your containers.
 

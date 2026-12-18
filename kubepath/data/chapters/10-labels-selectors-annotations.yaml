@@ -2,6 +2,7 @@ chapter:
   number: 10
   title: "Labels, Selectors & Annotations"
   description: "Organize and query Kubernetes resources effectively"
+  priority: essential
 
   objectives:
     - "Explain What are Labels?."
@@ -54,6 +55,7 @@ recall:
 
 concepts:
   - title: "What are Labels?"
+    priority: important
     content: |
       **Labels** are key-value pairs attached to resources for organization
       and selection.
@@ -120,6 +122,7 @@ concepts:
       - "Common labels: app, env, version, tier, team"
 
   - title: "Using Selectors"
+    priority: important
     content: |
       **Selectors** find resources based on their labels.
 
@@ -188,6 +191,7 @@ concepts:
       - "Services use selectors to find their pods"
 
   - title: "Annotations"
+    priority: important
     content: |
       **Annotations** are for storing non-identifying information.
 

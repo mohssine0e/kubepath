@@ -2,6 +2,7 @@ chapter:
   number: 37
   title: "Monitoring & Logging"
   description: "Monitor resource usage and access container logs"
+  priority: important
 
   objectives:
     - "Explain Container Logging."
@@ -56,6 +57,7 @@ recall:
 
 concepts:
   - title: "Container Logging"
+    priority: important
     content: |
       Kubernetes captures anything written to stdout/stderr from containers.
 
@@ -127,6 +129,7 @@ concepts:
       - "--previous shows logs from crashed container"
 
   - title: "Resource Monitoring"
+    priority: important
     content: |
       **kubectl top** shows CPU and memory usage of pods and nodes.
 
@@ -203,6 +206,7 @@ concepts:
       - "--sort-by to find top consumers"
 
   - title: "Debugging with Events and Describe"
+    priority: important
     content: |
       **Events** show what's happening in your cluster.
 

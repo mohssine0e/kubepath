@@ -2,6 +2,7 @@ chapter:
   number: 35
   title: "Health Probes"
   description: "Configure liveness, readiness, and startup probes for robust applications"
+  priority: essential
 
   objectives:
     - "Explain Why Health Probes?."
@@ -54,6 +55,7 @@ recall:
 
 concepts:
   - title: "Why Health Probes?"
+    priority: important
     content: |
       Kubernetes needs to know if your application is healthy.
       **Probes** are health checks that tell Kubernetes what to do.
@@ -127,6 +129,7 @@ concepts:
       - "Different actions for different probe failures"
 
   - title: "Liveness vs Readiness"
+    priority: important
     content: |
       **When to Use Each:**
 
@@ -196,6 +199,7 @@ concepts:
       - "Readiness failure = no traffic, no restart"
 
   - title: "Startup Probes"
+    priority: important
     content: |
       **Startup probes** protect slow-starting containers from being
       killed by liveness probes before they're ready.

@@ -2,6 +2,7 @@ chapter:
   number: 20
   title: "Using ConfigMaps"
   description: "Inject configuration into pods as environment variables or files"
+  priority: essential
 
   objectives:
     - "Explain ConfigMaps as Environment Variables."
@@ -59,6 +60,7 @@ recall:
 
 concepts:
   - title: "ConfigMaps as Environment Variables"
+    priority: important
     content: |
       The most common way to use ConfigMaps: inject as environment variables.
 
@@ -160,6 +162,7 @@ concepts:
       - "Inspect a live ConfigMap before editing; kubectl edit opens an editor, while kubectl patch changes selected fields"
 
   - title: "ConfigMaps as Volumes"
+    priority: important
     content: |
       Mount ConfigMaps as files in your container.
 
@@ -243,6 +246,7 @@ concepts:
       - "Files are updated when ConfigMap changes (except subPath)"
 
   - title: "ConfigMap Updates and Best Practices"
+    priority: important
     content: |
       **Live Updates:**
 

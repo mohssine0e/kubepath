@@ -2,6 +2,7 @@ chapter:
   number: 7
   title: "Pod YAML Anatomy"
   description: "Understand every part of a Kubernetes YAML manifest"
+  priority: essential
 
   objectives:
     - "Explain The Four Required Fields."
@@ -60,6 +61,7 @@ recall:
 
 concepts:
   - title: "The Four Required Fields"
+    priority: important
     content: |
       Every Kubernetes resource has four required top-level fields.
 
@@ -121,6 +123,7 @@ concepts:
       - "spec: The desired state"
 
   - title: "Understanding apiVersion and kind"
+    priority: important
     content: |
       **apiVersion** tells Kubernetes which API to use.
 
@@ -167,6 +170,7 @@ concepts:
       - "Kind is the resource type (Pod, Deployment, etc.)"
 
   - title: "The Spec Section"
+    priority: important
     content: |
       The **spec** section defines what you want Kubernetes to create.
 

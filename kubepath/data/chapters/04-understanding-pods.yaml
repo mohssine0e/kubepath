@@ -2,6 +2,7 @@ chapter:
   number: 4
   title: "Understanding Pods"
   description: "Learn about pods - the smallest deployable unit in Kubernetes"
+  priority: essential
 
   objectives:
     - "Explain What is a Pod?."
@@ -55,6 +56,7 @@ recall:
 
 concepts:
   - title: "What is a Pod?"
+    priority: important
     content: |
       A **Pod** is the smallest thing you can deploy in Kubernetes. It's a wrapper
       around one or more containers.
@@ -105,6 +107,7 @@ concepts:
       - "Pods are ephemeral - Kubernetes can replace them anytime"
 
   - title: "Pod Lifecycle"
+    priority: important
     content: |
       Pods go through different states during their life. Understanding these
       helps you debug problems.
@@ -163,6 +166,7 @@ concepts:
       - "CrashLoopBackOff: Container keeps crashing"
 
   - title: "Creating a Pod"
+    priority: important
     content: |
       There are two ways to create pods: **imperative** and **declarative**.
 

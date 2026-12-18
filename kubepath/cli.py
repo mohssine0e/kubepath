@@ -56,6 +56,7 @@ from kubepath.content import (
     render_quiz_takeaways,
     render_quiz_navigation_help,
     render_course_progress,
+    priority_label,
     # Gamification
     render_player_status,
     render_level_up_celebration,
@@ -2319,7 +2320,9 @@ def browse_chapters():
                                     for index, item in enumerate(chapter_scenarios)]
                     skipped_count = len(get_skipped_scenario_ids(ch_num, scenario_ids))
                 retry_scenarios = f" [warning]({skipped_count} skipped · r {ch_num})[/warning]" if skipped_count else ""
-                console.print(f"    {status} [info]\\[{ch_num}][/info] {title}{retry}{retry_scenarios}")
+                priority = load_chapter(ch_num)["chapter"].get("priority")
+                priority_tag = f" [hint]({priority_label(priority)})[/hint]" if priority else ""
+                console.print(f"    {status} [info]\\[{ch_num}][/info] {title}{priority_tag}{retry}{retry_scenarios}")
 
             console.print()
 

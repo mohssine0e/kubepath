@@ -2,6 +2,7 @@ chapter:
   number: 22
   title: "Resource Requests & Limits"
   description: "Control CPU and memory allocation for your pods"
+  priority: essential
 
   objectives:
     - "Explain Why Resources Matter."
@@ -55,6 +56,7 @@ recall:
 
 concepts:
   - title: "Why Resources Matter"
+    priority: important
     content: |
       Without per-container limits, a busy Pod may use CPU time or memory
       that other Pods also need. The node still has finite capacity.
@@ -101,6 +103,7 @@ concepts:
       - "Measure actual usage before choosing values"
 
   - title: "CPU and Memory Units"
+    priority: important
     content: |
       A resource value is a number plus an optional unit. Start with the
       units themselves; you do not need a cloud provider to use them.
@@ -157,6 +160,7 @@ concepts:
       - "256Mi = 256 mebibytes ≈ 268MB"
 
   - title: "Setting Resources in Pods"
+    priority: important
     content: |
       **Basic Resource Configuration:**
 

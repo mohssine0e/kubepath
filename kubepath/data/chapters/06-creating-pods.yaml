@@ -2,6 +2,7 @@ chapter:
   number: 6
   title: "Creating Pods"
   description: "Learn different ways to create and manage pods"
+  priority: important
 
   objectives:
     - "Explain Imperative vs Declarative."
@@ -58,6 +59,7 @@ recall:
 
 concepts:
   - title: "Imperative vs Declarative"
+    priority: important
     content: |
       There are two ways to create resources in Kubernetes:
       **Imperative** and **Declarative**.
@@ -101,6 +103,7 @@ concepts:
       - "Declarative enables version control and reproducibility"
 
   - title: "Creating Pods Imperatively"
+    priority: important
     content: |
       The `kubectl run` command creates a pod quickly.
 
@@ -151,6 +154,7 @@ concepts:
       - "This technique saves time on the CKAD exam"
 
   - title: "Creating Pods Declaratively"
+    priority: important
     content: |
       Declarative means using YAML files with `kubectl apply`.
 

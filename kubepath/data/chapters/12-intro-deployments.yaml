@@ -2,6 +2,7 @@ chapter:
   number: 12
   title: "Introduction to Deployments"
   description: "Learn how Deployments manage and maintain your pods"
+  priority: essential
 
   objectives:
     - "Explain Why Deployments?."
@@ -58,6 +59,7 @@ recall:
 
 concepts:
   - title: "Why Deployments?"
+    priority: important
     content: |
       Pods alone are fragile. If a pod dies, it stays dead.
       A **Deployment** asks Kubernetes to keep a chosen number of matching
@@ -118,6 +120,7 @@ concepts:
       - "Use Deployments for long-running replicated stateless apps"
 
   - title: "Deployment YAML"
+    priority: important
     content: |
       A Deployment has a **template** that describes the pods it creates.
 
@@ -179,6 +182,7 @@ concepts:
       - "template.metadata.labels MUST match selector"
 
   - title: "Creating Deployments"
+    priority: important
     content: |
       **Imperative (Quick):**
 

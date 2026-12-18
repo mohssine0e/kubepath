@@ -2,6 +2,7 @@ chapter:
   number: 9
   title: "Debugging Pods"
   description: "Master the essential debugging commands for Kubernetes"
+  priority: essential
 
   objectives:
     - "Explain The Debugging Toolkit."
@@ -58,6 +59,7 @@ recall:
 
 concepts:
   - title: "The Debugging Toolkit"
+    priority: important
     content: |
       When a pod isn't working, you have four main tools to investigate.
 
@@ -119,6 +121,7 @@ concepts:
       - "exec: Run commands inside the container"
 
   - title: "Reading Pod Status and Events"
+    priority: important
     content: |
       The `describe` command is your best friend for debugging.
 
@@ -171,6 +174,7 @@ concepts:
       - "Warning events usually indicate the problem"
 
   - title: "Logs and Interactive Debugging"
+    priority: important
     content: |
       **Viewing Logs:**
 

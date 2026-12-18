@@ -2,6 +2,7 @@ chapter:
   number: 19
   title: "ConfigMaps Basics"
   description: "Store and manage non-sensitive configuration data"
+  priority: essential
 
   objectives:
     - "Explain Why ConfigMaps?."
@@ -55,6 +56,7 @@ recall:
 
 concepts:
   - title: "Why ConfigMaps?"
+    priority: important
     content: |
       Hardcoding configuration in containers is bad practice.
       **ConfigMaps** separate configuration from container images.
@@ -119,6 +121,7 @@ concepts:
       - "Use Secrets for sensitive data instead"
 
   - title: "Creating ConfigMaps"
+    priority: important
     content: |
       **Three Ways to Create ConfigMaps:**
 
@@ -200,6 +203,7 @@ concepts:
       - "Numbers in data must be quoted strings"
 
   - title: "ConfigMap Data Types"
+    priority: important
     content: |
       ConfigMaps have two data fields: `data` and `binaryData`.
 

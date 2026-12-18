@@ -35,6 +35,11 @@ chapter:
   number: 1                           # Chapter number (positive integer)
   title: "Kubernetes Basics"          # Display title (non-empty string)
   description: "Introduction to K8s"  # Short description (optional)
+  priority: essential                 # Optional learning priority: essential | important | optional
+  objectives:                         # Learning goals shown at chapter start
+    - "Explain what a Pod is."
+  prerequisites:                      # Recommended chapters before this one
+    - "Chapter 6: Creating Pods"
 ```
 
 ---
@@ -52,6 +57,7 @@ Each concept should follow the Feynman teaching method:
 ```yaml
 concepts:
   - title: "Concept Title"            # Required: concept title
+    priority: important               # Optional: essential | important | optional
     content: |                        # Required: markdown content
       **Simple explanation first** - what is this and why does it matter?
 

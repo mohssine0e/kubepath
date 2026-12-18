@@ -2,6 +2,7 @@ chapter:
   number: 25
   title: "RBAC Basics"
   description: "Control who can do what in your Kubernetes cluster"
+  priority: essential
 
   objectives:
     - "Explain What is RBAC?."
@@ -56,6 +57,7 @@ recall:
 
 concepts:
   - title: "What is RBAC?"
+    priority: important
     content: |
       **RBAC** (Role-Based Access Control) defines WHO can do WHAT on WHICH resources.
 
@@ -107,6 +109,7 @@ concepts:
       - "Cluster-scoped: ClusterRole + ClusterRoleBinding"
 
   - title: "Roles and ClusterRoles"
+    priority: important
     content: |
       **Role Example (Namespace-Scoped):**
 
@@ -176,6 +179,7 @@ concepts:
       - "Empty apiGroups '' = core API (pods, services)"
 
   - title: "RoleBindings and ClusterRoleBindings"
+    priority: important
     content: |
       **RoleBinding Example:**
 

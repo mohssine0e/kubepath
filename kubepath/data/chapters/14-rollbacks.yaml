@@ -2,6 +2,7 @@ chapter:
   number: 14
   title: "Rollbacks"
   description: "Learn how to undo deployments when things go wrong"
+  priority: essential
 
   objectives:
     - "Explain Why Rollbacks?."
@@ -55,6 +56,7 @@ recall:
 
 concepts:
   - title: "Why Rollbacks?"
+    priority: important
     content: |
       Sometimes deployments fail. Rollbacks let you quickly return to a
       working version.
@@ -111,6 +113,7 @@ concepts:
       - "Rollback creates a NEW revision (doesn't delete history)"
 
   - title: "Rollback Commands"
+    priority: important
     content: |
       **View Rollout History:**
 
@@ -170,6 +173,7 @@ concepts:
       - "Rollback creates a new revision (not a time machine)"
 
   - title: "Revision History Settings"
+    priority: important
     content: |
       **Controlling History Length:**
 

@@ -2,6 +2,7 @@ chapter:
   number: 1
   title: "What is Kubernetes?"
   description: "Understand what Kubernetes is and why it matters"
+  priority: optional
 
   objectives:
     - "Explain The Container Problem."
@@ -53,6 +54,7 @@ recall:
 
 concepts:
   - title: "The Container Problem"
+    priority: important
     content: |
       Before we talk about Kubernetes, let's understand the problem it solves.
 
@@ -96,6 +98,7 @@ concepts:
       - "Think of containers like shipping containers for software"
 
   - title: "What is Kubernetes?"
+    priority: important
     content: |
       Now you have containers. Great! But what happens when you have 100 of them?
       Or 1000? How do you manage them all?
@@ -142,6 +145,7 @@ concepts:
       - "Named after Greek word for helmsman (ship's pilot)"
 
   - title: "Why Kubernetes Matters"
+    priority: important
     content: |
       Kubernetes gives you superpowers. Here's what it does automatically:
 

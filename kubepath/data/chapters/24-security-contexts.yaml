@@ -2,6 +2,7 @@ chapter:
   number: 24
   title: "SecurityContexts"
   description: "Configure pod and container security settings"
+  priority: essential
 
   objectives:
     - "Explain What are SecurityContexts?."
@@ -51,6 +52,7 @@ recall:
 
 concepts:
   - title: "What are SecurityContexts?"
+    priority: important
     content: |
       **SecurityContexts** define security settings for pods and containers.
       They control user IDs, capabilities, and filesystem access.
@@ -103,6 +105,7 @@ concepts:
       - "Always aim for non-root containers"
 
   - title: "Common SecurityContext Settings"
+    priority: important
     content: |
       **User and Group Settings:**
 
@@ -181,6 +184,7 @@ concepts:
       - "Drop ALL capabilities, add only what's needed"
 
   - title: "Secure Pod Example"
+    priority: important
     content: |
       **Complete Secure Pod Configuration:**
 

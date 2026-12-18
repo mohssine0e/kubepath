@@ -2,6 +2,7 @@ chapter:
   number: 26
   title: "Admission Control Overview"
   description: "Understand how Kubernetes validates and modifies resources"
+  priority: important
 
   objectives:
     - "Explain What is Admission Control?."
@@ -55,6 +56,7 @@ recall:
 
 concepts:
   - title: "What is Admission Control?"
+    priority: important
     content: |
       **Admission controllers** intercept API requests after authentication
       but before the resource is stored. They can validate or modify requests.
@@ -116,6 +118,7 @@ concepts:
       - "Enforces policies beyond RBAC"
 
   - title: "Common Admission Controllers"
+    priority: important
     content: |
       Kubernetes includes many built-in admission controllers. A **PVC**
       (PersistentVolumeClaim) is a Pod's request for persistent storage;
@@ -212,6 +215,7 @@ concepts:
       - "Most are enabled by default in managed K8s"
 
   - title: "Pod Security Standards"
+    priority: important
     content: |
       **Pod Security Standards (PSS)** define security levels for pods.
       They replaced the deprecated PodSecurityPolicy.

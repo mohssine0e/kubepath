@@ -2,6 +2,7 @@ chapter:
   number: 27
   title: "Volumes Basics"
   description: "Add persistent and ephemeral storage to your pods"
+  priority: important
 
   objectives:
     - "Explain Why Volumes?."
@@ -50,6 +51,7 @@ recall:
 
 concepts:
   - title: "Why Volumes?"
+    priority: important
     content: |
       Containers have ephemeral filesystems - data is lost when they restart.
       **Volumes** provide persistent storage that survives container restarts.
@@ -113,6 +115,7 @@ concepts:
       - "Multiple containers can share volumes"
 
   - title: "emptyDir Volumes"
+    priority: important
     content: |
       **emptyDir** creates an empty directory when the pod starts.
       It's deleted when the pod is removed (but survives container restarts).
@@ -201,6 +204,7 @@ concepts:
       - "Perfect for sharing between containers"
 
   - title: "hostPath Volumes"
+    priority: important
     content: |
       **hostPath** mounts a directory from the node's filesystem into the pod.
 

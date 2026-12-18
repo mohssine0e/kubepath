@@ -129,6 +129,8 @@ def audit_content() -> list[ContentIssue]:
             issues.append(ContentIssue(number, "chapter", "chapter number differs from filename"))
         if not chapter["chapter"].get("objectives"):
             issues.append(ContentIssue(number, "chapter", "chapter needs objectives"))
+        if chapter["chapter"].get("priority") not in {"essential", "important", "optional"}:
+            issues.append(ContentIssue(number, "chapter", "chapter needs a valid priority"))
         if number > 1 and not chapter["chapter"].get("prerequisites"):
             issues.append(ContentIssue(number, "chapter", "chapter needs prerequisites"))
         recall = chapter.get("recall", {})

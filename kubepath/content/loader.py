@@ -99,6 +99,13 @@ def _validate_chapter(data: dict[str, Any], filepath: Path) -> None:
                 f"Chapter file {filepath}: 'chapter' missing required field '{field}'"
             )
 
+    valid_priorities = {"essential", "important", "optional"}
+    priority = chapter_meta.get("priority")
+    if priority is not None and priority not in valid_priorities:
+        raise ChapterValidationError(
+            f"Chapter file {filepath}: 'chapter.priority' must be one of {sorted(valid_priorities)}"
+        )
+
     if "concepts" not in data:
         raise ChapterValidationError(
             f"Chapter file {filepath} missing required 'concepts' field"
@@ -122,6 +129,11 @@ def _validate_chapter(data: dict[str, Any], filepath: Path) -> None:
         if "content" not in concept:
             raise ChapterValidationError(
                 f"Chapter file {filepath}: concept {i} missing required 'content' field"
+            )
+        concept_priority = concept.get("priority")
+        if concept_priority is not None and concept_priority not in {"essential", "important", "optional"}:
+            raise ChapterValidationError(
+                f"Chapter file {filepath}: concept {i} priority must be essential, important, or optional"
             )
 
     for field in ("objectives", "prerequisites"):
