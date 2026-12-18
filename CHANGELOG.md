@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.17 — 2026-12-18
+
+- Add chapter and concept priority tags (`essential`, `important`, `optional`) with validation and display in headers, concept panels, summaries, and chapter browsing.
+- Rewrite Chapter 23 (ServiceAccounts) with a clearer progression from resource limits to pod identity, concrete examples, common mistakes, and updated recall/questions.
+
 ## 0.2.16 — 2026-12-18
 
 - Complete chapter metadata across all 38 chapters: objectives, prerequisites, practice hints, quiz hints/retry hints, scenario debriefs, and authored recall/explain prompts.
